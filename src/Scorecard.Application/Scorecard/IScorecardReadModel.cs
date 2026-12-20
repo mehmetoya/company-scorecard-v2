@@ -1,0 +1,25 @@
+using Scorecard.Domain.Common;
+
+namespace Scorecard.Application.Scorecard;
+
+public sealed record AmountInPeriod(Period Period, Money Amount);
+
+public sealed record ExpenseInPeriod(Period Period, string Category, Money Amount);
+
+public sealed record OpenRevenueLine(string JobTitle, Period Period, Money Amount);
+
+/// <summary>
+/// The chain's sources for one tenant and period range. Spec 0001 ships no quotes, jobs, revenue lines,
+/// expenses or targets yet, so every collection is empty; the specs that add them fill these in.
+/// </summary>
+public sealed record ScorecardSources(
+    IReadOnlyList<AmountInPeriod> Targets,
+    IReadOnlyList<AmountInPeriod> Collections,
+    IReadOnlyList<ExpenseInPeriod> Expenses,
+    IReadOnlyList<AmountInPeriod> OpenQuotes,
+    IReadOnlyList<OpenRevenueLine> OpenRevenueLines);
+
+public interface IScorecardReadModel
+{
+    Task<ScorecardSources> GetSourcesAsync(Period first, Period last, CancellationToken cancellationToken);
+}

@@ -1,0 +1,24 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+indent_style = space
+indent_size = 2
+
+[*.cs]
+indent_size = 4
+csharp_style_namespace_declarations = file_scoped:warning
+dotnet_sort_system_directives_first = true
+
+# Test names follow docs/conventions.md: Unit_Scenario_Expected
+[tests/**.cs]
+dotnet_diagnostic.CA1707.severity = none
+
+[*.cs]
+# Result<T>.Ok/Fail are the intended factory shape for a generic result type.
+dotnet_diagnostic.CA1000.severity = none
+
+[src/**/Migrations/*.cs]
+generated_code = true

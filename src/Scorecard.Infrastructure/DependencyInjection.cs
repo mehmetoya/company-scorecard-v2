@@ -1,0 +1,40 @@
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Scorecard.Application.Common;
+using Scorecard.Application.Identity;
+using Scorecard.Application.Scorecard;
+using Scorecard.Infrastructure.Identity;
+using Scorecard.Infrastructure.Persistence;
+using Scorecard.Infrastructure.ReadModels;
+
+namespace Scorecard.Infrastructure;
+
+public static class DependencyInjection
+{
+    public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
+    {
+        var connectionString = configuration.GetConnectionString("Scorecard")
+            ?? throw new InvalidOperationException("ConnectionStrings:Scorecard is not set.");
+        services.AddDbContext<ScorecardDbContext>(o => o.UseNpgsql(connectionString).UseSnakeCaseNamingConvention());
+        services.AddIdentityCore<AppUser>(o =>
+            {
+                o.User.RequireUniqueEmail = true;
+                o.Password.RequiredLength = 10;
+                o.Password.RequireDigit = false;
+                o.Password.RequireLowercase = false;
+                o.Password.RequireUppercase = false;
+                o.Password.RequireNonAlphanumeric = false;
+            })
+            .AddEntityFrameworkStores<ScorecardDbContext>();
+        services.AddOptions<JwtOptions>().Bind(configuration.GetSection(JwtOptions.Section));
+        services.AddScoped<IIdentityService, IdentityService>();
+        services.AddScoped<IUserDirectory, UserDirectory>();
+        services.AddScoped<IRefreshTokenStore, RefreshTokenStore>();
+        services.AddSingleton<IAccessTokenIssuer, AccessTokenIssuer>();
+        services.AddScoped<ICurrentOrganization, CurrentOrganization>();
+        services.AddScoped<IScorecardReadModel, ScorecardReadModel>();
+        return services;
+    }
+}

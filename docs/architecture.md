@@ -25,6 +25,11 @@ Application feature klasörleri: `Customers`, `Quotes`, `Jobs` (RevenueLine dahi
 Komutlar: `OpenQuote`, `AddRevision`, `CloseQuote`, `RecordCollection`, `UpdateTarget`, …
 Sorgular: `GetScorecard`, `GetPipeline`, `GetRevenuePlan`, …
 
+Web rotaları ve rol tablosu (`web/src/sections.ts`, rol matrisi `docs/security.md`): `/` Karne
+(dört rol), `/teklifler` ve `/isler` (Sahip, Satış, Finans), `/giderler` (Sahip, Finans),
+`/hedefler` ve `/ayarlar` (Sahip); `/giris` anonim. Rolün göremediği bölüm "erişiminiz yok" sayfası
+gösterir, görebildiği ama henüz yapılmamış bölüm karneye yönlendirir.
+
 ## Communication rules
 
 - Feature'lar arası çağrı yalnız Application'ın public komut ve sorgularıyla yapılır.
@@ -34,12 +39,15 @@ Sorgular: `GetScorecard`, `GetPipeline`, `GetRevenuePlan`, …
 
 ## Forbidden dependencies (make them testable)
 
-Mimari testler (NetArchTest) bunları `scripts/check` içinde doğrular:
+Mimari testler (ArchUnitNET) bunları `scripts/check` içinde doğrular:
 
 1. `Scorecard.Domain` başka hiçbir projeye ve EF Core, ASP.NET Core, Redis paketlerine referans vermez.
 2. `Scorecard.Application` yalnız `Scorecard.Domain`'e referans verir; `Scorecard.Infrastructure`'a vermez.
 3. `Scorecard.PublicQuotes`, `Scorecard.Api`'nin kimlik ve kullanıcı tiplerine referans vermez; yalnız public teklif görüntüleme ve onay komutlarını çağırır.
-4. Kiracıya ait her entity `ITenantOwned` uygular. `IgnoreQueryFilters`, `FromSqlRaw`, `ExecuteSqlRaw` yalnız isimli izin listesinde kullanılır; listede tek kayıt: public token araması (tenant token'dan çözülür).
+4. Kiracıya ait her entity `ITenantOwned` uygular. `IgnoreQueryFilters`, `FromSqlRaw`, `ExecuteSqlRaw` yalnız isimli izin listesinde kullanılır; listede tek kayıt: public token araması (tenant token'dan çözülür). İstisna: kimlik deposu
+   (`AppUser`, `RefreshToken`) `TenantId` taşır ama filtresizdir — giriş, kiracı bilinmeden e-postayla
+   aranır. Yalnız `Infrastructure/Identity` okur; okuma yalnız e-posta, kullanıcı kimliği (kiracıyla
+   birlikte) ya da token hash'i ile yapılır. Mimari test bu iki tipi adıyla ayırır.
 5. Bir feature başka bir feature'ın iç tiplerine (handler, entity yapılandırması) referans vermez.
 6. Önbellek anahtarı yalnız `CacheKeys` fabrikasıyla ve tenant içerecek şekilde üretilir.
 

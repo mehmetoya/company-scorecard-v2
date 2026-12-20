@@ -9,7 +9,7 @@
 
 ## Frameworks & layout
 - **Backend:** xUnit v3. `tests/Scorecard.Domain.Tests` (unit), `tests/Scorecard.Architecture.Tests`
-  (NetArchTest), `tests/Scorecard.Api.IntegrationTests` (`WebApplicationFactory` + Testcontainers
+  (ArchUnitNET), `tests/Scorecard.Api.IntegrationTests` (`WebApplicationFactory` + Testcontainers
   PostgreSQL 18 ve Redis 8; trait `Category=Integration`). Test adları `Unit_Scenario_Expected`.
 - **Frontend:** Vitest + React Testing Library + MSW; testler bileşenin yanında `*.test.tsx`.
 - **Yük:** k6 (Docker image), `tests/load/`; ay sonu senaryosu + public uçta 429.

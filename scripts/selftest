@@ -322,6 +322,9 @@ mkdir -p "$W"
 ( cd "$ROOT" && git ls-files --cached --others --exclude-standard -- $INPUT ) \
   | grep -E '^(AGENTS\.md|README\.md|\.anew-version|docs/|workflows/|prompts/|scripts/|adapters/|specs/(TEMPLATE[^/]*\.md|(active|done|plans)/README\.md|plans/TEMPLATE\.md)$)' \
   | ( cd "$ROOT" && tar -cf - -T - ) | ( cd "$W" && tar -xf - )
+# The fixture copies scripts/ but not the project's code: a bootstrapped check.conf with real
+# steps cannot run there. Give the fixture the steps-free conf the template ships with.
+printf '%s\n' '# fixture: no steps (the project code is not copied)' > "$W/scripts/check.conf"
 git -C "$W" init -q
 git -C "$W" config core.autocrlf false   # the fixture is throwaway: no line-ending conversion noise
 git -C "$W" config core.safecrlf false

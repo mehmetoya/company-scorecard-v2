@@ -1,0 +1,198 @@
+using System.Reflection;
+using ArchUnitNET.Domain;
+using ArchUnitNET.Loader;
+using ArchUnitNET.xUnitV3;
+using Microsoft.EntityFrameworkCore;
+using Scorecard.Application.Common;
+using Scorecard.Domain.Common;
+using Scorecard.Infrastructure.Identity;
+using Scorecard.Infrastructure.Persistence;
+using static ArchUnitNET.Fluent.ArchRuleDefinition;
+using ArchModel = ArchUnitNET.Domain.Architecture;
+using Assembly = System.Reflection.Assembly;
+
+namespace Scorecard.Architecture.Tests;
+
+/// <summary>docs/architecture.md, "Forbidden dependencies". Rule 3 arrives with the PublicQuotes project.</summary>
+public sealed class ArchitectureTests
+{
+    private static readonly Assembly DomainAssembly = typeof(Money).Assembly;
+    private static readonly Assembly ApplicationAssembly = typeof(ITenantContext).Assembly;
+    private static readonly Assembly InfrastructureAssembly = typeof(ScorecardDbContext).Assembly;
+    private static readonly Assembly ApiAssembly = typeof(Program).Assembly;
+
+    private static readonly ArchModel Model = new ArchLoader()
+        .LoadAssemblies(DomainAssembly, ApplicationAssembly, InfrastructureAssembly, ApiAssembly)
+        .Build();
+
+    /// <summary>
+    /// Rule 4's named allow-list for IgnoreQueryFilters / FromSqlRaw / ExecuteSqlRaw. Empty in spec 0001;
+    /// the public-token lookup (spec for public quote approval) is its only planned entry.
+    /// </summary>
+    private static readonly string[] QueryFilterBypassAllowList = [];
+
+    private static readonly string[] BypassMethods = ["IgnoreQueryFilters", "FromSqlRaw", "FromSqlInterpolated", "FromSql", "ExecuteSqlRaw", "ExecuteSqlRawAsync", "SqlQueryRaw"];
+
+    [Fact]
+    public void Domain_DependsOnNoOtherProject()
+    {
+        Types().That().ResideInAssembly(DomainAssembly)
+            .Should().NotDependOnAny(Types().That().ResideInAssembly(ApplicationAssembly)
+                .Or().ResideInAssembly(InfrastructureAssembly)
+                .Or().ResideInAssembly(ApiAssembly))
+            .Check(Model);
+    }
+
+    [Fact]
+    public void Domain_ReferencesNoFrameworkPackage()
+    {
+        var forbidden = DomainAssembly.GetReferencedAssemblies()
+            .Select(a => a.Name!)
+            .Where(n => n.StartsWith("Microsoft.EntityFrameworkCore", StringComparison.Ordinal)
+                || n.StartsWith("Microsoft.AspNetCore", StringComparison.Ordinal)
+                || n.StartsWith("StackExchange.Redis", StringComparison.Ordinal)
+                || n.StartsWith("Scorecard.", StringComparison.Ordinal))
+            .ToList();
+
+        Assert.Empty(forbidden);
+    }
+
+    [Fact]
+    public void Application_ReferencesDomainOnly()
+    {
+        Types().That().ResideInAssembly(ApplicationAssembly)
+            .Should().NotDependOnAny(Types().That().ResideInAssembly(InfrastructureAssembly).Or().ResideInAssembly(ApiAssembly))
+            .Check(Model);
+
+        var projects = ApplicationAssembly.GetReferencedAssemblies().Select(a => a.Name!).Where(n => n.StartsWith("Scorecard.", StringComparison.Ordinal));
+        Assert.Equal(["Scorecard.Domain"], projects);
+        Assert.DoesNotContain(ApplicationAssembly.GetReferencedAssemblies(), a => a.Name!.StartsWith("Microsoft.EntityFrameworkCore", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void QueryFilterBypass_OnlyInAllowList()
+    {
+        var offenders = Model.Types
+            .Where(t => !QueryFilterBypassAllowList.Contains(t.FullName, StringComparer.Ordinal))
+            .SelectMany(t => t.Dependencies.OfType<ArchUnitNET.Domain.Dependencies.MethodCallDependency>()
+                .Where(d => BypassMethods.Contains(d.TargetMember.Name.Split('(')[0].Split('<')[0], StringComparer.Ordinal))
+                .Select(d => $"{t.FullName} → {d.TargetMember.FullName}"))
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+
+        Assert.Empty(offenders);
+    }
+
+    [Fact]
+    public void QueryFilterBypass_DetectorSeesACall()
+    {
+        // Guards the rule above against going vacuous: the detector must see a known bypass call.
+        var calls = new ArchLoader().LoadAssemblies(typeof(ArchitectureTests).Assembly).Build().Types
+            .Where(t => t.FullName.Contains(nameof(KnownBypass), StringComparison.Ordinal))
+            .SelectMany(t => t.Dependencies.OfType<ArchUnitNET.Domain.Dependencies.MethodCallDependency>())
+            .Select(d => d.TargetMember.Name.Split('(')[0].Split('<')[0]);
+
+        Assert.Contains("IgnoreQueryFilters", calls);
+    }
+
+    [Fact]
+    public void TenantData_ImplementsITenantOwned()
+    {
+        // Identity store tables are read only by Identity code, by user id or token hash (docs/security.md).
+        System.Type[] identityStore = [typeof(AppUser), typeof(RefreshToken)];
+        using var db = new ScorecardDbContext(
+            new DbContextOptionsBuilder<ScorecardDbContext>().UseNpgsql("Host=model-only").UseSnakeCaseNamingConvention().Options,
+            new NoTenant());
+
+        var missing = db.Model.GetEntityTypes()
+            .Where(e => e.FindProperty(nameof(ITenantOwned.TenantId)) is not null)
+            .Select(e => e.ClrType)
+            .Where(t => !typeof(ITenantOwned).IsAssignableFrom(t) && !identityStore.Contains(t))
+            .Select(t => t.FullName)
+            .ToList();
+        var unfiltered = db.Model.GetEntityTypes()
+            .Where(e => typeof(ITenantOwned).IsAssignableFrom(e.ClrType) && e.GetDeclaredQueryFilters().Count == 0)
+            .Select(e => e.ClrType.FullName)
+            .ToList();
+
+        Assert.Empty(missing);
+        Assert.Empty(unfiltered);
+    }
+
+    [Fact]
+    public void Features_DoNotUseEachOthersTypes()
+    {
+        string[] features = ["Scorecard.Application.Identity", "Scorecard.Application.Scorecard"];
+        foreach (var feature in features)
+        {
+            foreach (var other in features.Where(f => f != feature))
+            {
+                Types().That().ResideInNamespaceOrBelow(feature)
+                    .Should().NotDependOnAny(Types().That().ResideInNamespaceOrBelow(other))
+                    .Check(Model);
+            }
+        }
+    }
+
+    [Fact]
+    public void EveryMessage_ReturnsResultAndDeclaresAccess()
+    {
+        // Known trap (A-3): the pipeline behaviors are constrained to IFailable responses; a message
+        // returning anything else would skip validation, RBAC and the tenant check without a sound.
+        var messages = ApplicationAssembly.GetTypes()
+            .Where(t => !t.IsAbstract && t.GetInterfaces().Any(i => i.FullName == "Mediator.IMessage"))
+            .ToList();
+        var offenders = new List<string>();
+        foreach (var message in messages)
+        {
+            var responses = message.GetInterfaces()
+                .Where(i => i.IsGenericType && i.Namespace == "Mediator" && i.GetGenericArguments().Length == 1 && i.GetInterfaces().Any(b => b.FullName == "Mediator.IMessage"))
+                .Select(i => i.GetGenericArguments()[0])
+                .ToList();
+            if (responses.Count == 0 || responses.Any(r => !r.IsGenericType || r.GetGenericTypeDefinition() != typeof(Result<>)))
+            {
+                offenders.Add($"{message.Name}: response is not Result<>");
+            }
+
+            var roles = message.GetCustomAttribute<AllowRolesAttribute>() is not null;
+            var anonymous = message.GetCustomAttribute<AllowAnonymousMessageAttribute>() is not null;
+            if (roles == anonymous)
+            {
+                offenders.Add($"{message.Name}: needs exactly one of AllowRoles / AllowAnonymousMessage");
+            }
+        }
+
+        Assert.NotEmpty(messages);
+        Assert.Empty(offenders);
+    }
+
+    [Fact]
+    public void Cache_OnlyThroughCacheKeys()
+    {
+        // No cache yet (Redis arrives with its first spec). When it does, only the Caching namespace,
+        // home of CacheKeys, may touch the Redis client; every key then comes from CacheKeys.
+        var redisUsers = Model.Types
+            .Where(t => t.Dependencies.Any(d => d.Target.FullName.StartsWith("StackExchange.Redis", StringComparison.Ordinal)))
+            .Where(t => !t.Namespace.FullName.StartsWith("Scorecard.Infrastructure.Caching", StringComparison.Ordinal))
+            .Select(t => t.FullName)
+            .ToList();
+
+        Assert.Empty(redisUsers);
+    }
+
+    private sealed class NoTenant : ITenantContext
+    {
+        public bool IsAuthenticated => false;
+
+        public Guid UserId => Guid.Empty;
+
+        public Guid TenantId => Guid.Empty;
+
+        public Scorecard.Domain.Organizations.Role Role => default;
+    }
+
+    private static class KnownBypass
+    {
+        public static IQueryable<ITenantOwned> Call(IQueryable<ITenantOwned> query) => query.IgnoreQueryFilters();
+    }
+}
