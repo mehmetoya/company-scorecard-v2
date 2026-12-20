@@ -68,8 +68,8 @@ aktivite, pazarlama yok) ve muhasebe programı değildir (fatura, KDV, resmi def
   değişmez. Gönderilmiş teklife revizyon eklenince teklif REVİZYONDA olur; aynı anda yalnız bir açık
   (gönderilmemiş) revizyon olur, o gönderilene kadar düzenlenebilir.
 - **Geçerli tutar:** son revizyonun tutarıdır; Teklif Hattı ve kazanılan tutar bunu kullanır.
-- **Yaş:** ilk gönderimden bu yana geçen gün, kurum saat diliminde takvim günü olarak sayılır;
-  taslağın ve kapalı teklifin yaşı yoktur ("—").
+- **Yaş:** ilk gönderimden bu yana (taslakta açılıştan bu yana) geçen gün, kurum saat diliminde
+  takvim günü olarak sayılır; kapalı teklifin yaşı yoktur ("—").
 - **Süresi geçti:** geçerli revizyonun geçerlilik tarihi kurum saat dilimindeki bugünden önceyse açık
   teklif "Süresi geçti" diye işaretlenir; durum değişmez. Süresi geçmiş taslak gönderilemez.
 - **Kapanış:** taslak yalnız VAZGEÇİLDİ ile kapanır; KAZANILDI ve KAYBEDİLDİ yalnız gönderilmiş
