@@ -12,7 +12,7 @@ cp .env.example .env          # değerleri doldurun; .env repoya girmez
 docker compose up -d --wait   # PostgreSQL 18
 set -a; . ./.env; set +a      # bağlantı dizesi, JWT anahtarı ve seed parolası ortama
 dotnet run --project src/Scorecard.Api          # http://localhost:5080 — açılışta migration + seed
-corepack pnpm --dir web install && corepack pnpm --dir web dev   # http://localhost:5173
+(cd web && corepack pnpm install && corepack pnpm dev)   # http://localhost:5173
 ```
 
 Seed (yalnız Development): **Boreas Mühendislik A.Ş.** ve **Kuzey Enerji A.Ş.**, her birinde dört
