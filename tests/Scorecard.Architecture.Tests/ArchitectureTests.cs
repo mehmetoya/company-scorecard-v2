@@ -144,7 +144,7 @@ public sealed class ArchitectureTests
     [Fact]
     public void Features_DoNotUseEachOthersTypes()
     {
-        string[] features = ["Scorecard.Application.Identity", "Scorecard.Application.Scorecard", "Scorecard.Application.Quotes"];
+        string[] features = ["Scorecard.Application.Identity", "Scorecard.Application.Scorecard", "Scorecard.Application.Customers", "Scorecard.Application.Quotes"];
         foreach (var feature in features)
         {
             foreach (var other in features.Where(f => f != feature))

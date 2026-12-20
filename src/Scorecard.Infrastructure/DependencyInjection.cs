@@ -4,6 +4,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Scorecard.Application.Common;
+using Scorecard.Application.Customers;
 using Scorecard.Application.Identity;
 using Scorecard.Application.Quotes;
 using Scorecard.Application.Scorecard;
@@ -42,6 +43,7 @@ public static class DependencyInjection
         services.AddScoped<ICurrentOrganization, CurrentOrganization>();
         services.AddScoped<IScorecardReadModel, ScorecardReadModel>();
         services.AddScoped<IQuoteNumbers, QuoteNumbers>();
+        services.AddScoped<ICustomerStore, CustomerStore>();
         return services;
     }
 }

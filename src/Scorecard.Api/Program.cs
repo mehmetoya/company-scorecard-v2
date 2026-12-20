@@ -97,6 +97,7 @@ app.UseRateLimiter();
 app.MapAuth();
 app.MapMe();
 app.MapScorecard();
+app.MapCustomers();
 
 if (app.Environment.IsDevelopment())
 {
