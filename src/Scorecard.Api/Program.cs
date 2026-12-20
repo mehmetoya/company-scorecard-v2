@@ -78,6 +78,8 @@ builder.Services.AddProblemDetails(o => o.CustomizeProblemDetails = c =>
     c.ProblemDetails.Extensions["traceId"] = Activity.Current?.TraceId.ToString() ?? c.HttpContext.TraceIdentifier;
 });
 
+builder.Services.AddLoginRateLimit();
+
 var app = builder.Build();
 
 app.UseExceptionHandler();
@@ -90,6 +92,7 @@ if (!app.Environment.IsDevelopment())
 app.UseSecurityHeaders();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter();
 
 app.MapAuth();
 app.MapMe();

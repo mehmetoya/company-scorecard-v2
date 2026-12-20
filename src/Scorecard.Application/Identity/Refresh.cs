@@ -3,23 +3,34 @@ using Scorecard.Application.Common;
 
 namespace Scorecard.Application.Identity;
 
-[AllowAnonymousMessage]
-public sealed record RefreshCommand(string? RefreshToken) : ICommand<Result<IssuedToken>>;
+public sealed record RefreshResult(IssuedToken AccessToken, IssuedToken RefreshToken);
 
-public sealed class RefreshCommandHandler(IRefreshTokenStore refreshTokens, IAccessTokenIssuer accessTokens)
-    : ICommandHandler<RefreshCommand, Result<IssuedToken>>
+[AllowAnonymousMessage]
+public sealed record RefreshCommand(string? RefreshToken) : ICommand<Result<RefreshResult>>;
+
+public sealed class RefreshCommandHandler(IRefreshTokenStore refreshTokens, IAccessTokenIssuer accessTokens, ISecurityEvents events)
+    : ICommandHandler<RefreshCommand, Result<RefreshResult>>
 {
     public static readonly AppError SessionExpired = new(ErrorKind.Unauthorized, "session_expired", "Oturumunuzun süresi doldu, tekrar giriş yapın.");
 
-    public async ValueTask<Result<IssuedToken>> Handle(RefreshCommand command, CancellationToken cancellationToken)
+    public async ValueTask<Result<RefreshResult>> Handle(RefreshCommand command, CancellationToken cancellationToken)
     {
         if (string.IsNullOrEmpty(command.RefreshToken))
         {
-            return Result<IssuedToken>.Fail(SessionExpired);
+            return Result<RefreshResult>.Fail(SessionExpired);
         }
 
-        var user = await refreshTokens.FindActiveAsync(command.RefreshToken, cancellationToken).ConfigureAwait(false);
-        return user is null ? Result<IssuedToken>.Fail(SessionExpired) : Result<IssuedToken>.Ok(accessTokens.Issue(user));
+        var rotation = await refreshTokens.RotateAsync(command.RefreshToken, cancellationToken).ConfigureAwait(false);
+        switch (rotation.Status)
+        {
+            case RotationStatus.Rotated when rotation.User is not null && rotation.Token is not null:
+                return Result<RefreshResult>.Ok(new RefreshResult(accessTokens.Issue(rotation.User), rotation.Token));
+            case RotationStatus.ReuseDetected:
+                events.Record(SecurityEventKind.RefreshReuseDetected, rotation.User?.TenantId, rotation.User?.UserId);
+                return Result<RefreshResult>.Fail(SessionExpired);
+            default:
+                return Result<RefreshResult>.Fail(SessionExpired);
+        }
     }
 }
 
@@ -32,7 +43,8 @@ public sealed class LogoutCommandHandler(IRefreshTokenStore refreshTokens) : ICo
     {
         if (!string.IsNullOrEmpty(command.RefreshToken))
         {
-            await refreshTokens.RevokeAsync(command.RefreshToken, cancellationToken).ConfigureAwait(false);
+            // Sign-out ends the whole chain of this sign-in; other sign-ins stay (spec 0002, R-2).
+            await refreshTokens.RevokeFamilyAsync(command.RefreshToken, cancellationToken).ConfigureAwait(false);
         }
 
         return Result<bool>.Ok(true);

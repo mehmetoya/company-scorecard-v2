@@ -28,4 +28,10 @@ internal sealed class IdentityService(UserManager<AppUser> users) : IIdentitySer
 
         return new AuthenticatedUser(user.Id, user.TenantId, user.Role, user.DisplayName);
     }
+
+    public async Task<AuthenticatedUser?> FindByEmailAsync(string email, CancellationToken cancellationToken)
+    {
+        var user = await users.FindByEmailAsync(email).ConfigureAwait(false);
+        return user is null ? null : new AuthenticatedUser(user.Id, user.TenantId, user.Role, user.DisplayName);
+    }
 }

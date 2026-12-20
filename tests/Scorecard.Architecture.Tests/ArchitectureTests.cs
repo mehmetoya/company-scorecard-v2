@@ -99,7 +99,7 @@ public sealed class ArchitectureTests
     public void TenantData_ImplementsITenantOwned()
     {
         // Identity store tables are read only by Identity code, by user id or token hash (docs/security.md).
-        System.Type[] identityStore = [typeof(AppUser), typeof(RefreshToken)];
+        System.Type[] identityStore = [typeof(AppUser), typeof(RefreshToken), typeof(LoginThrottleEntry)];
         using var db = new ScorecardDbContext(
             new DbContextOptionsBuilder<ScorecardDbContext>().UseNpgsql("Host=model-only").UseSnakeCaseNamingConvention().Options,
             new NoTenant());

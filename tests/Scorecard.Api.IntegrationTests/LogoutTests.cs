@@ -27,4 +27,21 @@ public sealed class LogoutTests(ApiFactory api) : IClassFixture<ApiFactory>
         Assert.Contains(loggedOut.Headers.GetValues("Set-Cookie"), c => c.StartsWith("sk_refresh=;", StringComparison.Ordinal));
         Assert.Equal(HttpStatusCode.Unauthorized, refreshed.StatusCode);
     }
+
+    [Fact]
+    public async Task Logout_RevokesWholeFamily()
+    {
+        // Spec 0002, AC-7: sign-out ends the chain, not just the newest token. Within the two-tab
+        // grace window the older token would otherwise still open the session.
+        var first = await api.SignInCookieAsync(Seed.BoreasSales);
+        var (_, second) = await api.RefreshAsync(first);
+
+        using var logout = new HttpRequestMessage(HttpMethod.Post, "/api/auth/logout");
+        logout.Headers.Add("Cookie", second!);
+        var loggedOut = await api.CreateHttpsClient(handleCookies: false).SendAsync(logout, TestContext.Current.CancellationToken);
+        var (older, _) = await api.RefreshAsync(first);
+
+        Assert.Equal(HttpStatusCode.NoContent, loggedOut.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, older);
+    }
 }

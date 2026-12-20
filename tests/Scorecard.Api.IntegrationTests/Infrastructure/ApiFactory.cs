@@ -24,6 +24,9 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     public FakeTimeProvider Clock { get; } = new(new DateTimeOffset(2026, 12, 20, 9, 0, 0, TimeSpan.Zero));
 
+    /// <summary>Configuration a test class overrides (spec 0002, AC-10: thresholds from configuration).</summary>
+    protected virtual IReadOnlyDictionary<string, string> Settings { get; } = new Dictionary<string, string>();
+
     protected virtual void ConfigureTestServices(IServiceCollection services)
     {
     }
@@ -36,6 +39,14 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.ConfigureLogging(l => l.AddFilter("Microsoft.EntityFrameworkCore", LogLevel.Warning));
         builder.UseSetting("ConnectionStrings:Scorecard", postgres.ConnectionStringFor(database));
         builder.UseSetting("Jwt:SigningKey", "test-signing-key-0001-at-least-32-bytes-long");
+
+        // Every test signs in from the same (test server) address: the login rate limit is out of
+        // the way unless a test sets its own (LoginRateLimitTests).
+        builder.UseSetting("Auth:LoginPermitLimit", "100000");
+        foreach (var (key, value) in Settings)
+        {
+            builder.UseSetting(key, value);
+        }
         builder.ConfigureServices(services =>
         {
             services.RemoveAll<TimeProvider>();
