@@ -1,0 +1,71 @@
+# Conventions
+
+> Yalnız gerçek kurallar: her kural ya araçla zorlanır (tercih edilen) ya da review'da kontrol edilir.
+
+## Language
+- Chat language (interviews, sessions): Türkçe (`tr`)
+- Document language (docs/, specs, plans, ADRs, review and verify reports): Türkçe (`tr`)
+- Always English (protocol, not prose): ANEW core files, template headings and field labels,
+  `Status:` values (Draft / Approved / In progress / Shipped), `Approved by / on:`, `Source:`.
+- Code identifiers, branch names, commit messages: İngilizce. Domain tipleri `docs/domain.md`
+  sözlüğünü izler (Quote, QuoteRevision, Job, RevenueLine, Expense, Target, Collection, Period, Money).
+- Arayüz metinleri: Türkçe, tek bir kaynak dosyasında (`web/` içinde), kod içine gömülmez.
+- Agent messages (handoff summaries, refusals, `Next:` lines): chat language; command names, file
+  paths and protocol fields verbatim.
+
+## Language & framework versions
+
+| Bileşen | Sürüm |
+|---|---|
+| .NET SDK / runtime | 10 (LTS), C# 14 — `global.json` ile pinlenir |
+| ASP.NET Core | 10, Minimal API |
+| EF Core + Npgsql | 10 |
+| CQRS | `Mediator` (martinothamar, MIT, source-generated) — MediatR değil (ticari lisans) |
+| Doğrulama | FluentValidation |
+| Kimlik | ASP.NET Core Identity + JWT + Google/Microsoft OAuth |
+| Excel | ClosedXML |
+| PostgreSQL | 18 (Docker) |
+| Redis | 8 (Docker) |
+| Gözlemlenebilirlik | OpenTelemetry .NET SDK + Grafana LGTM (Docker) |
+| Node | 24 LTS, pnpm (corepack) |
+| Frontend | React 19, TypeScript 5 (strict), Vite, TanStack Query, React Hook Form + Zod |
+| Test | xUnit v3, Testcontainers, NetArchTest, Vitest + React Testing Library + MSW, k6 (Docker) |
+
+Kesin patch sürümleri walking skeleton'da pinlenir. UI bileşen kütüphanesi ilk ekran spec'inde seçilir.
+
+## Naming
+- C#: standart .NET isimlendirmesi; dosya başına bir tip; `XxxCommand`, `XxxQuery`, `XxxHandler`, `XxxValidator`.
+- TypeScript: `camelCase`; bileşenler `PascalCase.tsx`.
+- Veritabanı: `snake_case` (EFCore.NamingConventions).
+- Test adları: `Unit_Scenario_Expected`.
+
+## Error handling
+- Beklenen kural ihlalleri `Result` tipiyle döner; exception yalnız beklenmeyen hatalar içindir.
+- API hataları RFC 9457 ProblemDetails: doğrulama 400 (alan hatalarıyla) · kural ihlali 409/422 ·
+  başka kiracının kaynağı **404** (403 değil, varlık sızdırılmaz) · yetkisiz rol 403 · beklenmeyen 500
+  (genel mesaj + `traceId`).
+- Stack trace, SQL, iç tip adları ve production'da hata detayı istemciye hiçbir zaman gitmez.
+
+## Data rules
+- **Para:** C#'ta `decimal` + `Money` value object; PostgreSQL'de `numeric(18,2)`; kuruş hassasiyeti 2 hane. `double`/`float` ile para yasaktır.
+- **API'de para:** JSON'da string (`"12500.00"`). Frontend tutarla hesap yapmaz; yalnız gösterir ve gönderir. Girişler bin ayracıyla, kuruşsuz varsayılan.
+- **Dağıtım yuvarlaması:** taksit tutarı aşağı yuvarlanır, kalan kuruş son satıra eklenir (BR-12).
+- **Dönem:** `Period` value object, `YYYY-MM`.
+- **Zaman:** anlar UTC `timestamptz`; vade ve tahsilat tarihi `DateOnly`; kurum saat dilimi kurum ayarı (varsayılan `Europe/Istanbul`), GECİKTİ onunla hesaplanır.
+- **Saat kaynağı:** yalnız enjekte edilen `TimeProvider`; `DateTime.Now`/`UtcNow`/`Today` yasak.
+- **Kimlik:** birincil anahtar UUID v7; insan okunur kimlik (`TKF-…`, `İŞ-…`) ayrı alan, kiracı içinde benzersiz.
+
+## Known traps
+- EF global query filter'da tenant id bir sabite/closure'a yakalanırsa model önbelleği yüzünden bütün isteklerde ilk tenant kullanılır — filtre DbContext'in instance property'sini okur (`_tenantContext.TenantId`) — from bootstrap.
+- `FromSqlRaw`, `ExecuteSqlRaw`, `IgnoreQueryFilters` tenant filtresini atlar — yalnız izin listesinde, mimari test yakalar — from bootstrap.
+- Tenant içermeyen Redis anahtarı komşu kiracıya sızdırır — anahtar yalnız `CacheKeys` fabrikasıyla — from bootstrap.
+- `decimal` JSON'a number olarak giderse JS'de hassasiyet kaybolur — `Money` string olarak serileşir, converter testi yazılır — from bootstrap.
+- `DateTime.Now`/`Today` sunucu saat dilimini kullanır, ay sınırında GECİKTİ yanlış çıkar — `TimeProvider` + kurum saat dilimi — from bootstrap.
+- `dotnet test` (Microsoft.Testing.Platform) bilinmeyen argümanı sessizce yutup 0 test koşabilir — check, koşan test sayısının 0 olmadığını doğrular — from bootstrap.
+- Excel'de `=`, `+`, `-`, `@` ile başlayan hücre formül enjeksiyonudur — içe aktarımda metin olarak saklanır, dışa verilirken etkisizleştirilir — from bootstrap.
+
+## Enforced by tooling
+- Nullable reference types açık, `TreatWarningsAsErrors` açık, .NET analizörleri, `dotnet format --verify-no-changes`.
+- `tsc --noEmit` (strict), ESLint, Prettier kontrolü.
+- Mimari testler (NetArchTest): `docs/architecture.md` "Forbidden dependencies" 1–6.
+- Hepsi `scripts/check` içinde koşar (walking skeleton etkinleştirir).
