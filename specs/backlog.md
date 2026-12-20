@@ -35,3 +35,7 @@ fix-2 lands here with `Deferred by: auto`). Nothing lands here without that deci
   — Recommendation: başarısız çıkışı bildir/yeniden dene ya da açılışta otomatik refresh'i atla; spec 0002 — Deferred by: Mehmet Oya, 2026-12-20, nadir yol, dev-only sürüm
 - **B-10** — Karne `DaysOverdue` sabit 0, gecikme kuralı `Period < month` geçici — Source: spec 0001, review round 1 (src/Scorecard.Application/Scorecard/GetScorecard.cs:81) — Severity: Info
   — Recommendation: tahsilat/gelir satırı spec'i gerçek vade tarihiyle değiştirsin — Deferred by: Mehmet Oya, 2026-12-20, bu dilimde veri yok
+- **B-11** — API'ye hiç ulaşılamazsa (proxy 502, boş gövde) S-6 hata ekranında destek kodu boş kalıyor — Source: spec 0001, VERIFY round 1 (web/src/pages/ScorecardPage.tsx) — Severity: Low
+  — Recommendation: traceId yoksa "kodsuz" metni göster ya da istemci korelasyon kimliği üret — Deferred by: Mehmet Oya, 2026-12-20, yalnız dev'de görülüyor
+- **B-12** — `TenantQueryFilterTests::OtherTenantEntity_IsNotFound` filtre yokken de geçiyor; DevSeed idempotency guard'ı aynı filtreden okuyor — Source: spec 0001, VERIFY round 1 (tests/Scorecard.Api.IntegrationTests/TenantQueryFilterTests.cs) — Severity: Low
+  — Recommendation: ilk tenant-owned tablo spec'inde "komşu satır var" ön koşul assert'i ekle; seed guard'ı filtreden bağımsız yap — Deferred by: Mehmet Oya, 2026-12-20, kardeş testler kırmızıya dönüyor, AC-5 kanıtlı
