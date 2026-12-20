@@ -59,6 +59,27 @@ public sealed class NeighborTenantTests(ApiFactory api) : IClassFixture<ApiFacto
     }
 
     [Fact]
+    public async Task Search_FindsOnlyOwnTenantsRecords()
+    {
+        // Spec 0003 AC-8 (review round 1, L-1): the search path stays inside the tenant. First prove
+        // the neighbor's record is really found by its own search (B-12 pattern), then that the same
+        // words find nothing of it from the other tenant.
+        var boreas = await api.SignedInClientAsync(Seed.BoreasOwner);
+        var kuzey = await api.SignedInClientAsync(Seed.KuzeyOwner);
+        string[] searches = ["?q=meridyen", "?q=y%C4%B1ll%C4%B1k%20bak%C4%B1m", "?q=TKF-2026-001"];
+
+        foreach (var search in searches)
+        {
+            var own = (await kuzey.PipelineAsync(search)).Items;
+            Assert.Contains(own, q => q.Title == "Yıllık Bakım Sözleşmesi");
+            var kuzeyIds = own.Select(q => q.Id).ToHashSet();
+
+            var neighbor = (await boreas.PipelineAsync(search)).Items;
+            Assert.DoesNotContain(neighbor, q => kuzeyIds.Contains(q.Id));
+        }
+    }
+
+    [Fact]
     public async Task EveryEndpoint_IsClassifiedAndIsolated()
     {
         var boreas = await api.SignedInClientAsync(Seed.BoreasOwner);
