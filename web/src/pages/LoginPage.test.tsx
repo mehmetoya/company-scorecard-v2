@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { act, screen } from '@testing-library/react'
 import { PASSWORD, backend } from '../test/handlers'
 import { renderApp } from '../test/renderApp'
 
@@ -59,4 +59,63 @@ test('empty fields are caught before any request', async () => {
   expect(await screen.findByText('E-posta girin.')).toBeInTheDocument()
   expect(screen.getByText('Parola girin.')).toBeInTheDocument()
   expect(backend.calls).not.toContain('login')
+})
+
+test('spec 0002 AC-5/S-1: a locked account gets the lock message, the same for an unknown e-mail', async () => {
+  backend.failures = { 'selim@boreas.test': 5, 'yok@boreas.test': 5 }
+  const { user } = renderApp('/giris')
+
+  await user.type(await screen.findByLabelText('E-posta'), 'selim@boreas.test')
+  await user.type(screen.getByLabelText('Parola'), PASSWORD)
+  await user.click(screen.getByRole('button', { name: 'Giriş yap' }))
+  const known = (await screen.findByRole('alert')).textContent
+
+  await user.clear(screen.getByLabelText('E-posta'))
+  await user.type(screen.getByLabelText('E-posta'), 'yok@boreas.test')
+  await user.click(screen.getByRole('button', { name: 'Giriş yap' }))
+
+  expect(known).toBe('Çok fazla hatalı deneme. 15 dakika sonra tekrar deneyin.')
+  expect(await screen.findByRole('alert')).toHaveTextContent(known)
+  expect(screen.getByLabelText('E-posta')).toHaveValue('yok@boreas.test')
+  expect(backend.calls).not.toContain('me')
+})
+
+test('spec 0002 AC-6/AC-9/S-2: the wait is shown on a focusable button, announced once, then lifted', async () => {
+  backend.retryAfter = 3
+  vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+  const { user } = renderApp('/giris')
+
+  await user.type(await screen.findByLabelText('E-posta'), 'selim@boreas.test')
+  await user.type(screen.getByLabelText('Parola'), PASSWORD)
+  await user.click(screen.getByRole('button', { name: 'Giriş yap' }))
+
+  const alert = await screen.findByRole('alert')
+  expect(alert).toHaveTextContent(/^Çok fazla istek\. Biraz bekleyip tekrar deneyin\.$/)
+  const waiting = screen.getByRole('button', { name: 'Giriş yap — 3 sn' })
+  expect(waiting).toHaveAttribute('aria-disabled', 'true')
+  expect(waiting).toHaveAccessibleDescription('Çok fazla istek. Biraz bekleyip tekrar deneyin.')
+  waiting.focus()
+  expect(waiting).toHaveFocus()
+
+  backend.retryAfter = null
+  const logins = backend.calls.filter((c) => c === 'login').length
+  await user.click(waiting)
+  expect(backend.calls.filter((c) => c === 'login')).toHaveLength(logins)
+
+  act(() => {
+    vi.advanceTimersByTime(1000)
+  })
+  expect(screen.getByRole('button', { name: 'Giriş yap — 2 sn' })).toBeInTheDocument()
+  expect(alert).toHaveTextContent(/^Çok fazla istek\. Biraz bekleyip tekrar deneyin\.$/)
+  expect(screen.queryByText('Tekrar deneyebilirsiniz.')).not.toBeInTheDocument()
+
+  act(() => {
+    vi.advanceTimersByTime(2000)
+  })
+  const ready = screen.getByRole('button', { name: 'Giriş yap' })
+  expect(ready).not.toHaveAttribute('aria-disabled')
+  expect(screen.getByText('Tekrar deneyebilirsiniz.')).toBeInTheDocument()
+
+  await user.click(ready)
+  expect(await screen.findByRole('heading', { name: 'Çeyreğin durumu' })).toBeInTheDocument()
 })

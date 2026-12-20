@@ -30,6 +30,7 @@ afterEach(() => {
   server.resetHandlers()
   backend.reset()
   clearSession()
+  localStorage.clear()
   vi.useRealTimers()
 })
 afterAll(() => server.close())

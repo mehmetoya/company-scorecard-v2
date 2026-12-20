@@ -5,13 +5,26 @@ export class ApiError extends Error {
   readonly status: number
   readonly code: string | undefined
   readonly traceId: string | undefined
+  readonly detail: string | undefined
 
-  constructor(status: number, code?: string, traceId?: string) {
+  constructor(status: number, code?: string, traceId?: string, detail?: string) {
     super(`API ${status}${code ? ` ${code}` : ''}`)
     this.name = 'ApiError'
     this.status = status
     this.code = code
     this.traceId = traceId
+    this.detail = detail
+  }
+}
+
+/** Too many sign-in attempts from this address (spec 0002, S-2): wait, then try again. */
+export class RateLimitedError extends Error {
+  readonly retryAfterSeconds: number
+
+  constructor(retryAfterSeconds: number) {
+    super('rate limited')
+    this.name = 'RateLimitedError'
+    this.retryAfterSeconds = retryAfterSeconds
   }
 }
 
@@ -43,8 +56,8 @@ const url = (path: string) => new URL(path, window.location.origin)
 
 async function toApiError(response: Response): Promise<ApiError> {
   try {
-    const body = (await response.json()) as { code?: string; traceId?: string }
-    return new ApiError(response.status, body.code, body.traceId)
+    const body = (await response.json()) as { code?: string; traceId?: string; detail?: string }
+    return new ApiError(response.status, body.code, body.traceId, body.detail)
   } catch {
     return new ApiError(response.status)
   }
@@ -101,15 +114,45 @@ export async function login(email: string, password: string): Promise<void> {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email, password }),
   })
+  if (response.status === 429) {
+    const seconds = Number(response.headers.get('Retry-After'))
+    throw new RateLimitedError(Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) : 60)
+  }
   if (!response.ok) throw await toApiError(response)
   accessToken = ((await response.json()) as { accessToken: string }).accessToken
+  localStorage.removeItem(SIGNED_OUT)
 }
 
-export async function logout(): Promise<void> {
-  accessToken = null
+// Spec 0002, R-7: "signed out on this device" survives a reload, so a sign-out the server never
+// heard of does not come back through the refresh cookie. Only this flag is stored, nothing secret.
+const SIGNED_OUT = 'sk_signed_out'
+
+export function signedOutOnThisDevice(): boolean {
+  return localStorage.getItem(SIGNED_OUT) !== null
+}
+
+async function postLogout(): Promise<boolean> {
   try {
-    await fetch(url('/api/auth/logout'), { method: 'POST', credentials: 'same-origin' })
+    const response = await fetch(url('/api/auth/logout'), {
+      method: 'POST',
+      credentials: 'same-origin',
+    })
+    if (!response.ok) return false
+    localStorage.removeItem(SIGNED_OUT)
+    return true
   } catch {
-    // The token is already gone from memory; the server revokes the cookie when it is reachable.
+    return false
   }
+}
+
+/** Ends the session on this device whatever happens; true when the server ended it too. */
+export function logout(): Promise<boolean> {
+  accessToken = null
+  localStorage.setItem(SIGNED_OUT, '1')
+  return postLogout()
+}
+
+/** A sign-out the server did not hear yet: try once more (page load). */
+export function retryPendingLogout(): Promise<boolean> {
+  return signedOutOnThisDevice() ? postLogout() : Promise.resolve(true)
 }
