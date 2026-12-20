@@ -1,6 +1,6 @@
 # Spec 0002 — Giriş güvenliği: oturum zinciri, hesap kilidi, hız sınırı, güvenilir çıkış
 
-- Status: In progress
+- Status: Shipped
 - Mode: lite
 - Plan: `specs/plans/0002-plan.md`
 - Self-critique: done
@@ -81,40 +81,40 @@ Google/Microsoft ile giriş, iki adımlı doğrulama, yeni rol veya veri.
   — tek spec olarak önerilir.
 
 ## Acceptance criteria
-- [ ] AC-1 — Başarılı bir yenileme yeni bir oturum anahtarı verir; yenilemeden 30 saniye sonra
+- [x] AC-1 — Başarılı bir yenileme yeni bir oturum anahtarı verir; yenilemeden 30 saniye sonra
   eski anahtar oturum açmaz (oturum süresi doldu yanıtı).
-- [ ] AC-2 — Kullanılmış bir anahtar 30 saniyeden sonra yeniden gelirse aynı zincirin en yeni
+- [x] AC-2 — Kullanılmış bir anahtar 30 saniyeden sonra yeniden gelirse aynı zincirin en yeni
   anahtarı da geçersiz olur ve o zincirdeki tarayıcı bir sonraki istekte S-3'e düşer; aynı
   kullanıcının başka bir girişle açılmış oturumu çalışmaya devam eder. Başka bir kurumun
   kullanıcısının oturumu etkilenmez.
-- [ ] AC-3 — Aynı eski anahtarla 30 saniye içinde gelen ikinci yenileme başarılı olur ve
+- [x] AC-3 — Aynı eski anahtarla 30 saniye içinde gelen ikinci yenileme başarılı olur ve
   zincir iptal edilmez (iki sekme); 29. saniyede kabul, 31. saniyede yeniden kullanım sayılır.
-- [ ] AC-4 — Girişten 14 gün sonra, arada kaç kez yenilenmiş olursa olsun, yenileme reddedilir
+- [x] AC-4 — Girişten 14 gün sonra, arada kaç kez yenilenmiş olursa olsun, yenileme reddedilir
   ve kullanıcı S-3'e düşer.
-- [ ] AC-5 — Art arda 5 hatalı parolanın ardından 6. deneme, doğru parola ile bile, S-1 mesajını
+- [x] AC-5 — Art arda 5 hatalı parolanın ardından 6. deneme, doğru parola ile bile, S-1 mesajını
   verir; 15 dakika sonra doğru parola girişi açar. 4 hatalı denemeden sonra başarılı giriş sayacı
   sıfırlar (ardından 5 hatalı deneme daha gerekir). Var olmayan bir e-posta için 6. deneme aynı
   mesajı ve aynı yanıtı verir.
-- [ ] AC-6 — Aynı IP'den bir dakika içinde 11. giriş denemesi S-2'yi gösterir: mesaj, kalan
+- [x] AC-6 — Aynı IP'den bir dakika içinde 11. giriş denemesi S-2'yi gösterir: mesaj, kalan
   süre, pasif Giriş yap; süre bitince düğme kendiliğinden etkin olur ve deneme yapılabilir. Hız
   sınırı yanıtı hesabın var olup olmadığına göre değişmez.
-- [ ] AC-7 — Çıkış isteği başarısız olursa (ağ hatası ya da sunucu hatası) kullanıcı S-4'ü
+- [x] AC-7 — Çıkış isteği başarısız olursa (ağ hatası ya da sunucu hatası) kullanıcı S-4'ü
   görür; sayfa yenilendiğinde karne açılmaz ve giriş ekranı gelir. Başarılı çıkış davranışı 0001
   AC-8 ile aynı kalır.
-- [ ] AC-8 — Hesap kilidi ve yeniden kullanım tespiti, zaman, kurum ve olay türüyle güvenlik
+- [x] AC-8 — Hesap kilidi ve yeniden kullanım tespiti, zaman, kurum ve olay türüyle güvenlik
   olayı olarak kaydedilir; kayıtta parola, anahtar ve tam e-posta yoktur.
-- [ ] AC-9 — S-1, S-2, S-3 mesajları alert, S-4 status olarak duyurulur; S-2'de kalan süre her
+- [x] AC-9 — S-1, S-2, S-3 mesajları alert, S-4 status olarak duyurulur; S-2'de kalan süre her
   saniye duyurulmaz; pasif düğme odaklanabilir ve nedeni okunur; S-5'te 390 px'te yatay
   kaydırma yoktur, dokunma hedefleri en az 44 px.
-- [ ] AC-10 — Kilit ve hız sınırı eşikleri yapılandırmadan okunur: test ortamında farklı bir
+- [x] AC-10 — Kilit ve hız sınırı eşikleri yapılandırmadan okunur: test ortamında farklı bir
   değer verildiğinde davranış o değere uyar.
 
 ## Definition of Done
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
-- [ ] Docs / ADRs updated if behavior or architecture changed
-- [ ] Spec moved to `specs/done/` (it becomes immutable there)
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
+- [x] Docs / ADRs updated if behavior or architecture changed
+- [x] Spec moved to `specs/done/` (it becomes immutable there)
 
 ## Scorecard (fill at ship — honest numbers make the process improvable)
 | Metric | Value |
