@@ -3,7 +3,7 @@
 - Status: Draft
 - Mode: lite
 - Plan: `specs/plans/0003-plan.md`
-- Self-critique: pending (spec yazıldı; self-critique onayı bekliyor)
+- Self-critique: done
 
 ## Intent
 Satış sorumlusu tekliflerini bugün e-postada ve Excel'de tutuyor; GM "hattımızda ne var, ne kadar
@@ -24,7 +24,7 @@ bağlantısı, teklif PDF'i.
   teklife verilmez; VAZGEÇİLDİ teklif numarasını korur (BR-11).
 - R-2: Tutar Türk lirası, KDV hariç ve kuruşsuz tam sayıdır; 0'dan büyük olmalıdır. Başlık zorunludur
   (en çok 200 karakter); kapsam notu isteğe bağlıdır (en çok 2000 karakter); geçerlilik tarihi
-  zorunludur. Geçersiz bir alan teklifi kaydettirmez; kullanıcı hangi alanın neden reddedildiğini
+  zorunludur ve kurum saat dilimindeki bugünden önce olamaz. Geçersiz bir alan teklifi kaydettirmez; kullanıcı hangi alanın neden reddedildiğini
   alanın yanında görür ve girdiği değerler korunur (S-3).
 - R-3: TASLAK teklifin R0'ı müşteriye gitmediği için serbestçe düzenlenir; düzenleme yeni sürüm
   açmaz. "Gönder" teklifi GÖNDERİLDİ yapar. Gönderilmiş bir teklifte tutar, kapsam notu ya da
@@ -32,7 +32,11 @@ bağlantısı, teklif PDF'i.
   olur; revizyon gönderilince teklif yeniden GÖNDERİLDİ olur. Eski sürümler silinmez ve
   değişmez; teklifin geçerli tutarı son revizyonun tutarıdır (BR-1). REVİZYONDA iken açık
   revizyon gönderilmeden ikinci bir revizyon açılmaz; açık revizyon gönderilene kadar
-  düzenlenebilir.
+  düzenlenebilir. Gönderilecek sürümün geçerlilik tarihi geçmişse gönderim reddedilir; kullanıcı
+  önce tarihi düzenler (TASLAK ya da açık revizyon) veya yeni revizyon açar.
+- R-11: Bir teklif, kullanıcı ekranı açtıktan sonra başka biri tarafından değiştirildiyse
+  (düzenleme, gönderim, revizyon, sonuçlandırma, devir) kullanıcının değişikliği "Teklif bu arada
+  değişti; sayfayı yenileyip tekrar deneyin." mesajıyla reddedilir ve hiçbir şey yazılmaz.
 - R-4: Teklif sonuçlandırılır: KAZANILDI ya da KAYBEDİLDİ yalnız GÖNDERİLDİ veya REVİZYONDA
   tekliften; VAZGEÇİLDİ her açık durumdan (TASLAK dahil). KAYBEDİLDİ bir neden kodu ister:
   fiyat, rakip, zamanlama, diğer (BR-3). KAZANILDI teklif son revizyonun tutarını kazanılan tutar
@@ -44,16 +48,19 @@ bağlantısı, teklif PDF'i.
   Yaş, ilk gönderimden bu yana geçen tam gün sayısıdır (TASLAK için açılıştan bu yana; kurum saat
   diliminde); kapanmış teklifte yaş gösterilmez. Geçerlilik tarihi geçmiş açık teklif "Süresi
   geçti" işaretini taşır, durumu değişmez. Liste durum (Tümü, Açık, Kapanmış) ve sorumluya göre
-  süzülür ve numara, başlık ya da müşteri unvanıyla aranır. Seçilen teklifin revizyon zinciri
+  süzülür ve numara, başlık ya da müşteri unvanıyla aranır; arama parça eşleşir ve Türkçe
+  kurallarıyla büyük/küçük harf ayırmaz (i/İ, ı/I). Seçilen teklifin revizyon zinciri
   (sürüm, tutar, not, tarih, gönderildi mi) yanında görünür. Bu ekran önbelleğe alınmaz: bir
   değişiklik ekranın bir sonraki yüklenişinde görünür.
 - R-6: Müşteri hafif bir karttır: unvan zorunlu (en çok 200 karakter), iletişim kişisi, e-posta ve
   telefon isteğe bağlı. Unvan kurum içinde benzersizdir; büyük/küçük harf ve baştaki/sondaki
-  boşluk farkı aynı unvan sayılır. Başka bir kurumda aynı unvan serbesttir. Sahip ve Satış müşteri
+  boşluk farkı (Türkçe kurallarıyla) aynı unvan sayılır. Başka bir kurumda aynı unvan serbesttir. Sahip ve Satış müşteri
   ekler ve düzenler; teklif formundan da müşteri eklenebilir (S-6, S-3). Müşteri silinmez.
 - R-7: Yetki (`docs/security.md` RBAC matrisi): Sahip bütün teklifleri görür, değiştirir ve teklifin
-  sorumlusunu kurumdaki bir Sahip ya da Satış kullanıcısına devreder. Satış yalnız sorumlusu olduğu
-  teklifleri görür ve değiştirir; açtığı teklifin sorumlusu kendisidir. Finans bütün teklifleri ve
+  sorumlusunu yalnız kendi kurumundaki bir Sahip ya da Satış kullanıcısına devreder; başka rolden
+  ya da başka kurumdan bir kullanıcıya devir reddedilir. Satış yalnız sorumlusu olduğu teklifleri
+  görür ve değiştirir; açtığı teklifin sorumlusu kendisidir. Satış kurumun bütün müşterilerini
+  görür (teklif açabilmek için); kısıt yalnız tekliflerdedir. Finans bütün teklifleri ve
   müşterileri okur, hiçbirini değiştiremez (S-7). Görüntüleyici teklif ve müşteri ekranlarını
   görmez. Görme yetkisi olmayan bir teklif "bulunamadı" ile yanıtlanır, var olduğu açığa vurulmaz.
 - R-8: Kiracı izolasyonu: bir kurumun müşterisi ve teklifi başka bir kuruma hiçbir yoldan
@@ -98,6 +105,8 @@ bağlantısı, teklif PDF'i.
 ## Constraints & out of scope
 - Sensitive area: Kiracı izolasyonu
 - Tutarlar KDV hariç ve kurumun tek para birimindedir (BR-9); v1 kurumları TL kullanır.
+- Dev seed'e örnek müşteri ve teklif eklenip eklenmeyeceği plan kararıdır; Boreas ve Kuzey
+  kurumlarının kayıtları izolasyon testlerinde kullanılır.
 - Performans hedefi (brief §7): kurum başına yılda en çok 2.000 teklif; Teklif Hattı bu hacimde 2
   saniyenin altında açılır.
 - Out of scope: kazanılan tekliften iş açma, dağıtım şablonu ve gelir planı (İş spec'i); kazanma
@@ -115,30 +124,36 @@ bağlantısı, teklif PDF'i.
   açılan teklif o yılın, 1 Ocak 00:00'da açılan yeni yılın 001 numarasını alır. Aynı anda açılan
   iki teklif farklı numara alır.
 - [ ] AC-2 — Tutar 0, negatif, kuruşlu ya da boşsa, başlık boş ya da 201 karakterse, kapsam notu
-  2001 karakterse, geçerlilik tarihi ya da müşteri yoksa teklif kaydedilmez; S-3'teki gibi alanın
-  yanında neden görünür ve girilen değerler korunur. Tutar 1, başlık 200 ve not 2000 karakterle
-  kaydedilir.
+  2001 karakterse, geçerlilik tarihi ya da müşteri yoksa, geçerlilik tarihi dünse teklif
+  kaydedilmez; S-3'teki gibi alanın yanında neden görünür ve girilen değerler korunur. Tutar 1,
+  başlık 200, not 2000 karakter ve geçerlilik tarihi bugün ile kaydedilir.
 - [ ] AC-3 — TASLAK teklifin tutarı düzenlenince sürüm R0 kalır. Gönder'den sonra teklif
   GÖNDERİLDİ olur; ardından tutar değişikliği yalnız Revizyon ekle ile yapılır: R1 açılır, teklif
   REVİZYONDA olur, R0'ın tutarı ve notu değişmeden zincirde görünür; R1 gönderilince teklif
   GÖNDERİLDİ olur ve geçerli tutarı R1'in tutarıdır. REVİZYONDA iken ikinci bir revizyon açılamaz.
+  Geçerlilik tarihi geçmiş bir TASLAK gönderilemez; tarih düzenlenince gönderilir. İki sekmeden
+  aynı anda revizyon açılırsa biri kabul edilir, diğeri R-11 mesajıyla reddedilir ve zincirde tek
+  yeni sürüm vardır.
 - [ ] AC-4 — Gönderilmiş teklif Kazanıldı ile kapanır ve kazanılan tutar son revizyonun tutarıdır;
   Kaybedildi neden seçilmeden kabul edilmez, nedenle kapanır; TASLAK teklif Vazgeçildi ile kapanır
   ama Kazanıldı ya da Kaybedildi yapılamaz. Kapanmış bir teklife revizyon eklenemez, alanı ve
-  durumu değiştirilemez.
+  durumu değiştirilemez. Aynı teklif iki sekmeden aynı anda sonuçlandırılırsa yalnız biri kabul
+  edilir, diğeri R-11 mesajıyla reddedilir.
 - [ ] AC-5 — Teklif Hattı başlığında açık tekliflerin sayısı ve geçerli tutar toplamı doğrudur
   (kapanmışlar sayılmaz); her satırda S-1'deki sütunlar vardır; ilk gönderimi 21 gün önce olan
   teklifin yaşı "21 g", TASLAK'ın yaşı açılıştan bu yana gün, kapanmışınki boştur; geçerlilik
   tarihi dün olan açık teklif "Süresi geçti" taşır ve durumu değişmez. Durum ve sorumlu süzgeci ve
-  arama listeyi daraltır; seçilen teklifin revizyon zinciri görünür. Hiç teklif yoksa S-2
+  arama listeyi daraltır ("vega" ve "VEGA" "Vega Lojistik"i, "ışık" "IŞIK Yapı"yı bulur); seçilen teklifin revizyon zinciri görünür. Hiç teklif yoksa S-2
   görünür; liste alınamazsa S-8 (mesaj, destek kodu, Tekrar dene) görünür.
 - [ ] AC-6 — Müşteri unvanı zorunludur; kurumda "Vega Lojistik" varken " vega lojistik " eklenemez
   ve S-6'daki hata görünür; başka kurumda aynı unvan eklenebilir. Müşteri düzenlenebilir; teklif
   formundan eklenen müşteri formda hemen seçilebilir.
 - [ ] AC-7 — Satış yalnız sorumlusu olduğu teklifleri listede görür; başka bir Satış kullanıcısının
-  teklifini açma, değiştirme ya da sonuçlandırma isteği "bulunamadı" ile yanıtlanır. Sahip bütün
-  teklifleri görür ve bir teklifi başka bir Satış kullanıcısına devreder; devirden sonra yeni
-  sorumlu teklifi görür, eskisi görmez. Finans bütün teklifleri ve müşterileri görür; ekranda
+  teklifini açma, değiştirme ya da sonuçlandırma isteği "bulunamadı" ile yanıtlanır; Satış teklif
+  formunda kurumun bütün müşterilerini seçebilir. Sahip bütün teklifleri görür ve bir teklifi
+  başka bir Satış kullanıcısına devreder; devirden sonra yeni sorumlu teklifi görür, eskisi
+  görmez. Finans ya da Görüntüleyici kullanıcısına ya da başka kurumdan bir kullanıcıya devir
+  reddedilir. Finans bütün teklifleri ve müşterileri görür; ekranda
   değiştirme düğmesi yoktur (S-7) ve değiştirme isteği yetkisiz olarak reddedilir. Görüntüleyici
   menüde Teklif Hattı ve Müşteriler'i görmez; doğrudan istek yetkisiz olarak reddedilir.
 - [ ] AC-8 — Başka bir kurumun teklifine ya da müşterisine (kimliğiyle) yapılan okuma, değiştirme,
