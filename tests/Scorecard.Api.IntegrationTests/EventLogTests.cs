@@ -78,8 +78,10 @@ public sealed class EventLogTests(ApiFactory api) : IClassFixture<ApiFactory>
 
         await using (var db = Boreas())
         {
-            var events = await db.EventLog.Where(e => e.EntityId == quote.Id).OrderBy(e => e.OccurredAt).ThenBy(e => e.Id).Select(e => e.After).ToListAsync(ct);
-            Assert.Equal(["Draft R0", "Sent R0"], events);
+            // Both entries survive unchanged. Opened and sent share one clock instant, so their
+            // order is not asserted here (Transitions_AreLogged_WithBeforeAfterActor pins it).
+            var events = await db.EventLog.Where(e => e.EntityId == quote.Id).Select(e => e.After).ToListAsync(ct);
+            Assert.Equal(["Draft R0", "Sent R0"], events.Order(StringComparer.Ordinal));
         }
     }
 
