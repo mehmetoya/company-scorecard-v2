@@ -24,7 +24,7 @@ export const strings = {
     unexpected: 'Giriş şu an yapılamadı. Biraz sonra tekrar deneyin.',
     locked: 'Çok fazla hatalı deneme. 15 dakika sonra tekrar deneyin.',
     rateLimited: 'Çok fazla istek. Biraz bekleyip tekrar deneyin.',
-    waitSubmit: (seconds: number) => `Giriş yap — ${seconds} sn`,
+    waitSuffix: (seconds: number) => ` — ${seconds} sn`,
     canRetry: 'Tekrar deneyebilirsiniz.',
     logoutFailed:
       'Çıkış sunucuya iletilemedi; bu cihazda oturum kapatıldı. Başka cihazlardaki oturumlarınız açık kalabilir.',

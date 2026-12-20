@@ -1,6 +1,6 @@
 import { act, screen } from '@testing-library/react'
 import { PASSWORD, backend } from '../test/handlers'
-import { renderApp } from '../test/renderApp'
+import { renderApp, signedInAs } from '../test/renderApp'
 
 test('S-1: fields are labelled and the keyboard order is e-mail → password → submit', async () => {
   const { user } = renderApp('/giris')
@@ -91,7 +91,9 @@ test('spec 0002 AC-6/AC-9/S-2: the wait is shown on a focusable button, announce
 
   const alert = await screen.findByRole('alert')
   expect(alert).toHaveTextContent(/^Çok fazla istek\. Biraz bekleyip tekrar deneyin\.$/)
-  const waiting = screen.getByRole('button', { name: 'Giriş yap — 3 sn' })
+  // The accessible name stays "Giriş yap" (review I-1); the seconds are only seen.
+  const waiting = screen.getByRole('button', { name: 'Giriş yap' })
+  expect(waiting).toHaveTextContent('Giriş yap — 3 sn')
   expect(waiting).toHaveAttribute('aria-disabled', 'true')
   expect(waiting).toHaveAccessibleDescription('Çok fazla istek. Biraz bekleyip tekrar deneyin.')
   waiting.focus()
@@ -105,7 +107,8 @@ test('spec 0002 AC-6/AC-9/S-2: the wait is shown on a focusable button, announce
   act(() => {
     vi.advanceTimersByTime(1000)
   })
-  expect(screen.getByRole('button', { name: 'Giriş yap — 2 sn' })).toBeInTheDocument()
+  expect(waiting).toHaveTextContent('Giriş yap — 2 sn')
+  expect(waiting).toHaveAccessibleName('Giriş yap')
   expect(alert).toHaveTextContent(/^Çok fazla istek\. Biraz bekleyip tekrar deneyin\.$/)
   expect(screen.queryByText('Tekrar deneyebilirsiniz.')).not.toBeInTheDocument()
 
@@ -118,4 +121,21 @@ test('spec 0002 AC-6/AC-9/S-2: the wait is shown on a focusable button, announce
 
   await user.click(ready)
   expect(await screen.findByRole('heading', { name: 'Çeyreğin durumu' })).toBeInTheDocument()
+})
+
+test('review L-3: blocked storage does not hang the start; it counts as signed out', async () => {
+  const getItem = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+    throw new DOMException('blocked', 'SecurityError')
+  })
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new DOMException('blocked', 'SecurityError')
+  })
+  signedInAs('Owner')
+
+  const { router } = renderApp('/')
+
+  expect(await screen.findByRole('heading', { name: 'Giriş yap' })).toBeInTheDocument()
+  expect(router.state.location.pathname).toBe('/giris')
+  expect(getItem).toHaveBeenCalled()
+  vi.restoreAllMocks()
 })

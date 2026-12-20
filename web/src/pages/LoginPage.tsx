@@ -186,7 +186,17 @@ export function LoginPage() {
             aria-disabled={waiting ? true : undefined}
             aria-describedby={waiting ? 'rate-limit-message' : undefined}
           >
-            {waiting ? t.waitSubmit(waitSeconds) : isSubmitting ? t.submitting : t.submit}
+            {waiting ? (
+              <>
+                {t.submit}
+                {/* The name stays "Giriş yap": the seconds are seen, not announced (review I-1). */}
+                <span aria-hidden="true">{t.waitSuffix(waitSeconds)}</span>
+              </>
+            ) : isSubmitting ? (
+              t.submitting
+            ) : (
+              t.submit
+            )}
           </button>
           <p role="status" className="visually-hidden">
             {canRetryAnnounced ? t.canRetry : ''}
