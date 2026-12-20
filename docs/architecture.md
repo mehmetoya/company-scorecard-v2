@@ -25,6 +25,11 @@ Application feature klasörleri: `Customers`, `Quotes`, `Jobs` (RevenueLine dahi
 Komutlar: `OpenQuote`, `AddRevision`, `CloseQuote`, `RecordCollection`, `UpdateTarget`, …
 Sorgular: `GetScorecard`, `GetPipeline`, `GetRevenuePlan`, …
 
+Web rotaları ve rol tablosu (`web/src/sections.ts`, rol matrisi `docs/security.md`): `/` Karne
+(dört rol), `/teklifler` ve `/isler` (Sahip, Satış, Finans), `/giderler` (Sahip, Finans),
+`/hedefler` ve `/ayarlar` (Sahip); `/giris` anonim. Rolün göremediği bölüm "erişiminiz yok" sayfası
+gösterir, görebildiği ama henüz yapılmamış bölüm karneye yönlendirir.
+
 ## Communication rules
 
 - Feature'lar arası çağrı yalnız Application'ın public komut ve sorgularıyla yapılır.

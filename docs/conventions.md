@@ -65,7 +65,8 @@ Kesin patch sürümleri walking skeleton'da pinlenir. UI bileşen kütüphanesi 
 - Excel'de `=`, `+`, `-`, `@` ile başlayan hücre formül enjeksiyonudur — içe aktarımda metin olarak saklanır, dışa verilirken etkisizleştirilir — from bootstrap.
 
 ## Enforced by tooling
-- Nullable reference types açık, `TreatWarningsAsErrors` açık, .NET analizörleri, `dotnet format --verify-no-changes`.
-- `tsc --noEmit` (strict), ESLint, Prettier kontrolü.
-- Mimari testler (ArchUnitNET): `docs/architecture.md` "Forbidden dependencies" 1–6.
-- Hepsi `scripts/check` içinde koşar (walking skeleton etkinleştirir).
+- Nullable reference types açık, `TreatWarningsAsErrors` açık, .NET analizörleri (`AnalysisLevel latest-recommended`), `dotnet build -warnaserror`, `dotnet format --verify-no-changes`; NuGet denetimi restore'da (bilinen açıklı paket build'i kırar).
+- `pnpm typecheck` (`tsc --noEmit`, strict + `noUncheckedIndexedAccess`), `pnpm lint` (ESLint, uyarı sıfır), `pnpm format:check` (Prettier).
+- Mimari testler (ArchUnitNET, `tests/Scorecard.Architecture.Tests`): `docs/architecture.md` "Forbidden dependencies" 1, 2, 4, 5, 6 (3, `PublicQuotes` projesiyle gelir).
+- Bağımlılık taraması: `dotnet list package --vulnerable --include-transitive` ve `pnpm audit --prod` (`audit` step'i, full).
+- Hepsi `scripts/check` içinde koşar: fast profil build → format → test-unit → web-install → web-typecheck → web-lint → web-test; full profil bunlara `integration` (Testcontainers PostgreSQL) ve `audit` ekler. `load` (k6) karne verisi gelince açılır.
