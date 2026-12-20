@@ -1,0 +1,51 @@
+# Architecture
+
+## System overview
+
+Şirket Karnesi tek deploy edilen bir **modüler monolittir**: .NET 10 backend Clean Architecture
+katmanları (Domain → Application → Infrastructure → Api) ve Application içinde feature klasörleri,
+CQRS ile; React SPA önyüz; PostgreSQL tek veritabanı + satır bazlı kiracı izolasyonu; Redis karne
+önbelleği. Seçimin gerekçesi: kurum başına ≤10 kullanıcı, ≤2.000 teklif/yıl — servislere bölmenin
+operasyon maliyeti hiçbir şey kazandırmaz (ADR 0001). Kiracı modeli: ADR 0002.
+
+## Modules / components and ownership
+
+| Module | Single responsibility | Owns |
+|---|---|---|
+| `Scorecard.Domain` | Zincir kuralları: revizyon salt-ekleme, teklif/iş/satır durum makineleri, dağıtım ve yuvarlama (BR-12/13), hedef sürümleme ve roll-up, `Money`, `Period` | Entity'ler, value object'ler, domain kuralları |
+| `Scorecard.Application` | CQRS komut ve sorguları, feature klasörleri halinde; pipeline: doğrulama → RBAC → tenant bağlamı → telemetri → (sorgularda) önbellek | Use case'ler, port arayüzleri (`ITenantContext`, `ICacheInvalidator`, `TimeProvider` kullanımı) |
+| `Scorecard.Infrastructure` | EF Core/PostgreSQL, Redis, e-posta, Excel okuma (ClosedXML), OpenTelemetry | Şema, migration'lar, önbellek anahtar fabrikası (`CacheKeys`) |
+| `Scorecard.Api` | İç API: JWT kimlik doğrulama, uçlar, ProblemDetails, rate limit, composition root | HTTP sözleşmesi |
+| `Scorecard.PublicQuotes` | Token'lı anonim teklif görüntüleme ve onay; aynı process'te `/public/*`, kendi rate limit politikası, JWT şeması yok | Public uç sözleşmesi |
+| `web/` | React SPA (6 ekran); yalnız iç API'yi çağırır | Arayüz durumu |
+
+Application feature klasörleri: `Customers`, `Quotes`, `Jobs` (RevenueLine dahil), `Expenses`,
+`Targets`, `Scorecard` (yalnız okuma), `Import`, `Identity`/`Tenancy`, `EventLog`, `Digest` (haftalık e-posta).
+
+Komutlar: `OpenQuote`, `AddRevision`, `CloseQuote`, `RecordCollection`, `UpdateTarget`, …
+Sorgular: `GetScorecard`, `GetPipeline`, `GetRevenuePlan`, …
+
+## Communication rules
+
+- Feature'lar arası çağrı yalnız Application'ın public komut ve sorgularıyla yapılır.
+- `CloseQuote` (KAZANILDI) işi ve gelir planı satırlarını aynı transaction içinde açar. v1'de mesaj kuyruğu yoktur.
+- Tahsilat, gider ve hedef yazan her komut ilgili dönemin önbellek anahtarlarını `ICacheInvalidator` ile düşürür. Teklif hattı önbelleğe alınmaz (tazelik > hız).
+- `web/` yalnız iç API'yi HTTP ile çağırır; tutarla hesap yapmaz.
+
+## Forbidden dependencies (make them testable)
+
+Mimari testler (NetArchTest) bunları `scripts/check` içinde doğrular:
+
+1. `Scorecard.Domain` başka hiçbir projeye ve EF Core, ASP.NET Core, Redis paketlerine referans vermez.
+2. `Scorecard.Application` yalnız `Scorecard.Domain`'e referans verir; `Scorecard.Infrastructure`'a vermez.
+3. `Scorecard.PublicQuotes`, `Scorecard.Api`'nin kimlik ve kullanıcı tiplerine referans vermez; yalnız public teklif görüntüleme ve onay komutlarını çağırır.
+4. Kiracıya ait her entity `ITenantOwned` uygular. `IgnoreQueryFilters`, `FromSqlRaw`, `ExecuteSqlRaw` yalnız isimli izin listesinde kullanılır; listede tek kayıt: public token araması (tenant token'dan çözülür).
+5. Bir feature başka bir feature'ın iç tiplerine (handler, entity yapılandırması) referans vermez.
+6. Önbellek anahtarı yalnız `CacheKeys` fabrikasıyla ve tenant içerecek şekilde üretilir.
+
+## Deliberately out of scope
+
+v1 dışı: muhasebe entegrasyonu (Paraşüt/Logo — v2), çoklu para birimi (v3), teklif PDF'i (v2),
+aktivite/görev takibi, dış API (v2), SSO (v2), bildirimler (v2), alt alan adıyla tenant çözümleme (v2),
+tahakkuk esası, mesaj kuyruğu, mikroservisler, on-prem. Mobilde yalnız karne ekranı responsive;
+giriş ekranları masaüstü.
