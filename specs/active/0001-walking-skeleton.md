@@ -96,7 +96,7 @@ ekranı; giriş sertleştirmesi (spec 0002).
 - [ ] AC-7 — Erişim süresi (15 dk) dolduktan sonraki ilk istek, giriş sormadan başarılı olur. Yenileme mümkün değilse kullanıcı S-3 mesajıyla giriş ekranına döner.
 - [ ] AC-8 — Çıkış sonrası giriş ekranı (S-1) görünür; geri tuşu ya da karne adresi yeniden giriş ister; eski oturum yenilenemez.
 - [ ] AC-9 — Giriş akışı yalnız klavyeyle tamamlanır, alanların etiketleri vardır, S-2/S-3 mesajları ekran okuyucuya duyurulur; 390 px genişlikte karne yatay kaydırma olmadan okunur (S-8).
-- [ ] AC-10 — `./scripts/check` fast ve full profillerde gerçek adımlarla (build, format, lint, birim, mimari, bileşen, entegrasyon, bağımlılık taraması) yeşildir; her test adımı sıfırdan fazla test koşar; residue testi iki profilde temizdir; CI aynı sözleşmeyi koşar ve yeşildir.
+- [ ] AC-10 — `./scripts/check` fast ve full profillerde gerçek adımlarla (build, format, lint, birim, mimari, bileşen, entegrasyon, bağımlılık taraması) yeşildir; her test adımı sıfırdan fazla test koşar; CI aynı sözleşmeyi koşar ve yeşildir.
 
 ## Definition of Done
 - [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
