@@ -62,6 +62,7 @@ Kesin patch sürümleri walking skeleton'da pinlenir. UI bileşen kütüphanesi 
 - `decimal` JSON'a number olarak giderse JS'de hassasiyet kaybolur — `Money` string olarak serileşir, converter testi yazılır — from bootstrap.
 - `DateTime.Now`/`Today` sunucu saat dilimini kullanır, ay sınırında GECİKTİ yanlış çıkar — `TimeProvider` + kurum saat dilimi — from bootstrap.
 - `dotnet test` (Microsoft.Testing.Platform) bilinmeyen argümanı sessizce yutup 0 test koşabilir — check, koşan test sayısının 0 olmadığını doğrular — from bootstrap.
+- Mediator (martinothamar) kısıtlı open-generic pipeline behavior'ı kısıta uymayan mesaja uygulamaz: `Result<>` dönmeyen bir mesaj doğrulama, RBAC ve kiracı kontrolünü sessizce atlar — her mesaj `Result<>` döner ve tam bir erişim özniteliği (`AllowRoles` / `AllowAnonymousMessage`) taşır, mimari test doğrular — from spec 0001 review (A-3).
 - Excel'de `=`, `+`, `-`, `@` ile başlayan hücre formül enjeksiyonudur — içe aktarımda metin olarak saklanır, dışa verilirken etkisizleştirilir — from bootstrap.
 
 ## Enforced by tooling

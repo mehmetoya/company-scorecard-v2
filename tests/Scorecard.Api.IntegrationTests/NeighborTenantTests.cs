@@ -1,4 +1,6 @@
 using System.Net;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization.Infrastructure;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Scorecard.Api.Endpoints;
@@ -24,6 +26,35 @@ public sealed class NeighborTenantTests(ApiFactory api) : IClassFixture<ApiFacto
 
         Assert.NotEmpty(Endpoints());
         Assert.Empty(undeclared);
+    }
+
+    [Fact]
+    public async Task EveryEndpoint_DeniesByDefault()
+    {
+        // docs/security.md: default deny. The fallback policy covers an endpoint that forgets its own.
+        var fallback = await api.Services.GetRequiredService<IAuthorizationPolicyProvider>().GetFallbackPolicyAsync();
+        Assert.NotNull(fallback);
+        Assert.Contains(fallback.Requirements, r => r is DenyAnonymousAuthorizationRequirement);
+
+        var anonymousClient = api.CreateHttpsClient();
+        foreach (var endpoint in Endpoints())
+        {
+            var path = endpoint.RoutePattern.RawText!;
+            var tenancy = endpoint.Metadata.GetMetadata<TenancyMetadata>()!.Tenancy;
+            if (tenancy == Tenancy.Anonymous)
+            {
+                Assert.StartsWith("/api/auth/", path, StringComparison.Ordinal);
+                continue;
+            }
+
+            Assert.Null(endpoint.Metadata.GetMetadata<IAllowAnonymous>());
+            var methods = endpoint.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods ?? [];
+            if (methods.Contains("GET"))
+            {
+                var response = await anonymousClient.GetAsync(path.Replace("{id}", DevSeed.KuzeyId.ToString(), StringComparison.Ordinal), TestContext.Current.CancellationToken);
+                Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+            }
+        }
     }
 
     [Fact]

@@ -1,3 +1,4 @@
+using System.Reflection;
 using ArchUnitNET.Domain;
 using ArchUnitNET.Loader;
 using ArchUnitNET.xUnitV3;
@@ -131,6 +132,38 @@ public sealed class ArchitectureTests
                     .Check(Model);
             }
         }
+    }
+
+    [Fact]
+    public void EveryMessage_ReturnsResultAndDeclaresAccess()
+    {
+        // Known trap (A-3): the pipeline behaviors are constrained to IFailable responses; a message
+        // returning anything else would skip validation, RBAC and the tenant check without a sound.
+        var messages = ApplicationAssembly.GetTypes()
+            .Where(t => !t.IsAbstract && t.GetInterfaces().Any(i => i.FullName == "Mediator.IMessage"))
+            .ToList();
+        var offenders = new List<string>();
+        foreach (var message in messages)
+        {
+            var responses = message.GetInterfaces()
+                .Where(i => i.IsGenericType && i.Namespace == "Mediator" && i.GetGenericArguments().Length == 1 && i.GetInterfaces().Any(b => b.FullName == "Mediator.IMessage"))
+                .Select(i => i.GetGenericArguments()[0])
+                .ToList();
+            if (responses.Count == 0 || responses.Any(r => !r.IsGenericType || r.GetGenericTypeDefinition() != typeof(Result<>)))
+            {
+                offenders.Add($"{message.Name}: response is not Result<>");
+            }
+
+            var roles = message.GetCustomAttribute<AllowRolesAttribute>() is not null;
+            var anonymous = message.GetCustomAttribute<AllowAnonymousMessageAttribute>() is not null;
+            if (roles == anonymous)
+            {
+                offenders.Add($"{message.Name}: needs exactly one of AllowRoles / AllowAnonymousMessage");
+            }
+        }
+
+        Assert.NotEmpty(messages);
+        Assert.Empty(offenders);
     }
 
     [Fact]
