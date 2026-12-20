@@ -53,7 +53,9 @@ internal sealed class RefreshTokenStore(ScorecardDbContext db, IOptions<JwtOptio
                 await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
                 await db.RefreshTokens.Where(t => t.Id == current.Id)
                     .ExecuteUpdateAsync(u => u.SetProperty(t => t.ReplacedById, nextId), cancellationToken).ConfigureAwait(false);
-                return new RotationResult(RotationStatus.Rotated, user, next);
+                return await StillAliveAsync(current.FamilyId, now, cancellationToken).ConfigureAwait(false)
+                    ? new RotationResult(RotationStatus.Rotated, user, next)
+                    : RotationResult.Expired;
             }
 
             rotatedAt = await db.RefreshTokens.AsNoTracking().Where(t => t.Id == current.Id)
@@ -66,7 +68,9 @@ internal sealed class RefreshTokenStore(ScorecardDbContext db, IOptions<JwtOptio
             // (only hashes are stored, so the first successor cannot be handed out again; plan R-1).
             var (sibling, _) = Add(current.FamilyId, current.UserId, current.TenantId, current.ExpiresAt, now);
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-            return new RotationResult(RotationStatus.Rotated, user, sibling);
+            return await StillAliveAsync(current.FamilyId, now, cancellationToken).ConfigureAwait(false)
+                ? new RotationResult(RotationStatus.Rotated, user, sibling)
+                : RotationResult.Expired;
         }
 
         // A used token after the grace window: it was stolen. End the whole family (spec 0002, R-2).
@@ -83,6 +87,21 @@ internal sealed class RefreshTokenStore(ScorecardDbContext db, IOptions<JwtOptio
         {
             await RevokeFamilyByIdAsync(id, clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
         }
+    }
+
+    /// <summary>
+    /// A token added while the family was being revoked must not outlive it (review round 1, L-1):
+    /// revoked meanwhile → revoke again, which now covers the new row too.
+    /// </summary>
+    private async Task<bool> StillAliveAsync(Guid family, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        if (!await db.RefreshTokens.AnyAsync(t => t.FamilyId == family && t.RevokedAt != null, cancellationToken).ConfigureAwait(false))
+        {
+            return true;
+        }
+
+        await RevokeFamilyByIdAsync(family, now, cancellationToken).ConfigureAwait(false);
+        return false;
     }
 
     private Task<int> RevokeFamilyByIdAsync(Guid family, DateTimeOffset now, CancellationToken cancellationToken) =>
