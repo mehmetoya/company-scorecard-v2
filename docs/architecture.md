@@ -34,7 +34,7 @@ Sorgular: `GetScorecard`, `GetPipeline`, `GetRevenuePlan`, …
 
 ## Forbidden dependencies (make them testable)
 
-Mimari testler (NetArchTest) bunları `scripts/check` içinde doğrular:
+Mimari testler (ArchUnitNET) bunları `scripts/check` içinde doğrular:
 
 1. `Scorecard.Domain` başka hiçbir projeye ve EF Core, ASP.NET Core, Redis paketlerine referans vermez.
 2. `Scorecard.Application` yalnız `Scorecard.Domain`'e referans verir; `Scorecard.Infrastructure`'a vermez.

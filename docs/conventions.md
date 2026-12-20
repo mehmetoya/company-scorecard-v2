@@ -29,7 +29,7 @@
 | Gözlemlenebilirlik | OpenTelemetry .NET SDK + Grafana LGTM (Docker) |
 | Node | 24 LTS, pnpm (corepack) |
 | Frontend | React 19, TypeScript 5 (strict), Vite, TanStack Query, React Hook Form + Zod |
-| Test | xUnit v3, Testcontainers, NetArchTest, Vitest + React Testing Library + MSW, k6 (Docker) |
+| Test | xUnit v3, Testcontainers, ArchUnitNET, Vitest + React Testing Library + MSW, k6 (Docker) |
 
 Kesin patch sürümleri walking skeleton'da pinlenir. UI bileşen kütüphanesi ilk ekran spec'inde seçilir.
 
@@ -67,5 +67,5 @@ Kesin patch sürümleri walking skeleton'da pinlenir. UI bileşen kütüphanesi 
 ## Enforced by tooling
 - Nullable reference types açık, `TreatWarningsAsErrors` açık, .NET analizörleri, `dotnet format --verify-no-changes`.
 - `tsc --noEmit` (strict), ESLint, Prettier kontrolü.
-- Mimari testler (NetArchTest): `docs/architecture.md` "Forbidden dependencies" 1–6.
+- Mimari testler (ArchUnitNET): `docs/architecture.md` "Forbidden dependencies" 1–6.
 - Hepsi `scripts/check` içinde koşar (walking skeleton etkinleştirir).
