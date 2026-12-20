@@ -15,3 +15,10 @@ dotnet_sort_system_directives_first = true
 # Test names follow docs/conventions.md: Unit_Scenario_Expected
 [tests/**.cs]
 dotnet_diagnostic.CA1707.severity = none
+
+[*.cs]
+# Result<T>.Ok/Fail are the intended factory shape for a generic result type.
+dotnet_diagnostic.CA1000.severity = none
+
+[src/**/Migrations/*.cs]
+generated_code = true

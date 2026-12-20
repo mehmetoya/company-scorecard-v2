@@ -1,7 +1,12 @@
+using Scorecard.Domain.Common;
+
 namespace Scorecard.Domain.Organizations;
 
-/// <summary>A tenant: the customer company. Its id is the tenant id of everything it owns.</summary>
-public sealed class Organization
+/// <summary>
+/// A tenant: the customer company. Its id is the tenant id of everything it owns; it is itself
+/// tenant-owned (TenantId == Id), so one tenant can never read another's organization record.
+/// </summary>
+public sealed class Organization : ITenantOwned
 {
     private Organization()
     {
@@ -18,6 +23,7 @@ public sealed class Organization
         ArgumentOutOfRangeException.ThrowIfLessThan(fiscalYearStartMonth, 1);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(fiscalYearStartMonth, 12);
         Id = id;
+        TenantId = id;
         Name = name;
         CurrencyCode = currencyCode;
         FiscalYearStartMonth = fiscalYearStartMonth;
@@ -25,6 +31,8 @@ public sealed class Organization
     }
 
     public Guid Id { get; private set; }
+
+    public Guid TenantId { get; private set; }
 
     public string Name { get; private set; }
 
