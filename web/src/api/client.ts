@@ -66,6 +66,12 @@ async function toApiError(response: Response): Promise<ApiError> {
 /** One refresh at a time: concurrent 401s wait for the same renewal. */
 export function refreshSession(): Promise<boolean> {
   refreshing ??= (async () => {
+    // Another tab signed out on this device (review round 1, M-1): no renewal, retry the sign-out.
+    if (signedOutOnThisDevice()) {
+      accessToken = null
+      void postLogout()
+      return false
+    }
     try {
       const response = await fetch(url('/api/auth/refresh'), {
         method: 'POST',
@@ -120,15 +126,30 @@ export async function login(email: string, password: string): Promise<void> {
   }
   if (!response.ok) throw await toApiError(response)
   accessToken = ((await response.json()) as { accessToken: string }).accessToken
-  localStorage.removeItem(SIGNED_OUT)
+  markSignedOut(false)
 }
 
 // Spec 0002, R-7: "signed out on this device" survives a reload, so a sign-out the server never
 // heard of does not come back through the refresh cookie. Only this flag is stored, nothing secret.
-const SIGNED_OUT = 'sk_signed_out'
+export const SIGNED_OUT = 'sk_signed_out'
 
+// Storage can be blocked (site data off): reading then counts as signed out, the safe side
+// (review round 1, L-3); writing fails quietly, the in-memory session is gone anyway.
 export function signedOutOnThisDevice(): boolean {
-  return localStorage.getItem(SIGNED_OUT) !== null
+  try {
+    return localStorage.getItem(SIGNED_OUT) !== null
+  } catch {
+    return true
+  }
+}
+
+function markSignedOut(on: boolean): void {
+  try {
+    if (on) localStorage.setItem(SIGNED_OUT, '1')
+    else localStorage.removeItem(SIGNED_OUT)
+  } catch {
+    // Nothing to keep: see signedOutOnThisDevice.
+  }
 }
 
 async function postLogout(): Promise<boolean> {
@@ -138,7 +159,7 @@ async function postLogout(): Promise<boolean> {
       credentials: 'same-origin',
     })
     if (!response.ok) return false
-    localStorage.removeItem(SIGNED_OUT)
+    markSignedOut(false)
     return true
   } catch {
     return false
@@ -148,7 +169,7 @@ async function postLogout(): Promise<boolean> {
 /** Ends the session on this device whatever happens; true when the server ended it too. */
 export function logout(): Promise<boolean> {
   accessToken = null
-  localStorage.setItem(SIGNED_OUT, '1')
+  markSignedOut(true)
   return postLogout()
 }
 

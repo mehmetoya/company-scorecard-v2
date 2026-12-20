@@ -74,3 +74,17 @@ test("spec 0002 AC-6: a 429 carries the server's wait in seconds", async () => {
     retryAfterSeconds: 42,
   })
 })
+
+test('review M-1: after a sign-out on this device a 401 does not renew the session', async () => {
+  await login('selim@boreas.test', PASSWORD)
+  backend.validToken = 'rotated-on-server'
+  localStorage.setItem('sk_signed_out', '1') // another tab's failed sign-out
+  let ended = false
+  setSessionExpiredHandler(() => {
+    ended = true
+  })
+
+  await expect(apiGet('/api/scorecard')).rejects.toBeInstanceOf(SessionExpiredError)
+  expect(backend.calls).not.toContain('refresh')
+  expect(ended).toBe(true)
+})

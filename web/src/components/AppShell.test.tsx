@@ -81,3 +81,16 @@ test('spec 0002 AC-7: the next load retries the sign-out; once it gets through t
   await waitFor(() => expect(backend.cookie).toBe(false))
   expect(screen.queryByText(/Çıkış sunucuya iletilemedi/)).not.toBeInTheDocument()
 })
+
+test('review M-1: another tab signing out on this device ends this tab at once', async () => {
+  signedInAs('Owner')
+  renderApp('/')
+  await screen.findByText('Selim Boreas (Sahip)')
+
+  // What the other tab's sign-out leaves behind, as this tab sees it.
+  localStorage.setItem('sk_signed_out', '1')
+  window.dispatchEvent(new StorageEvent('storage', { key: 'sk_signed_out', newValue: '1' }))
+
+  expect(await screen.findByRole('heading', { name: 'Giriş yap' })).toBeInTheDocument()
+  expect(screen.queryByText('Çeyreğin durumu')).not.toBeInTheDocument()
+})

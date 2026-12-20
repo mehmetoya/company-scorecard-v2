@@ -10,8 +10,10 @@ import {
 } from 'react'
 import {
   apiGet,
+  clearSession,
   login,
   logout,
+  SIGNED_OUT,
   refreshSession,
   retryPendingLogout,
   setSessionExpiredHandler,
@@ -41,6 +43,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       queryClient.clear()
       setState({ status: 'anonymous', expired: true })
     })
+  }, [queryClient])
+
+  // Another tab signed out on this device: this one leaves at once (spec 0002, R-7; review M-1).
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== SIGNED_OUT || event.newValue === null) return
+      clearSession()
+      queryClient.clear()
+      setState({ status: 'anonymous', expired: false, logoutFailed: true })
+    }
+    window.addEventListener('storage', onStorage)
+    return () => {
+      window.removeEventListener('storage', onStorage)
+    }
   }, [queryClient])
 
   // A page load keeps the session (R-5): the refresh cookie renews the in-memory access token —
