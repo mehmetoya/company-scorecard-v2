@@ -6,14 +6,23 @@ export class ApiError extends Error {
   readonly code: string | undefined
   readonly traceId: string | undefined
   readonly detail: string | undefined
+  /** A 400's field errors: field name → messages. */
+  readonly fields: Record<string, string[]>
 
-  constructor(status: number, code?: string, traceId?: string, detail?: string) {
+  constructor(
+    status: number,
+    code?: string,
+    traceId?: string,
+    detail?: string,
+    fields: Record<string, string[]> = {},
+  ) {
     super(`API ${status}${code ? ` ${code}` : ''}`)
     this.name = 'ApiError'
     this.status = status
     this.code = code
     this.traceId = traceId
     this.detail = detail
+    this.fields = fields
   }
 }
 
@@ -56,8 +65,13 @@ const url = (path: string) => new URL(path, window.location.origin)
 
 async function toApiError(response: Response): Promise<ApiError> {
   try {
-    const body = (await response.json()) as { code?: string; traceId?: string; detail?: string }
-    return new ApiError(response.status, body.code, body.traceId, body.detail)
+    const body = (await response.json()) as {
+      code?: string
+      traceId?: string
+      detail?: string
+      errors?: Record<string, string[]>
+    }
+    return new ApiError(response.status, body.code, body.traceId, body.detail, body.errors ?? {})
   } catch {
     return new ApiError(response.status)
   }
@@ -108,6 +122,25 @@ export async function apiGet<T>(path: string): Promise<T> {
       throw new SessionExpiredError()
     }
     response = await send(path)
+  }
+  if (!response.ok) throw await toApiError(response)
+  return (await response.json()) as T
+}
+
+/** POST/PUT with the same silent renewal as GET; the error keeps the server's field errors (400). */
+export async function apiSend<T>(method: 'POST' | 'PUT', path: string, body: unknown): Promise<T> {
+  const init = () => ({
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  let response = await send(path, init())
+  if (response.status === 401) {
+    if (!(await refreshSession())) {
+      onSessionExpired()
+      throw new SessionExpiredError()
+    }
+    response = await send(path, init())
   }
   if (!response.ok) throw await toApiError(response)
   return (await response.json()) as T

@@ -34,3 +34,44 @@ export function initials(name: string): string {
     .map((part) => part.charAt(0).toLocaleUpperCase('tr-TR'))
     .join('')
 }
+
+/** "2026-11-12" → "12.11.2026" (a calendar date: no time zone involved). */
+export function formatDate(isoDate: string): string {
+  const [year, month, day] = isoDate.slice(0, 10).split('-')
+  return `${day}.${month}.${year}`
+}
+
+/** An instant as the organization's calendar day (v1 organizations are in Europe/Istanbul). */
+export function formatInstantDate(isoInstant: string): string {
+  return new Date(isoInstant).toLocaleDateString('tr-TR', {
+    timeZone: 'Europe/Istanbul',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  })
+}
+
+/**
+ * What the user typed as a whole-lira amount: "450.000" or "450 000" → "450000".
+ * A comma means kuruş, which quotes do not take (spec 0003, R-2).
+ */
+export type AmountCheck =
+  | { ok: true; digits: string }
+  | { ok: false; reason: 'required' | 'notNumber' | 'cents' | 'notPositive' }
+
+export function parseWholeLira(input: string): AmountCheck {
+  const text = input.trim().replace(/[\s.]/g, '')
+  if (text === '') return { ok: false, reason: 'required' }
+  if (/^-?\d+,\d*$/.test(text)) return { ok: false, reason: 'cents' }
+  if (/^-\d+$/.test(text)) return { ok: false, reason: 'notPositive' }
+  if (!/^\d+$/.test(text)) return { ok: false, reason: 'notNumber' }
+  const digits = text.replace(/^0+(?=\d)/, '')
+  if (/^0+$/.test(digits)) return { ok: false, reason: 'notPositive' }
+  return { ok: true, digits }
+}
+
+/** "450000.00" → "450.000" for an input field (whole lira, thousands grouped). */
+export function moneyToInput(value: string): string {
+  const whole = value.split('.')[0] ?? value
+  return whole.replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+}

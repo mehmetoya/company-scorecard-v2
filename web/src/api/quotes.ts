@@ -1,0 +1,67 @@
+// Spec 0003: the customer and quote calls. Amounts travel as strings, never as numbers.
+import { apiGet, apiSend } from './client'
+import type {
+  Customer,
+  CustomerInput,
+  LossReason,
+  Pipeline,
+  QuoteDetail,
+  QuoteInput,
+  QuoteOutcome,
+  RevisionInput,
+  StatusFilter,
+} from './types'
+
+export interface PipelineFilters {
+  status: StatusFilter
+  responsible: string
+  search: string
+}
+
+export function getPipeline(filters: PipelineFilters): Promise<Pipeline> {
+  const params = new URLSearchParams()
+  if (filters.status !== 'all') params.set('status', filters.status)
+  if (filters.responsible) params.set('responsible', filters.responsible)
+  if (filters.search.trim()) params.set('q', filters.search.trim())
+  const query = params.toString()
+  return apiGet<Pipeline>(`/api/quotes${query ? `?${query}` : ''}`)
+}
+
+export const getQuote = (id: string) => apiGet<QuoteDetail>(`/api/quotes/${id}`)
+
+export const createQuote = (input: QuoteInput) => apiSend<QuoteDetail>('POST', '/api/quotes', input)
+
+export const updateDraft = (id: string, version: number, input: QuoteInput) =>
+  apiSend<QuoteDetail>('PUT', `/api/quotes/${id}`, { ...input, version })
+
+export const sendQuote = (id: string, version: number) =>
+  apiSend<QuoteDetail>('POST', `/api/quotes/${id}/send`, { version })
+
+export const addRevision = (id: string, version: number, input: RevisionInput) =>
+  apiSend<QuoteDetail>('POST', `/api/quotes/${id}/revisions`, { ...input, version })
+
+export const updateRevision = (id: string, version: number, input: RevisionInput) =>
+  apiSend<QuoteDetail>('PUT', `/api/quotes/${id}/revisions/current`, { ...input, version })
+
+export const closeQuote = (
+  id: string,
+  version: number,
+  outcome: QuoteOutcome,
+  lossReason: LossReason | null,
+) => apiSend<QuoteDetail>('POST', `/api/quotes/${id}/close`, { version, outcome, lossReason })
+
+export const getCustomers = () => apiGet<Customer[]>('/api/customers')
+
+export const createCustomer = (input: CustomerInput) =>
+  apiSend<Customer>('POST', '/api/customers', input)
+
+export const updateCustomer = (id: string, input: CustomerInput) =>
+  apiSend<Customer>('PUT', `/api/customers/${id}`, input)
+
+/** React Query keys: the pipeline is never cached between visits (R-5), only within one screen. */
+export const quoteKeys = {
+  pipeline: (filters: PipelineFilters) => ['quotes', 'pipeline', filters] as const,
+  detail: (id: string) => ['quotes', 'detail', id] as const,
+  all: ['quotes'] as const,
+  customers: ['customers'] as const,
+}

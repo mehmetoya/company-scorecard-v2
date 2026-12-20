@@ -1,5 +1,13 @@
 import { HttpResponse, http } from 'msw'
-import type { Me, Role, ScorecardSummary } from '../api/types'
+import type {
+  Customer,
+  Me,
+  QuoteDetail,
+  QuoteRow,
+  QuoteStatus,
+  Role,
+  ScorecardSummary,
+} from '../api/types'
 
 export const PASSWORD = 'dogru-parola'
 export const TRACE_ID = '4bf92f3577b34da6a3ce929d0e0e4736'
@@ -47,7 +55,12 @@ export const backend = {
   failures: {} as Record<string, number>,
   retryAfter: null as number | null,
   logoutFails: false,
+  /** Spec 0003: the organization's customers and quotes (a fresh copy per test). */
+  customers: [] as Customer[],
+  quotes: [] as QuoteDetail[],
   reset() {
+    this.customers = sampleCustomers()
+    this.quotes = sampleQuotes()
     this.signedIn = null
     this.cookie = false
     this.validToken = null
@@ -57,6 +70,170 @@ export const backend = {
     this.logoutFails = false
   },
 }
+
+const revision = (
+  number: number,
+  amount: string,
+  validUntil: string,
+  sentAt: string | null,
+  scopeNote: string | null = null,
+) => ({
+  number,
+  amount,
+  validUntil,
+  scopeNote,
+  createdAt: sentAt ?? '2026-12-18T07:00:00Z',
+  sentAt,
+})
+
+export function sampleCustomers(): Customer[] {
+  return [
+    {
+      id: 'c-1',
+      title: 'Vega Lojistik',
+      contactName: 'Ece Yılmaz',
+      email: 'ece@vega.test',
+      phone: null,
+      openQuoteCount: 1,
+    },
+    {
+      id: 'c-2',
+      title: 'Doruk Gıda',
+      contactName: null,
+      email: null,
+      phone: null,
+      openQuoteCount: 1,
+    },
+    {
+      id: 'c-3',
+      title: 'Atlas Tekstil',
+      contactName: null,
+      email: null,
+      phone: null,
+      openQuoteCount: 1,
+    },
+  ]
+}
+
+export function sampleQuotes(): QuoteDetail[] {
+  const base = { lossReason: null, wonAmount: null, expired: false, version: 1 }
+  return [
+    {
+      ...base,
+      id: 'q-1',
+      number: 'TKF-2026-001',
+      title: 'Depo Otomasyon',
+      customerId: 'c-1',
+      customerTitle: 'Vega Lojistik',
+      responsibleUserId: 'u-2',
+      responsibleName: 'Aslı Demir',
+      status: 'InRevision',
+      ageDays: 38,
+      revisions: [
+        revision(0, '450000.00', '2026-12-31', '2026-11-12T08:00:00Z', 'Konveyör ve WMS'),
+        revision(1, '395000.00', '2027-01-15', null, 'İndirimli'),
+      ],
+    },
+    {
+      ...base,
+      id: 'q-2',
+      number: 'TKF-2026-002',
+      title: 'Hat Modernizasyonu',
+      customerId: 'c-2',
+      customerTitle: 'Doruk Gıda',
+      responsibleUserId: 'u-1',
+      responsibleName: 'Selim Boreas',
+      status: 'Sent',
+      ageDays: 21,
+      expired: true,
+      revisions: [revision(0, '1250000.00', '2026-12-15', '2026-11-29T08:00:00Z')],
+    },
+    {
+      ...base,
+      id: 'q-3',
+      number: 'TKF-2026-003',
+      title: 'Enerji İzleme',
+      customerId: 'c-3',
+      customerTitle: 'Atlas Tekstil',
+      responsibleUserId: 'u-2',
+      responsibleName: 'Aslı Demir',
+      status: 'Lost',
+      lossReason: 'Price',
+      ageDays: null,
+      revisions: [revision(0, '180000.00', '2026-12-01', '2026-10-20T08:00:00Z')],
+    },
+    {
+      ...base,
+      id: 'q-4',
+      number: 'TKF-2026-004',
+      title: 'Saha Veri Toplama',
+      customerId: 'c-3',
+      customerTitle: 'Atlas Tekstil',
+      responsibleUserId: 'u-2',
+      responsibleName: 'Aslı Demir',
+      status: 'Draft',
+      ageDays: null,
+      revisions: [revision(0, '210000.00', '2027-01-31', null)],
+    },
+  ]
+}
+
+const openStatuses: QuoteStatus[] = ['Draft', 'Sent', 'InRevision']
+const fold = (text: string) => text.trim().toLocaleLowerCase('tr-TR')
+
+export function rowOf(q: QuoteDetail): QuoteRow {
+  const current = q.revisions.at(-1) ?? q.revisions[0]
+  return {
+    id: q.id,
+    number: q.number,
+    revision: current?.number ?? 0,
+    title: q.title,
+    customerId: q.customerId,
+    customerTitle: q.customerTitle,
+    responsibleUserId: q.responsibleUserId,
+    responsibleName: q.responsibleName,
+    amount: current?.amount ?? '0.00',
+    status: q.status,
+    lossReason: q.lossReason,
+    ageDays: q.ageDays,
+    expired: q.expired,
+    version: q.version,
+  }
+}
+
+const sum = (amounts: string[]) =>
+  `${amounts.reduce((total, a) => total + Number.parseInt(a.split('.')[0] ?? '0', 10), 0)}.00`
+
+const notFound = () =>
+  HttpResponse.json({ status: 404, code: 'not_found', traceId: TRACE_ID }, { status: 404 })
+
+const forbidden = () =>
+  HttpResponse.json({ status: 403, code: 'forbidden', traceId: TRACE_ID }, { status: 403 })
+
+const changed = () =>
+  HttpResponse.json(
+    {
+      status: 409,
+      code: 'quote_changed',
+      detail: 'Teklif bu arada değişti; sayfayı yenileyip tekrar deneyin.',
+      traceId: TRACE_ID,
+    },
+    { status: 409 },
+  )
+
+const fieldErrors = (errors: Record<string, string[]>) =>
+  HttpResponse.json({ status: 400, errors, traceId: TRACE_ID }, { status: 400 })
+
+/** The quotes the signed-in user may see (spec 0003, R-7: Sales sees only its own). */
+const visible = () =>
+  backend.quotes.filter(
+    (q) => backend.signedIn?.role !== 'Sales' || q.responsibleUserId === backend.signedIn.userId,
+  )
+
+const canWrite = () => backend.signedIn?.role === 'Owner' || backend.signedIn?.role === 'Sales'
+
+/** The server's own date check: the fixed test clock's day in Istanbul is 2026-12-20. */
+const beforeToday = (date: string) => date < '2026-12-20'
 
 let tokenSeq = 0
 const issue = () => {
@@ -144,4 +321,216 @@ export const handlers = [
     backend.calls.push('scorecard')
     return authorized(request) ? HttpResponse.json(emptyScorecard) : unauthorized()
   }),
+  http.get('*/api/quotes', ({ request }) => {
+    if (!authorized(request)) return unauthorized()
+    backend.calls.push(`quotes${new URL(request.url).search}`)
+    const params = new URL(request.url).searchParams
+    const status = params.get('status') ?? 'all'
+    const responsible = params.get('responsible')
+    const search = fold(params.get('q') ?? '')
+    const mine = visible()
+    const open = mine.filter((q) => openStatuses.includes(q.status))
+    const items = mine
+      .filter((q) =>
+        status === 'open'
+          ? openStatuses.includes(q.status)
+          : status === 'closed'
+            ? !openStatuses.includes(q.status)
+            : true,
+      )
+      .filter((q) => !responsible || q.responsibleUserId === responsible)
+      .filter(
+        (q) =>
+          !search ||
+          [q.number, q.title, q.customerTitle].some((text) => fold(text).includes(search)),
+      )
+      .map(rowOf)
+    const responsibles = [...new Map(mine.map((q) => [q.responsibleUserId, q])).values()].map(
+      (q) => ({ id: q.responsibleUserId, name: q.responsibleName }),
+    )
+    return HttpResponse.json({
+      summary: { openCount: open.length, openTotal: sum(open.map((q) => rowOf(q).amount)) },
+      items,
+      responsibles,
+    })
+  }),
+  http.get('*/api/quotes/:id', ({ request, params }) => {
+    if (!authorized(request)) return unauthorized()
+    const quote = visible().find((q) => q.id === params.id)
+    return quote ? HttpResponse.json(quote) : notFound()
+  }),
+  http.post('*/api/quotes', async ({ request }) => {
+    if (!authorized(request)) return unauthorized()
+    if (!canWrite()) return forbidden()
+    const body = (await request.json()) as {
+      customerId: string
+      title: string
+      amount: string
+      validUntil: string
+      scopeNote: string | null
+    }
+    backend.calls.push(`create ${JSON.stringify(body)}`)
+    if (beforeToday(body.validUntil))
+      return fieldErrors({ validUntil: ['Geçerlilik tarihi bugünden önce olamaz.'] })
+    const customer = backend.customers.find((c) => c.id === body.customerId)
+    if (!customer) return notFound()
+    const quote: QuoteDetail = {
+      id: `q-${backend.quotes.length + 1}`,
+      number: `TKF-2026-${String(backend.quotes.length + 1).padStart(3, '0')}`,
+      title: body.title,
+      customerId: customer.id,
+      customerTitle: customer.title,
+      responsibleUserId: backend.signedIn?.userId ?? '',
+      responsibleName: backend.signedIn?.displayName ?? '',
+      status: 'Draft',
+      lossReason: null,
+      wonAmount: null,
+      ageDays: null,
+      expired: false,
+      version: 1,
+      revisions: [revision(0, `${body.amount}.00`, body.validUntil, null, body.scopeNote)],
+    }
+    backend.quotes.push(quote)
+    return HttpResponse.json(quote)
+  }),
+  http.put('*/api/quotes/:id', async ({ request, params }) => {
+    if (!authorized(request)) return unauthorized()
+    const quote = visible().find((q) => q.id === params.id)
+    if (!quote) return notFound()
+    const body = (await request.json()) as {
+      version: number
+      customerId: string
+      title: string
+      amount: string
+      validUntil: string
+      scopeNote: string | null
+    }
+    backend.calls.push(`draft-edit ${JSON.stringify(body)}`)
+    if (body.version !== quote.version) return changed()
+    const customer = backend.customers.find((c) => c.id === body.customerId)
+    if (!customer) return notFound()
+    Object.assign(quote, {
+      title: body.title,
+      customerId: customer.id,
+      customerTitle: customer.title,
+      version: quote.version + 1,
+      revisions: [revision(0, `${body.amount}.00`, body.validUntil, null, body.scopeNote)],
+    })
+    return HttpResponse.json(quote)
+  }),
+  http.post('*/api/quotes/:id/revisions', async ({ request, params }) => {
+    if (!authorized(request)) return unauthorized()
+    const quote = visible().find((q) => q.id === params.id)
+    if (!quote) return notFound()
+    const body = (await request.json()) as {
+      version: number
+      amount: string
+      validUntil: string
+      scopeNote: string | null
+    }
+    backend.calls.push(`revision ${JSON.stringify(body)}`)
+    if (body.version !== quote.version) return changed()
+    if (beforeToday(body.validUntil))
+      return fieldErrors({ validUntil: ['Geçerlilik tarihi bugünden önce olamaz.'] })
+    quote.revisions.push(
+      revision(quote.revisions.length, `${body.amount}.00`, body.validUntil, null, body.scopeNote),
+    )
+    quote.status = 'InRevision'
+    quote.version += 1
+    return HttpResponse.json(quote)
+  }),
+  http.put('*/api/quotes/:id/revisions/current', async ({ request, params }) => {
+    if (!authorized(request)) return unauthorized()
+    const quote = visible().find((q) => q.id === params.id)
+    if (!quote) return notFound()
+    const body = (await request.json()) as {
+      version: number
+      amount: string
+      validUntil: string
+      scopeNote: string | null
+    }
+    backend.calls.push(`revision-edit ${JSON.stringify(body)}`)
+    if (body.version !== quote.version) return changed()
+    const last = quote.revisions.length - 1
+    quote.revisions[last] = revision(
+      last,
+      `${body.amount}.00`,
+      body.validUntil,
+      null,
+      body.scopeNote,
+    )
+    quote.version += 1
+    return HttpResponse.json(quote)
+  }),
+  http.post('*/api/quotes/:id/close', async ({ request, params }) => {
+    if (!authorized(request)) return unauthorized()
+    const quote = visible().find((q) => q.id === params.id)
+    if (!quote) return notFound()
+    const body = (await request.json()) as {
+      version: number
+      outcome: 'Won' | 'Lost' | 'Abandoned'
+      lossReason: QuoteDetail['lossReason']
+    }
+    backend.calls.push(`close ${JSON.stringify(body)}`)
+    if (body.version !== quote.version) return changed()
+    quote.status = body.outcome
+    quote.lossReason = body.lossReason
+    quote.wonAmount = body.outcome === 'Won' ? (quote.revisions.at(-1)?.amount ?? null) : null
+    quote.ageDays = null
+    quote.expired = false
+    quote.version += 1
+    return HttpResponse.json(quote)
+  }),
+  http.post('*/api/quotes/:id/send', async ({ request, params }) => {
+    if (!authorized(request)) return unauthorized()
+    const quote = visible().find((q) => q.id === params.id)
+    if (!quote) return notFound()
+    const body = (await request.json()) as { version: number }
+    if (body.version !== quote.version) return changed()
+    const last = quote.revisions.at(-1)
+    if (last) last.sentAt = '2026-12-20T09:00:00Z'
+    quote.status = 'Sent'
+    quote.ageDays ??= 0
+    quote.version += 1
+    return HttpResponse.json(quote)
+  }),
+  http.get('*/api/customers', ({ request }) => {
+    if (!authorized(request)) return unauthorized()
+    return HttpResponse.json(backend.customers)
+  }),
+  http.post('*/api/customers', async ({ request }) => {
+    if (!authorized(request)) return unauthorized()
+    if (!canWrite()) return forbidden()
+    const body = (await request.json()) as Omit<Customer, 'id' | 'openQuoteCount'>
+    backend.calls.push(`customer ${JSON.stringify(body)}`)
+    if (backend.customers.some((c) => fold(c.title) === fold(body.title)))
+      return HttpResponse.json(
+        {
+          status: 409,
+          code: 'customer_title_taken',
+          detail: 'Bu unvanla bir müşteri zaten var.',
+          traceId: TRACE_ID,
+        },
+        { status: 409 },
+      )
+    const customer: Customer = {
+      ...body,
+      id: `c-${backend.customers.length + 1}`,
+      openQuoteCount: 0,
+    }
+    backend.customers.push(customer)
+    return HttpResponse.json(customer)
+  }),
+  http.put('*/api/customers/:id', async ({ request, params }) => {
+    if (!authorized(request)) return unauthorized()
+    if (!canWrite()) return forbidden()
+    const customer = backend.customers.find((c) => c.id === params.id)
+    if (!customer) return notFound()
+    const body = (await request.json()) as Omit<Customer, 'id' | 'openQuoteCount'>
+    backend.calls.push(`customer-edit ${JSON.stringify(body)}`)
+    Object.assign(customer, body)
+    return HttpResponse.json(customer)
+  }),
 ]
+
+backend.reset()
