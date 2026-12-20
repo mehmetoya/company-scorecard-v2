@@ -120,9 +120,31 @@ public sealed class ArchitectureTests
     }
 
     [Fact]
+    public void EveryTenantOwnedEntity_HasQueryFilter()
+    {
+        // B-12 / spec 0003 AC-8: every tenant-owned entity is filtered on the context's current
+        // tenant (an instance property read per query, never a captured value — Known trap 1).
+        using var db = new ScorecardDbContext(
+            new DbContextOptionsBuilder<ScorecardDbContext>().UseNpgsql("Host=model-only").UseSnakeCaseNamingConvention().Options,
+            new NoTenant());
+
+        var owned = db.Model.GetEntityTypes().Where(e => typeof(ITenantOwned).IsAssignableFrom(e.ClrType)).ToList();
+        var wrong = owned
+            .Where(e => e.GetDeclaredQueryFilters().Count != 1
+                || !e.GetDeclaredQueryFilters().First().Expression!.ToString().Contains(nameof(ScorecardDbContext.CurrentTenantId), StringComparison.Ordinal))
+            .Select(e => e.ClrType.Name)
+            .ToList();
+
+        Assert.Superset(
+            new HashSet<string>(StringComparer.Ordinal) { "Organization", "Customer", "Quote", "QuoteRevision", "QuoteSequence", "EventLogEntry" },
+            owned.Select(e => e.ClrType.Name).ToHashSet(StringComparer.Ordinal));
+        Assert.Empty(wrong);
+    }
+
+    [Fact]
     public void Features_DoNotUseEachOthersTypes()
     {
-        string[] features = ["Scorecard.Application.Identity", "Scorecard.Application.Scorecard"];
+        string[] features = ["Scorecard.Application.Identity", "Scorecard.Application.Scorecard", "Scorecard.Application.Quotes"];
         foreach (var feature in features)
         {
             foreach (var other in features.Where(f => f != feature))

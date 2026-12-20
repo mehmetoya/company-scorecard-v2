@@ -4,7 +4,9 @@ using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Scorecard.Application.Common;
 using Scorecard.Domain.Common;
+using Scorecard.Domain.Customers;
 using Scorecard.Domain.Organizations;
+using Scorecard.Domain.Quotes;
 using Scorecard.Infrastructure.Identity;
 
 namespace Scorecard.Infrastructure.Persistence;
@@ -25,6 +27,20 @@ public sealed class ScorecardDbContext(DbContextOptions<ScorecardDbContext> opti
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
     public DbSet<LoginThrottleEntry> LoginThrottle => Set<LoginThrottleEntry>();
+
+    public DbSet<Customer> Customers => Set<Customer>();
+
+    public DbSet<Quote> Quotes => Set<Quote>();
+
+    public DbSet<QuoteRevision> QuoteRevisions => Set<QuoteRevision>();
+
+    public DbSet<QuoteSequence> QuoteSequences => Set<QuoteSequence>();
+
+    /// <summary>Append-only (BR-10): the migration's trigger refuses UPDATE, DELETE and TRUNCATE.</summary>
+    public DbSet<EventLogEntry> EventLog => Set<EventLogEntry>();
+
+    private static readonly Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<Money, decimal> MoneyConverter =
+        new(m => m.Amount, d => new Money(d));
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -61,6 +77,73 @@ public sealed class ScorecardDbContext(DbContextOptions<ScorecardDbContext> opti
             e.ToTable("login_throttle");
             e.HasKey(t => t.EmailHash);
             e.Property(t => t.EmailHash).HasMaxLength(64);
+        });
+
+        builder.Entity<Customer>(e =>
+        {
+            e.HasKey(c => c.Id);
+            e.Property(c => c.Title).HasMaxLength(Customer.TitleMaxLength).IsRequired();
+            e.Property(c => c.TitleKey).HasMaxLength(Customer.TitleMaxLength).IsRequired();
+            e.Property(c => c.ContactName).HasMaxLength(Customer.ContactMaxLength);
+            e.Property(c => c.Email).HasMaxLength(Customer.ContactMaxLength);
+            e.Property(c => c.Phone).HasMaxLength(Customer.ContactMaxLength);
+
+            // R-6: one title per organization, compared by its Turkish-folded key (plan 0003, R-3).
+            e.HasIndex(c => new { c.TenantId, c.TitleKey }).IsUnique();
+        });
+
+        builder.Entity<Quote>(e =>
+        {
+            e.HasKey(q => q.Id);
+            e.Property(q => q.Number).HasMaxLength(16).IsRequired();
+            e.Property(q => q.Title).HasMaxLength(Quote.TitleMaxLength).IsRequired();
+            e.Property(q => q.SearchText).HasMaxLength(Quote.TitleMaxLength + 32).IsRequired();
+            e.Property(q => q.Status).HasConversion<string>().HasMaxLength(16);
+            e.Property(q => q.LossReason).HasConversion<string>().HasMaxLength(16);
+            e.Property(q => q.WonAmount).HasConversion(MoneyConverter).HasPrecision(18, 2);
+
+            // R-11: PostgreSQL's xmin is the row version (plan 0003, R-1); a stale write fails.
+            e.Property(q => q.Version).IsRowVersion();
+            e.HasOne<Customer>().WithMany().HasForeignKey(q => q.CustomerId).OnDelete(DeleteBehavior.Restrict);
+            e.HasMany(q => q.Revisions).WithOne().HasForeignKey(r => r.QuoteId).OnDelete(DeleteBehavior.Restrict);
+            e.Navigation(q => q.Revisions).HasField("revisions").UsePropertyAccessMode(PropertyAccessMode.Field);
+            e.Ignore(q => q.Current);
+            e.Ignore(q => q.IsOpen);
+
+            // BR-11: a number is given once per organization; plan 0003 R-9: the pipeline's filters.
+            e.HasIndex(q => new { q.TenantId, q.Number }).IsUnique();
+            e.HasIndex(q => new { q.TenantId, q.Year, q.Sequence }).IsUnique();
+            e.HasIndex(q => new { q.TenantId, q.Status });
+            e.HasIndex(q => new { q.TenantId, q.ResponsibleUserId });
+        });
+
+        builder.Entity<QuoteRevision>(e =>
+        {
+            e.HasKey(r => r.Id);
+            e.Property(r => r.Amount).HasConversion(MoneyConverter).HasPrecision(18, 2);
+            e.Property(r => r.ScopeNote).HasMaxLength(Quote.ScopeNoteMaxLength);
+            e.Ignore(r => r.IsSent);
+
+            // R-11 backstop: two parallel "add revision" requests cannot both write R1.
+            e.HasIndex(r => new { r.QuoteId, r.Number }).IsUnique();
+            e.HasIndex(r => r.TenantId);
+        });
+
+        builder.Entity<QuoteSequence>(e =>
+        {
+            e.HasKey(s => new { s.TenantId, s.Year });
+            e.Property(s => s.Year).ValueGeneratedNever();
+        });
+
+        builder.Entity<EventLogEntry>(e =>
+        {
+            e.ToTable("event_log");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.EntityType).HasMaxLength(32).IsRequired();
+            e.Property(x => x.EventType).HasMaxLength(64).IsRequired();
+            e.Property(x => x.Before).HasMaxLength(256);
+            e.Property(x => x.After).HasMaxLength(256);
+            e.HasIndex(x => new { x.TenantId, x.EntityId });
         });
 
         foreach (var entityType in builder.Model.GetEntityTypes().Where(t => typeof(ITenantOwned).IsAssignableFrom(t.ClrType)))

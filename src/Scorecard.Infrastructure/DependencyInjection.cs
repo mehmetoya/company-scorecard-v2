@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Scorecard.Application.Common;
 using Scorecard.Application.Identity;
+using Scorecard.Application.Quotes;
 using Scorecard.Application.Scorecard;
 using Scorecard.Infrastructure.Identity;
 using Scorecard.Infrastructure.Persistence;
@@ -40,6 +41,7 @@ public static class DependencyInjection
         services.AddSingleton<IAccessTokenIssuer, AccessTokenIssuer>();
         services.AddScoped<ICurrentOrganization, CurrentOrganization>();
         services.AddScoped<IScorecardReadModel, ScorecardReadModel>();
+        services.AddScoped<IQuoteNumbers, QuoteNumbers>();
         return services;
     }
 }

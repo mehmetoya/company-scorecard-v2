@@ -22,11 +22,33 @@ public sealed class TenantQueryFilterTests(ApiFactory api) : IClassFixture<ApiFa
     {
         await using var boreas = ContextFor(DevSeed.BoreasId);
 
+        // B-12: the neighbor's row really exists, so "not found" below is the filter's doing.
+        Assert.True(await boreas.Organizations.IgnoreQueryFilters().AnyAsync(o => o.Id == DevSeed.KuzeyId, TestContext.Current.CancellationToken));
         var kuzeyOrg = await boreas.Organizations.FirstOrDefaultAsync(o => o.Id == DevSeed.KuzeyId, TestContext.Current.CancellationToken);
         var visible = await boreas.Organizations.Select(o => o.Id).ToListAsync(TestContext.Current.CancellationToken);
 
         Assert.Null(kuzeyOrg);
         Assert.Equal([DevSeed.BoreasId], visible);
+    }
+
+    [Fact]
+    public async Task OtherTenantQuote_ExistsButIsNotVisible()
+    {
+        await using var boreas = ContextFor(DevSeed.BoreasId);
+        var ct = TestContext.Current.CancellationToken;
+
+        // B-12: first prove Kuzey's quote, revision and customer exist (filter bypassed in test code only)…
+        var kuzeyQuote = await boreas.Quotes.IgnoreQueryFilters().FirstAsync(q => q.TenantId == DevSeed.KuzeyId, ct);
+        Assert.True(await boreas.QuoteRevisions.IgnoreQueryFilters().AnyAsync(r => r.QuoteId == kuzeyQuote.Id, ct));
+        Assert.True(await boreas.Customers.IgnoreQueryFilters().AnyAsync(c => c.TenantId == DevSeed.KuzeyId, ct));
+
+        // …then that Boreas' context sees none of them, by id or by listing.
+        Assert.Null(await boreas.Quotes.FirstOrDefaultAsync(q => q.Id == kuzeyQuote.Id, ct));
+        Assert.False(await boreas.QuoteRevisions.AnyAsync(r => r.QuoteId == kuzeyQuote.Id, ct));
+        Assert.All(await boreas.Quotes.ToListAsync(ct), q => Assert.Equal(DevSeed.BoreasId, q.TenantId));
+        Assert.All(await boreas.Customers.ToListAsync(ct), c => Assert.Equal(DevSeed.BoreasId, c.TenantId));
+        Assert.All(await boreas.QuoteSequences.ToListAsync(ct), s => Assert.Equal(DevSeed.BoreasId, s.TenantId));
+        Assert.NotEmpty(await boreas.Quotes.ToListAsync(ct));
     }
 
     [Fact]
