@@ -93,4 +93,9 @@ test('review M-1: another tab signing out on this device ends this tab at once',
 
   expect(await screen.findByRole('heading', { name: 'Giriş yap' })).toBeInTheDocument()
   expect(screen.queryByText('Çeyreğin durumu')).not.toBeInTheDocument()
+
+  // The other tab's sign-out went through (flag cleared): no failure warning here (round 2, L-1).
+  localStorage.removeItem('sk_signed_out')
+  window.dispatchEvent(new StorageEvent('storage', { key: 'sk_signed_out', newValue: null }))
+  expect(screen.queryByText(/Çıkış sunucuya iletilemedi/)).not.toBeInTheDocument()
 })

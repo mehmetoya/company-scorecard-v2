@@ -49,9 +49,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
       if (event.key !== SIGNED_OUT || event.newValue === null) return
+      // Whether the server heard that sign-out is the other tab's business; this one just leaves
+      // (review round 2, L-1: no S-4 warning here).
       clearSession()
       queryClient.clear()
-      setState({ status: 'anonymous', expired: false, logoutFailed: true })
+      setState({ status: 'anonymous', expired: false })
     }
     window.addEventListener('storage', onStorage)
     return () => {
