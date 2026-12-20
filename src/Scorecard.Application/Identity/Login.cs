@@ -33,9 +33,9 @@ public sealed class LoginCommandHandler(
     {
         var email = command.Email.Trim().ToLowerInvariant();
 
-        // Spec 0002, R-5: the lock is checked before the password, the same way for every e-mail,
-        // so neither the answer nor the work done tells whether the account exists.
-        var state = await throttle.CheckAsync(email, cancellationToken).ConfigureAwait(false);
+        // Spec 0002, R-5: the attempt is reserved before the password is checked, the same way for
+        // every e-mail, so neither the answer nor the work done tells whether the account exists.
+        var state = await throttle.BeginAttemptAsync(email, cancellationToken).ConfigureAwait(false);
         if (state == LockState.Locked)
         {
             return Result<SignInResult>.Fail(AccountLocked());

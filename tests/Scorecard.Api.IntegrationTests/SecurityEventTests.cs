@@ -29,9 +29,14 @@ public sealed class SecurityEventTests : IAsyncLifetime
         api.Clock.Advance(TimeSpan.FromSeconds(31));
         await api.RefreshAsync(cookie);
 
+        api.Clock.Advance(TimeSpan.FromMinutes(15));
+        await api.LoginAsync(Seed.BoreasFinance, ApiFactory.Password);
+
         var events = api.Services.GetFakeLogCollector().GetSnapshot().Where(r => r.Id.Name == "SecurityEvent").ToList();
         var locked = Assert.Single(events, e => Field(e, "Kind") == "AccountLocked");
         var reuse = Assert.Single(events, e => Field(e, "Kind") == "RefreshReuseDetected");
+        var unlocked = Assert.Single(events, e => Field(e, "Kind") == "AccountUnlocked");
+        Assert.Equal(DevSeed.BoreasId.ToString(), Field(unlocked, "TenantId"));
         Assert.Equal(DevSeed.BoreasId.ToString(), Field(locked, "TenantId"));
         Assert.Equal(DevSeed.KuzeyId.ToString(), Field(reuse, "TenantId"));
         Assert.False(string.IsNullOrEmpty(Field(reuse, "UserId")));

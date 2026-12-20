@@ -73,6 +73,31 @@ public sealed class LockoutTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ParallelFailures_StillLock()
+    {
+        // Review round 1, H-1: parallel guesses cannot get past the limit.
+        var responses = await Task.WhenAll(Enumerable.Range(0, 12).Select(_ => api.LoginAsync(Seed.BoreasFinance, Wrong)));
+        var codes = await Task.WhenAll(responses.Select(r => r.CodeAsync()));
+
+        var locked = await api.LoginAsync(Seed.BoreasFinance, ApiFactory.Password);
+
+        Assert.True(codes.Count(c => c == "invalid_credentials") <= 5, string.Join(",", codes));
+        Assert.All(codes, c => Assert.True(c is "invalid_credentials" or "account_locked", c));
+        Assert.Equal("account_locked", await locked.CodeAsync());
+    }
+
+    [Fact]
+    public async Task EquivalentSpelling_SharesTheCounter()
+    {
+        // Review round 1, H-2: "ſ" (U+017F) reaches the same account as "s"; it is the same counter.
+        await FailAsync(Seed.BoreasOwner, 5);
+
+        var locked = await api.LoginAsync("\u017Felim@boreas.te\u017Ft", ApiFactory.Password);
+
+        Assert.Equal("account_locked", await locked.CodeAsync());
+    }
+
+    [Fact]
     public async Task Threshold_FromConfiguration()
     {
         // AC-10: the lock threshold comes from configuration.

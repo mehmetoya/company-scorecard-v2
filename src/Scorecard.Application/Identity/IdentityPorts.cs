@@ -56,13 +56,16 @@ public enum LockState
 
 /// <summary>
 /// Failed sign-ins counted per e-mail, whether or not an account has it, so the lock never tells
-/// which e-mails exist (spec 0002, R-5).
+/// which e-mails exist (spec 0002, R-5). The key is the e-mail as Identity normalizes it, so every
+/// spelling that reaches the account shares one counter. Each attempt is reserved atomically before
+/// the password is checked: parallel requests cannot get more than the allowed guesses.
 /// </summary>
 public interface ILoginThrottle
 {
-    Task<LockState> CheckAsync(string email, CancellationToken cancellationToken);
+    /// <summary>Reserves one attempt, or says the e-mail is locked.</summary>
+    Task<LockState> BeginAttemptAsync(string email, CancellationToken cancellationToken);
 
-    /// <summary>Returns true when this failure locked the e-mail.</summary>
+    /// <summary>The reserved attempt failed. Returns true when this failure locked the e-mail.</summary>
     Task<bool> RecordFailureAsync(string email, CancellationToken cancellationToken);
 
     Task RecordSuccessAsync(string email, CancellationToken cancellationToken);
