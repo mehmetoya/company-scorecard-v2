@@ -1,0 +1,28 @@
+import type { Role } from './api/types'
+import { strings } from './strings.tr'
+
+export type SectionKey = keyof typeof strings.sections
+
+export interface Section {
+  key: SectionKey
+  path: string
+  roles: readonly Role[]
+  /** Built in this release; the others show as "yakında" and redirect to the scorecard. */
+  built: boolean
+}
+
+const everyone: readonly Role[] = ['Owner', 'Sales', 'Finance', 'Viewer']
+
+// docs/security.md, RBAC matrix (v1): a section is visible to the roles that may read any of it.
+export const sections: readonly Section[] = [
+  { key: 'karne', path: '/', roles: everyone, built: true },
+  { key: 'teklifler', path: '/teklifler', roles: ['Owner', 'Sales', 'Finance'], built: false },
+  { key: 'isler', path: '/isler', roles: ['Owner', 'Sales', 'Finance'], built: false },
+  { key: 'giderler', path: '/giderler', roles: ['Owner', 'Finance'], built: false },
+  { key: 'hedefler', path: '/hedefler', roles: ['Owner'], built: false },
+  { key: 'ayarlar', path: '/ayarlar', roles: ['Owner'], built: false },
+]
+
+export function sectionsFor(role: Role): Section[] {
+  return sections.filter((s) => s.roles.includes(role))
+}

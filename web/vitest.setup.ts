@@ -1,8 +1,11 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
-import { afterEach } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest'
+import { clearSession } from './src/api/client'
+import { backend } from './src/test/handlers'
+import { server } from './src/test/server'
 
-// Determinism (docs/testing.md): motion off; time zone fixed in vite.config.ts.
+// Determinism (docs/testing.md): motion off, fixed clock (Date only), time zone fixed in vite.config.ts.
 Object.defineProperty(window, 'matchMedia', {
   writable: true,
   value: (query: string) => ({
@@ -17,6 +20,16 @@ Object.defineProperty(window, 'matchMedia', {
   }),
 })
 
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-12-20T09:00:00Z'))
+})
 afterEach(() => {
   cleanup()
+  server.resetHandlers()
+  backend.reset()
+  clearSession()
+  vi.useRealTimers()
 })
+afterAll(() => server.close())

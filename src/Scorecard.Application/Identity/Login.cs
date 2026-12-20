@@ -25,7 +25,7 @@ public sealed class LoginCommandHandler(IIdentityService identity, IAccessTokenI
 
     public async ValueTask<Result<SignInResult>> Handle(LoginCommand command, CancellationToken cancellationToken)
     {
-        var user = await identity.FindByCredentialsAsync(command.Email.Trim(), command.Password, cancellationToken).ConfigureAwait(false);
+        var user = await identity.FindByCredentialsAsync(command.Email.Trim().ToLowerInvariant(), command.Password, cancellationToken).ConfigureAwait(false);
         if (user is null)
         {
             return Result<SignInResult>.Fail(InvalidCredentials);
