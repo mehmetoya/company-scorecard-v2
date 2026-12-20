@@ -95,6 +95,8 @@ test('spec 0002 AC-6/AC-9/S-2: the wait is shown on a focusable button, announce
   const waiting = screen.getByRole('button', { name: 'Giriş yap' })
   expect(waiting).toHaveTextContent('Giriş yap — 3 sn')
   expect(waiting).toHaveAttribute('aria-disabled', 'true')
+  // Not natively disabled: that would take it out of the tab order (verify round 1, L-2).
+  expect(waiting).toBeEnabled()
   expect(waiting).toHaveAccessibleDescription('Çok fazla istek. Biraz bekleyip tekrar deneyin.')
   waiting.focus()
   expect(waiting).toHaveFocus()
