@@ -29,3 +29,9 @@ fix-2 lands here with `Deferred by: auto`). Nothing lands here without that deci
   — Recommendation: v1'de BR-16 metni; pilot öncesi hukuk görüşü al — Deferred by: human, 2026-12-20, hukuk + satış kararı
 - **B-7** — Rate limit eşikleri ve token ömrünün kalibrasyonu (`docs/security.md` başlangıç değerleri) — Source: bootstrap 2026-12-20 — Severity: Info
   — Recommendation: pilotta 429 oranını izle, meşru müşteri kesiliyorsa gevşet — Deferred by: human, 2026-12-20, pilot verisi gerekli
+- **B-8** — Refresh token her kullanımda rotasyonu yok (`docs/security.md`); çalınan token 14 gün geçerli — Source: spec 0001, review round 1 (src/Scorecard.Application/Identity/Refresh.cs:21) — Severity: Medium
+  — Recommendation: spec 0002'de her refresh'te eskiyi iptal et, yeni cookie yaz; yeniden kullanım tespitiyle birlikte — Deferred by: Mehmet Oya, 2026-12-20, 0002 olmadan production yok
+- **B-9** — Logout isteği başarısız olursa sayfa yenilenince eski oturum geri gelir — Source: spec 0001, review round 1 (web/src/api/client.ts:108) — Severity: Low
+  — Recommendation: başarısız çıkışı bildir/yeniden dene ya da açılışta otomatik refresh'i atla; spec 0002 — Deferred by: Mehmet Oya, 2026-12-20, nadir yol, dev-only sürüm
+- **B-10** — Karne `DaysOverdue` sabit 0, gecikme kuralı `Period < month` geçici — Source: spec 0001, review round 1 (src/Scorecard.Application/Scorecard/GetScorecard.cs:81) — Severity: Info
+  — Recommendation: tahsilat/gelir satırı spec'i gerçek vade tarihiyle değiştirsin — Deferred by: Mehmet Oya, 2026-12-20, bu dilimde veri yok
