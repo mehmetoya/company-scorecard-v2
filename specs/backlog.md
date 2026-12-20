@@ -39,3 +39,5 @@ fix-2 lands here with `Deferred by: auto`). Nothing lands here without that deci
   — Recommendation: traceId yoksa "kodsuz" metni göster ya da istemci korelasyon kimliği üret — Deferred by: Mehmet Oya, 2026-12-20, yalnız dev'de görülüyor
 - **B-12** — `TenantQueryFilterTests::OtherTenantEntity_IsNotFound` filtre yokken de geçiyor; DevSeed idempotency guard'ı aynı filtreden okuyor — Source: spec 0001, VERIFY round 1 (tests/Scorecard.Api.IntegrationTests/TenantQueryFilterTests.cs) — Severity: Low
   — Recommendation: ilk tenant-owned tablo spec'inde "komşu satır var" ön koşul assert'i ekle; seed guard'ı filtreden bağımsız yap — Deferred by: Mehmet Oya, 2026-12-20, kardeş testler kırmızıya dönüyor, AC-5 kanıtlı
+- **B-13** — Ters vekil arkasında istemci IP'si: giriş hız sınırı `RemoteIpAddress` kullanıyor; vekil arkasında herkes tek sayaçta — Source: spec 0002, plan risk R-5 — Severity: Medium
+  — Recommendation: production dağıtım spec'inde `ForwardedHeaders`, yalnız güvenilir vekil listesiyle — Deferred by: Mehmet Oya, 2026-12-20, dağıtım topolojisi henüz yok
