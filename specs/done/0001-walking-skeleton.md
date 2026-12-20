@@ -1,6 +1,6 @@
 # Spec 0001 — Walking skeleton: kiracıya bağlı giriş ve boş karne
 
-- Status: In progress
+- Status: Shipped
 - Mode: lite
 - Plan: `specs/plans/0001-plan.md`
 - Self-critique: done
@@ -87,23 +87,23 @@ ekranı; giriş sertleştirmesi (spec 0002).
 - Arayüz yalnız Türkçe.
 
 ## Acceptance criteria
-- [ ] AC-1 — Seed'deki bir kullanıcı doğru e-posta ve parolayla giriş yapınca kendi kurumunun karnesine gelir; başlıkta adı ve rolü, menü altında kurum adı görünür. Korunan bir adrese girişsiz gidilirse önce giriş ekranı (S-1) gelir, girişten sonra o adrese dönülür.
-- [ ] AC-2 — E-posta büyük/küçük harf farkıyla yazılsa da giriş başarılıdır. Var olmayan e-posta ve yanlış parola aynı genel mesajı verir ("E-posta veya parola hatalı"); e-posta alanı korunur, oturum açılmaz (S-2).
-- [ ] AC-3 — Boş karne (S-4): hedef kartı "— → ₺0" (hedef girilmemiş), diğer üç kahraman sayı ₺0; grafik ve iki liste boş durum metniyle görünür; değerler kurumun verisinden hesaplanır. Dönem etiketi kurumun bugünkü çeyreğidir.
-- [ ] AC-4 — Karne yüklenirken S-5 görünür. Karne alınamazsa S-6 (mesaj, isteğin tam traceId'si, Tekrar dene) görünür; Tekrar dene başarılı olunca karne gelir.
-- [ ] AC-5 — Boreas kullanıcısı Kuzey Enerji'nin karnesine ya da herhangi bir kaynağına ulaşamaz: başka kurumun kimliğiyle yapılan her istek "bulunamadı" (404) döner, "yetkisiz" (403) değil. Bu, iç API'deki her uç için komşu kiracı testiyle kanıtlanır.
-- [ ] AC-6 — Dört rolün her biri karneyi okur. Sahip menüde altı öğe görür, Karne dışındakiler pasif ve "yakında" etiketlidir. Görüntüleyici menüde yalnız Karne'yi görür ve yetkisi olmayan bir bölümün adresine gidince S-7 görünür. Yetkili rol henüz yapılmamış bir bölümün adresine gidince karneye yönlendirilir.
-- [ ] AC-7 — Erişim süresi (15 dk) dolduktan sonraki ilk istek, giriş sormadan başarılı olur. Yenileme mümkün değilse kullanıcı S-3 mesajıyla giriş ekranına döner.
-- [ ] AC-8 — Çıkış sonrası giriş ekranı (S-1) görünür; geri tuşu ya da karne adresi yeniden giriş ister; eski oturum yenilenemez.
-- [ ] AC-9 — Giriş akışı yalnız klavyeyle tamamlanır, alanların etiketleri vardır, S-2/S-3 mesajları ekran okuyucuya duyurulur; 390 px genişlikte karne yatay kaydırma olmadan okunur (S-8).
-- [ ] AC-10 — `./scripts/check` fast ve full profillerde gerçek adımlarla (build, format, lint, birim, mimari, bileşen, entegrasyon, bağımlılık taraması) yeşildir; her test adımı sıfırdan fazla test koşar; CI aynı sözleşmeyi koşar ve yeşildir.
+- [x] AC-1 — Seed'deki bir kullanıcı doğru e-posta ve parolayla giriş yapınca kendi kurumunun karnesine gelir; başlıkta adı ve rolü, menü altında kurum adı görünür. Korunan bir adrese girişsiz gidilirse önce giriş ekranı (S-1) gelir, girişten sonra o adrese dönülür.
+- [x] AC-2 — E-posta büyük/küçük harf farkıyla yazılsa da giriş başarılıdır. Var olmayan e-posta ve yanlış parola aynı genel mesajı verir ("E-posta veya parola hatalı"); e-posta alanı korunur, oturum açılmaz (S-2).
+- [x] AC-3 — Boş karne (S-4): hedef kartı "— → ₺0" (hedef girilmemiş), diğer üç kahraman sayı ₺0; grafik ve iki liste boş durum metniyle görünür; değerler kurumun verisinden hesaplanır. Dönem etiketi kurumun bugünkü çeyreğidir.
+- [x] AC-4 — Karne yüklenirken S-5 görünür. Karne alınamazsa S-6 (mesaj, isteğin tam traceId'si, Tekrar dene) görünür; Tekrar dene başarılı olunca karne gelir.
+- [x] AC-5 — Boreas kullanıcısı Kuzey Enerji'nin karnesine ya da herhangi bir kaynağına ulaşamaz: başka kurumun kimliğiyle yapılan her istek "bulunamadı" (404) döner, "yetkisiz" (403) değil. Bu, iç API'deki her uç için komşu kiracı testiyle kanıtlanır.
+- [x] AC-6 — Dört rolün her biri karneyi okur. Sahip menüde altı öğe görür, Karne dışındakiler pasif ve "yakında" etiketlidir. Görüntüleyici menüde yalnız Karne'yi görür ve yetkisi olmayan bir bölümün adresine gidince S-7 görünür. Yetkili rol henüz yapılmamış bir bölümün adresine gidince karneye yönlendirilir.
+- [x] AC-7 — Erişim süresi (15 dk) dolduktan sonraki ilk istek, giriş sormadan başarılı olur. Yenileme mümkün değilse kullanıcı S-3 mesajıyla giriş ekranına döner.
+- [x] AC-8 — Çıkış sonrası giriş ekranı (S-1) görünür; geri tuşu ya da karne adresi yeniden giriş ister; eski oturum yenilenemez.
+- [x] AC-9 — Giriş akışı yalnız klavyeyle tamamlanır, alanların etiketleri vardır, S-2/S-3 mesajları ekran okuyucuya duyurulur; 390 px genişlikte karne yatay kaydırma olmadan okunur (S-8).
+- [x] AC-10 — `./scripts/check` fast ve full profillerde gerçek adımlarla (build, format, lint, birim, mimari, bileşen, entegrasyon, bağımlılık taraması) yeşildir; her test adımı sıfırdan fazla test koşar; CI aynı sözleşmeyi koşar ve yeşildir.
 
 ## Definition of Done
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
-- [ ] Docs / ADRs updated if behavior or architecture changed
-- [ ] Spec moved to `specs/done/` (it becomes immutable there)
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
+- [x] Docs / ADRs updated if behavior or architecture changed
+- [x] Spec moved to `specs/done/` (it becomes immutable there)
 
 ## Scorecard (fill at ship — honest numbers make the process improvable)
 | Metric | Value |
