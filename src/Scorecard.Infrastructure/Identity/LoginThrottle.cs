@@ -25,6 +25,15 @@ internal sealed class LoginThrottle(ScorecardDbContext db, ILookupNormalizer nor
             .ExecuteUpdateAsync(u => u.SetProperty(e => e.FailedCount, 0).SetProperty(e => e.LockedUntil, (DateTimeOffset?)null).SetProperty(e => e.UpdatedAt, now), cancellationToken)
             .ConfigureAwait(false);
 
+        // Reservations that never closed (a crash, a lost database call) count at most one lock
+        // period: with no attempt for that long the count starts again (review round 2, H-1).
+        var max = options.MaxFailedAttempts;
+        var stale = now - options.LockoutDuration;
+        await db.LoginThrottle
+            .Where(e => e.EmailHash == key && e.LockedUntil == null && e.FailedCount >= max && e.UpdatedAt <= stale)
+            .ExecuteUpdateAsync(u => u.SetProperty(e => e.FailedCount, 0).SetProperty(e => e.UpdatedAt, now), cancellationToken)
+            .ConfigureAwait(false);
+
         if (await ReserveAsync(key, now, cancellationToken).ConfigureAwait(false))
         {
             return unlocked == 1 ? LockState.JustUnlocked : LockState.Open;

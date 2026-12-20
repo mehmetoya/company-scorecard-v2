@@ -46,18 +46,21 @@ public sealed class LoginCommandHandler(
             await RecordAsync(SecurityEventKind.AccountUnlocked, email, cancellationToken).ConfigureAwait(false);
         }
 
-        var user = await identity.FindByCredentialsAsync(email, command.Password, cancellationToken).ConfigureAwait(false);
+        // The attempt is reserved: from here on it must close (failure or success) even if the
+        // client hangs up, or the reservation stays behind (review round 2, H-1; Known trap).
+        var closing = CancellationToken.None;
+        var user = await identity.FindByCredentialsAsync(email, command.Password, closing).ConfigureAwait(false);
         if (user is null)
         {
-            if (await throttle.RecordFailureAsync(email, cancellationToken).ConfigureAwait(false))
+            if (await throttle.RecordFailureAsync(email, closing).ConfigureAwait(false))
             {
-                await RecordAsync(SecurityEventKind.AccountLocked, email, cancellationToken).ConfigureAwait(false);
+                await RecordAsync(SecurityEventKind.AccountLocked, email, closing).ConfigureAwait(false);
             }
 
             return Result<SignInResult>.Fail(InvalidCredentials);
         }
 
-        await throttle.RecordSuccessAsync(email, cancellationToken).ConfigureAwait(false);
+        await throttle.RecordSuccessAsync(email, closing).ConfigureAwait(false);
         var refresh = await refreshTokens.CreateAsync(user, cancellationToken).ConfigureAwait(false);
         return Result<SignInResult>.Ok(new SignInResult(accessTokens.Issue(user), refresh));
     }
