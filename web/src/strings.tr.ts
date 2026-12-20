@@ -22,6 +22,13 @@ export const strings = {
     passwordKept: 'Parola alanı temizlenmedi; düzeltip tekrar gönderebilirsiniz.',
     sessionExpired: 'Oturumunuzun süresi doldu, tekrar giriş yapın.',
     unexpected: 'Giriş şu an yapılamadı. Biraz sonra tekrar deneyin.',
+    locked: 'Çok fazla hatalı deneme. 15 dakika sonra tekrar deneyin.',
+    rateLimited: 'Çok fazla istek. Biraz bekleyip tekrar deneyin.',
+    // No-break space: a leading plain space is trimmed in the flex button (verify round 1, L-1).
+    waitSuffix: (seconds: number) => `\u00a0— ${seconds} sn`,
+    canRetry: 'Tekrar deneyebilirsiniz.',
+    logoutFailed:
+      'Çıkış sunucuya iletilemedi; bu cihazda oturum kapatıldı. Başka cihazlardaki oturumlarınız açık kalabilir.',
     emailRequired: 'E-posta girin.',
     emailInvalid: 'Geçerli bir e-posta girin.',
     passwordRequired: 'Parola girin.',

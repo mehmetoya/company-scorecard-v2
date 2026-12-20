@@ -1,5 +1,13 @@
 import { HttpResponse, http } from 'msw'
-import { SessionExpiredError, apiGet, login, setSessionExpiredHandler } from './client'
+import {
+  RateLimitedError,
+  SessionExpiredError,
+  apiGet,
+  login,
+  logout,
+  setSessionExpiredHandler,
+  signedOutOnThisDevice,
+} from './client'
 import { PASSWORD, backend } from '../test/handlers'
 import { server } from '../test/server'
 
@@ -42,4 +50,41 @@ test('a server error carries its traceId', async () => {
   await login('selim@boreas.test', PASSWORD)
 
   await expect(apiGet('/api/scorecard')).rejects.toMatchObject({ status: 500, traceId: 'abc123' })
+})
+
+test('spec 0002 AC-7: a failed sign-out reports it and keeps "signed out on this device"', async () => {
+  await login('selim@boreas.test', PASSWORD)
+  backend.logoutFails = true
+
+  expect(await logout()).toBe(false)
+  expect(signedOutOnThisDevice()).toBe(true)
+
+  backend.logoutFails = false
+  await login('selim@boreas.test', PASSWORD)
+  expect(signedOutOnThisDevice()).toBe(false)
+  expect(await logout()).toBe(true)
+  expect(signedOutOnThisDevice()).toBe(false)
+})
+
+test("spec 0002 AC-6: a 429 carries the server's wait in seconds", async () => {
+  backend.retryAfter = 42
+
+  await expect(login('selim@boreas.test', PASSWORD)).rejects.toEqual(new RateLimitedError(42))
+  await expect(login('selim@boreas.test', PASSWORD)).rejects.toMatchObject({
+    retryAfterSeconds: 42,
+  })
+})
+
+test('review M-1: after a sign-out on this device a 401 does not renew the session', async () => {
+  await login('selim@boreas.test', PASSWORD)
+  backend.validToken = 'rotated-on-server'
+  localStorage.setItem('sk_signed_out', '1') // another tab's failed sign-out
+  let ended = false
+  setSessionExpiredHandler(() => {
+    ended = true
+  })
+
+  await expect(apiGet('/api/scorecard')).rejects.toBeInstanceOf(SessionExpiredError)
+  expect(backend.calls).not.toContain('refresh')
+  expect(ended).toBe(true)
 })

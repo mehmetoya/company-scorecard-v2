@@ -22,8 +22,10 @@
 - **Tenant çözümleme:** v1'de yalnız JWT claim'i. Kiracı bağlamı olmadan sorgu çalışmaz (EF global filtre).
 - **Parola:** Identity varsayılan hash'i (PBKDF2-SHA512); en az 10 karakter, karakter türü zorunluluğu yok (NIST 800-63B).
 - **Access token:** JWT, 15 dk, istemcide bellekte.
-- **Refresh token:** 14 gün, `HttpOnly; Secure; SameSite=Strict` cookie; her kullanımda rotasyon; DB'de hash; yeniden kullanımda token ailesi iptal.
-- **Hesap kilidi:** 5 başarısız girişte 15 dk.
+- **Refresh token:** `HttpOnly; Secure; SameSite=Strict` cookie; DB'de yalnız SHA-256 hash. Her giriş bir zincir (aile) açar; zincirin ömrü girişten 14 gün, yenileme uzatmaz. Her yenilemede rotasyon. Kullanılmış token 30 sn içinde yeniden gelirse (aynı tarayıcıda iki sekme) zincire kardeş token verilir; sonra gelirse yeniden kullanımdır: zincirin bütün token'ları iptal, güvenlik olayı. Çıkış zinciri iptal eder (spec 0002).
+- **Çıkış başarısız olursa:** istemci bu cihazda oturumu kapatır ve "bu cihazda çıkıldı" bayrağını saklar (anahtar değil); açılışta yenileme yapılmaz, çıkış yeniden denenir.
+- **Hesap kilidi:** 5 başarısız girişte 15 dk; sayaç e-posta hash'ine göre tutulur, var olmayan e-posta için de aynı işler (hesabın varlığı sızmaz); kilit sırasındaki denemeler süreyi uzatmaz; başarılı giriş sayacı sıfırlar. Eşikler `Auth:` yapılandırmasından (B-7).
+- **Güvenlik olayları:** hesap kilidi, kilidin açılması, token yeniden kullanımı — `SecurityEvent` (EventId 4000) log kaydı: zaman, kurum, kullanıcı, tür; parola, token, e-posta yok.
 - **RBAC** pipeline'da zorunlu; matris (v1):
 
 | Rol | Teklif | İş / Gelir | Gider | Hedef | Karne |

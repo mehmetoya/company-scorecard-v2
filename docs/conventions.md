@@ -63,6 +63,9 @@ Kesin patch sürümleri walking skeleton'da pinlenir. UI bileşen kütüphanesi 
 - `DateTime.Now`/`Today` sunucu saat dilimini kullanır, ay sınırında GECİKTİ yanlış çıkar — `TimeProvider` + kurum saat dilimi — from bootstrap.
 - `dotnet test` (Microsoft.Testing.Platform) bilinmeyen argümanı sessizce yutup 0 test koşabilir — check, koşan test sayısının 0 olmadığını doğrular — from bootstrap.
 - Mediator (martinothamar) kısıtlı open-generic pipeline behavior'ı kısıta uymayan mesaja uygulamaz: `Result<>` dönmeyen bir mesaj doğrulama, RBAC ve kiracı kontrolünü sessizce atlar — her mesaj `Result<>` döner ve tam bir erişim özniteliği (`AllowRoles` / `AllowAnonymousMessage`) taşır, mimari test doğrular — from spec 0001 review (A-3).
+- EF ile oku-artır-kaydet sayacı eşzamanlı isteklerde artış kaybeder (kilit, kota, limit delinir) — sayaç tek koşullu `ExecuteUpdate(x => x + 1)` ile değişir, sınır aynı `WHERE`'de — from spec 0002 review (H-1).
+- Identity e-postayı `Normalize().ToUpperInvariant()` ile eşler; kendi anahtarını `ToLowerInvariant` ile üreten kod farklı bir eşdeğerlik kurar (`ſ`→`S` hesabı bulur, anahtar farklı) — e-posta anahtarı yalnız `ILookupNormalizer.NormalizeEmail` ile — from spec 0002 review (H-2).
+- Rezervasyon/sayaç deseninde kapanış adımı istek iptal token'ıyla çalışırsa, istemci bağlantıyı kesince yarım kalır (sayaç süresiz dolu) — rezervasyondan sonrası `CancellationToken.None` ile kapanır, kapanmayan rezervasyonun süre sınırı olur — from spec 0002 review round 2 (H-1).
 - Excel'de `=`, `+`, `-`, `@` ile başlayan hücre formül enjeksiyonudur — içe aktarımda metin olarak saklanır, dışa verilirken etkisizleştirilir — from bootstrap.
 
 ## Enforced by tooling

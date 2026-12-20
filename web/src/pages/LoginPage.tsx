@@ -1,9 +1,9 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Navigate, useLocation } from 'react-router'
 import { z } from 'zod'
-import { ApiError } from '../api/client'
+import { ApiError, RateLimitedError } from '../api/client'
 import { useAuth } from '../auth/AuthProvider'
 import type { LoginRedirectState } from '../auth/RequireAuth'
 import { Brand } from '../components/Brand'
@@ -18,13 +18,34 @@ const schema = z.object({
 
 type FormValues = z.input<typeof schema>
 
-type Failure = 'invalid' | 'unexpected' | null
+type Failure = 'invalid' | 'locked' | 'rateLimited' | 'unexpected' | null
 
 export function LoginPage() {
   const { state, signIn } = useAuth()
   const location = useLocation()
   const redirect = (location.state ?? {}) as LoginRedirectState
   const [failure, setFailure] = useState<Failure>(null)
+  const [lockedDetail, setLockedDetail] = useState<string | null>(null)
+  // S-2: seconds left before the next attempt; the button says it, the alert does not repeat it.
+  const [waitSeconds, setWaitSeconds] = useState(0)
+  const [canRetryAnnounced, setCanRetryAnnounced] = useState(false)
+  const waiting = waitSeconds > 0
+
+  useEffect(() => {
+    if (!waiting) return
+    const timer = setInterval(() => {
+      setWaitSeconds((s) => {
+        if (s <= 1) {
+          setCanRetryAnnounced(true)
+          return 0
+        }
+        return s - 1
+      })
+    }, 1000)
+    return () => {
+      clearInterval(timer)
+    }
+  }, [waiting])
   const {
     register,
     handleSubmit,
@@ -39,18 +60,31 @@ export function LoginPage() {
   const expired =
     failure === null &&
     (redirect.expired === true || (state.status === 'anonymous' && state.expired))
+  const logoutFailed =
+    failure === null && state.status === 'anonymous' && state.logoutFailed === true
 
   const onSubmit = handleSubmit(async (values) => {
+    if (waiting) return
     setFailure(null)
+    setCanRetryAnnounced(false)
     try {
       await signIn(values.email.trim(), values.password)
     } catch (error) {
-      // R-3: one message whatever was wrong; the e-mail stays, the session stays closed.
-      setFailure(
-        error instanceof ApiError && (error.status === 401 || error.status === 400)
-          ? 'invalid'
-          : 'unexpected',
-      )
+      if (error instanceof RateLimitedError) {
+        setWaitSeconds(error.retryAfterSeconds)
+        setFailure('rateLimited')
+      } else if (error instanceof ApiError && error.code === 'account_locked') {
+        // Spec 0002, R-5: the same message whether or not the account exists.
+        setLockedDetail(error.detail ?? null)
+        setFailure('locked')
+      } else {
+        // R-3: one message whatever was wrong; the e-mail stays, the session stays closed.
+        setFailure(
+          error instanceof ApiError && (error.status === 401 || error.status === 400)
+            ? 'invalid'
+            : 'unexpected',
+        )
+      }
     }
   })
 
@@ -73,6 +107,21 @@ export function LoginPage() {
           {failure === 'invalid' && (
             <div role="alert" className="alert alert-error">
               {t.invalidCredentials}
+            </div>
+          )}
+          {failure === 'locked' && (
+            <div role="alert" className="alert alert-error">
+              {lockedDetail ?? t.locked}
+            </div>
+          )}
+          {failure === 'rateLimited' && (
+            <div role="alert" id="rate-limit-message" className="alert alert-warning">
+              {t.rateLimited}
+            </div>
+          )}
+          {logoutFailed && (
+            <div role="status" className="alert alert-warning">
+              {t.logoutFailed}
             </div>
           )}
           {failure === 'unexpected' && (
@@ -129,9 +178,29 @@ export function LoginPage() {
               </span>
             )}
           </div>
-          <button type="submit" className="button-primary button-block" disabled={isSubmitting}>
-            {isSubmitting ? t.submitting : t.submit}
+          <button
+            type="submit"
+            className="button-primary button-block"
+            disabled={isSubmitting}
+            // Waiting keeps the button focusable (aria-disabled), with the reason attached.
+            aria-disabled={waiting ? true : undefined}
+            aria-describedby={waiting ? 'rate-limit-message' : undefined}
+          >
+            {waiting ? (
+              <>
+                {t.submit}
+                {/* The name stays "Giriş yap": the seconds are seen, not announced (review I-1). */}
+                <span aria-hidden="true">{t.waitSuffix(waitSeconds)}</span>
+              </>
+            ) : isSubmitting ? (
+              t.submitting
+            ) : (
+              t.submit
+            )}
           </button>
+          <p role="status" className="visually-hidden">
+            {canRetryAnnounced ? t.canRetry : ''}
+          </p>
           <p className="small muted">{t.noAccount}</p>
         </form>
       </div>

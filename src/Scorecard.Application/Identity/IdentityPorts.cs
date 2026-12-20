@@ -10,6 +10,9 @@ public sealed record IssuedToken(string Value, DateTimeOffset ExpiresAt);
 public interface IIdentityService
 {
     Task<AuthenticatedUser?> FindByCredentialsAsync(string email, string password, CancellationToken cancellationToken);
+
+    /// <summary>For security events only: who owns an e-mail, if anyone.</summary>
+    Task<AuthenticatedUser?> FindByEmailAsync(string email, CancellationToken cancellationToken);
 }
 
 public interface IAccessTokenIssuer
@@ -17,12 +20,69 @@ public interface IAccessTokenIssuer
     IssuedToken Issue(AuthenticatedUser user);
 }
 
-/// <summary>Refresh tokens: random, stored as a hash only, 14 days from sign-in, revoked on logout.</summary>
+/// <summary>
+/// Refresh tokens: random, stored as a hash only. One sign-in is one family (chain): every refresh
+/// rotates the token, the family ends 14 days after sign-in (refresh never extends it), and a used
+/// token seen again after the grace window revokes the whole family (spec 0002, R-1…R-4).
+/// </summary>
 public interface IRefreshTokenStore
 {
     Task<IssuedToken> CreateAsync(AuthenticatedUser user, CancellationToken cancellationToken);
 
-    Task<AuthenticatedUser?> FindActiveAsync(string token, CancellationToken cancellationToken);
+    Task<RotationResult> RotateAsync(string token, CancellationToken cancellationToken);
 
-    Task RevokeAsync(string token, CancellationToken cancellationToken);
+    Task RevokeFamilyAsync(string token, CancellationToken cancellationToken);
+}
+
+public enum RotationStatus
+{
+    Rotated,
+    Expired,
+    ReuseDetected,
+}
+
+/// <summary><see cref="User"/> is set for Rotated and ReuseDetected; <see cref="Token"/> only for Rotated.</summary>
+public sealed record RotationResult(RotationStatus Status, AuthenticatedUser? User, IssuedToken? Token)
+{
+    public static readonly RotationResult Expired = new(RotationStatus.Expired, null, null);
+}
+
+public enum LockState
+{
+    Open,
+    Locked,
+    JustUnlocked,
+}
+
+/// <summary>
+/// Failed sign-ins counted per e-mail, whether or not an account has it, so the lock never tells
+/// which e-mails exist (spec 0002, R-5). The key is the e-mail as Identity normalizes it, so every
+/// spelling that reaches the account shares one counter. Each attempt is reserved atomically before
+/// the password is checked: parallel requests cannot get more than the allowed guesses.
+/// </summary>
+public interface ILoginThrottle
+{
+    /// <summary>Reserves one attempt, or says the e-mail is locked.</summary>
+    Task<LockState> BeginAttemptAsync(string email, CancellationToken cancellationToken);
+
+    /// <summary>The reserved attempt failed. Returns true when this failure locked the e-mail.</summary>
+    Task<bool> RecordFailureAsync(string email, CancellationToken cancellationToken);
+
+    Task RecordSuccessAsync(string email, CancellationToken cancellationToken);
+}
+
+/// <summary>Thresholds from configuration (section <c>Auth</c>); starting values: docs/security.md.</summary>
+public sealed class LoginProtectionOptions
+{
+    public const string Section = "Auth";
+
+    public int MaxFailedAttempts { get; set; } = 5;
+
+    public TimeSpan LockoutDuration { get; set; } = TimeSpan.FromMinutes(15);
+
+    public TimeSpan ReuseGrace { get; set; } = TimeSpan.FromSeconds(30);
+
+    public int LoginPermitLimit { get; set; } = 10;
+
+    public TimeSpan LoginWindow { get; set; } = TimeSpan.FromMinutes(1);
 }

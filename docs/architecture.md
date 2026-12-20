@@ -45,9 +45,11 @@ Mimari testler (ArchUnitNET) bunları `scripts/check` içinde doğrular:
 2. `Scorecard.Application` yalnız `Scorecard.Domain`'e referans verir; `Scorecard.Infrastructure`'a vermez.
 3. `Scorecard.PublicQuotes`, `Scorecard.Api`'nin kimlik ve kullanıcı tiplerine referans vermez; yalnız public teklif görüntüleme ve onay komutlarını çağırır.
 4. Kiracıya ait her entity `ITenantOwned` uygular. `IgnoreQueryFilters`, `FromSqlRaw`, `ExecuteSqlRaw` yalnız isimli izin listesinde kullanılır; listede tek kayıt: public token araması (tenant token'dan çözülür). İstisna: kimlik deposu
-   (`AppUser`, `RefreshToken`) `TenantId` taşır ama filtresizdir — giriş, kiracı bilinmeden e-postayla
+   (`AppUser`, `RefreshToken`, `LoginThrottleEntry`) filtresizdir — giriş, kiracı bilinmeden e-postayla
    aranır. Yalnız `Infrastructure/Identity` okur; okuma yalnız e-posta, kullanıcı kimliği (kiracıyla
-   birlikte) ya da token hash'i ile yapılır. Mimari test bu iki tipi adıyla ayırır.
+   birlikte), token hash'i, token zinciri (aynı token'dan) ya da e-posta hash'i ile yapılır.
+   `LoginThrottleEntry` kiracı taşımaz (var olmayan e-postalar için de tutulur, spec 0002). Mimari
+   test bu üç tipi adıyla ayırır.
 5. Bir feature başka bir feature'ın iç tiplerine (handler, entity yapılandırması) referans vermez.
 6. Önbellek anahtarı yalnız `CacheKeys` fabrikasıyla ve tenant içerecek şekilde üretilir.
 

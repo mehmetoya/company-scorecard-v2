@@ -13,7 +13,7 @@ namespace Scorecard.Infrastructure.Persistence;
 /// One database, row-level isolation (ADR 0002). Every <see cref="ITenantOwned"/> entity gets a global
 /// filter on <see cref="CurrentTenantId"/>, an instance property read per query (Known trap: never a
 /// value captured when the model is built). No tenant → Guid.Empty → the filter matches nothing.
-/// Users and refresh tokens are the identity store, not tenant data: only Identity code reads them.
+/// Users, refresh tokens and the login throttle are the identity store, not tenant data: only Identity code reads them.
 /// </summary>
 public sealed class ScorecardDbContext(DbContextOptions<ScorecardDbContext> options, ITenantContext tenant)
     : IdentityDbContext<AppUser, IdentityRole<Guid>, Guid>(options)
@@ -23,6 +23,8 @@ public sealed class ScorecardDbContext(DbContextOptions<ScorecardDbContext> opti
     public DbSet<Organization> Organizations => Set<Organization>();
 
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+
+    public DbSet<LoginThrottleEntry> LoginThrottle => Set<LoginThrottleEntry>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -51,6 +53,14 @@ public sealed class ScorecardDbContext(DbContextOptions<ScorecardDbContext> opti
             e.HasKey(t => t.Id);
             e.Property(t => t.TokenHash).HasMaxLength(64).IsRequired();
             e.HasIndex(t => t.TokenHash).IsUnique();
+            e.HasIndex(t => t.FamilyId);
+        });
+
+        builder.Entity<LoginThrottleEntry>(e =>
+        {
+            e.ToTable("login_throttle");
+            e.HasKey(t => t.EmailHash);
+            e.Property(t => t.EmailHash).HasMaxLength(64);
         });
 
         foreach (var entityType in builder.Model.GetEntityTypes().Where(t => typeof(ITenantOwned).IsAssignableFrom(t.ClrType)))

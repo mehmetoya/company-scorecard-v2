@@ -43,11 +43,18 @@ export const backend = {
   cookie: false,
   validToken: null as string | null,
   calls: [] as string[],
+  /** Spec 0002: failed attempts per e-mail (locks at 5, known or not), a rate limit, a failing logout. */
+  failures: {} as Record<string, number>,
+  retryAfter: null as number | null,
+  logoutFails: false,
   reset() {
     this.signedIn = null
     this.cookie = false
     this.validToken = null
     this.calls = []
+    this.failures = {}
+    this.retryAfter = null
+    this.logoutFails = false
   },
 }
 
@@ -88,8 +95,28 @@ export const handlers = [
   http.post('*/api/auth/login', async ({ request }) => {
     backend.calls.push('login')
     const body = (await request.json()) as { email: string; password: string }
-    const me = people[body.email.trim().toLowerCase()]
-    if (!me || body.password !== PASSWORD) return unauthorized('invalid_credentials')
+    if (backend.retryAfter !== null)
+      return HttpResponse.json(
+        { status: 429, code: 'rate_limited', traceId: TRACE_ID },
+        { status: 429, headers: { 'Retry-After': String(backend.retryAfter) } },
+      )
+    const email = body.email.trim().toLowerCase()
+    if ((backend.failures[email] ?? 0) >= 5)
+      return HttpResponse.json(
+        {
+          status: 401,
+          code: 'account_locked',
+          detail: 'Çok fazla hatalı deneme. 15 dakika sonra tekrar deneyin.',
+          traceId: TRACE_ID,
+        },
+        { status: 401 },
+      )
+    const me = people[email]
+    if (!me || body.password !== PASSWORD) {
+      backend.failures[email] = (backend.failures[email] ?? 0) + 1
+      return unauthorized('invalid_credentials')
+    }
+    backend.failures[email] = 0
     backend.signedIn = me
     backend.cookie = true
     return issue()
@@ -101,6 +128,8 @@ export const handlers = [
   }),
   http.post('*/api/auth/logout', () => {
     backend.calls.push('logout')
+    if (backend.logoutFails)
+      return HttpResponse.json({ status: 500, traceId: TRACE_ID }, { status: 500 })
     backend.cookie = false
     backend.validToken = null
     return new HttpResponse(null, { status: 204 })

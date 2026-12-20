@@ -206,6 +206,11 @@ body {
   background: #fef2f2;
   color: #991b1b;
 }
+.alert-warning {
+  border: 1px solid #fde68a;
+  background: #fffbeb;
+  color: #78350f;
+}
 .alert-info {
   border: 1px solid #bfdbfe;
   background: #eff6ff;
@@ -575,4 +580,18 @@ body {
   .split-side {
     flex-basis: 100%;
   }
+}
+
+.button-primary[aria-disabled='true'] {
+  background: #cbd5e1;
+  color: #334155;
+  cursor: not-allowed;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

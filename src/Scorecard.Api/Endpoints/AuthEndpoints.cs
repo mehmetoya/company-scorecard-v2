@@ -27,7 +27,7 @@ internal static class AuthEndpoints
                 SetRefreshCookie(http, r.RefreshToken);
                 return Results.Ok(new AccessTokenResponse(r.AccessToken.Value, r.AccessToken.ExpiresAt));
             });
-        });
+        }).RequireRateLimiting(LoginRateLimit.Policy);
 
         auth.MapPost("/refresh", async (IMediator mediator, HttpContext http, CancellationToken ct) =>
         {
@@ -37,7 +37,12 @@ internal static class AuthEndpoints
                 ClearRefreshCookie(http);
             }
 
-            return result.ToHttp(t => Results.Ok(new AccessTokenResponse(t.Value, t.ExpiresAt)));
+            return result.ToHttp(r =>
+            {
+                // Rotation (spec 0002, R-1): every refresh writes the next token of the chain.
+                SetRefreshCookie(http, r.RefreshToken);
+                return Results.Ok(new AccessTokenResponse(r.AccessToken.Value, r.AccessToken.ExpiresAt));
+            });
         });
 
         auth.MapPost("/logout", async (IMediator mediator, HttpContext http, CancellationToken ct) =>
