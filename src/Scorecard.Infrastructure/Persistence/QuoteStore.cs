@@ -1,0 +1,121 @@
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+using Scorecard.Application.Quotes;
+using Scorecard.Domain.Common;
+using Scorecard.Domain.Quotes;
+
+namespace Scorecard.Infrastructure.Persistence;
+
+/// <summary>
+/// Quotes through the tenant filter only. Search folds the term with the same Turkish rules the
+/// stored keys were folded with and matches with an escaped LIKE (plan 0003, R-3).
+/// </summary>
+internal sealed class QuoteStore(ScorecardDbContext db) : IQuoteStore
+{
+    private static readonly QuoteStatus[] Open = [QuoteStatus.Draft, QuoteStatus.Sent, QuoteStatus.InRevision];
+
+    public async Task<IReadOnlyList<QuoteListItem>> ListAsync(Guid? visibleTo, QuoteFilter filter, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(filter);
+        var quotes = Visible(visibleTo);
+        quotes = filter.Status switch
+        {
+            StatusFilter.Open => quotes.Where(q => Open.Contains(q.Status)),
+            StatusFilter.Closed => quotes.Where(q => !Open.Contains(q.Status)),
+            _ => quotes,
+        };
+        if (filter.Responsible is { } responsible)
+        {
+            quotes = quotes.Where(q => q.ResponsibleUserId == responsible);
+        }
+
+        var rows = from q in quotes
+                   join c in db.Customers on q.CustomerId equals c.Id
+                   select new { Quote = q, Customer = c };
+        if (!string.IsNullOrWhiteSpace(filter.Search))
+        {
+            var pattern = TurkishText.ContainsPattern(filter.Search);
+            rows = rows.Where(r => EF.Functions.Like(r.Quote.SearchText, pattern, @"\") || EF.Functions.Like(r.Customer.TitleKey, pattern, @"\"));
+        }
+
+        var list = await rows
+            .OrderByDescending(r => r.Quote.Year)
+            .ThenByDescending(r => r.Quote.Sequence)
+            .Select(r => new
+            {
+                r.Quote.Id,
+                r.Quote.Number,
+                r.Quote.Title,
+                r.Quote.CustomerId,
+                CustomerTitle = r.Customer.Title,
+                r.Quote.ResponsibleUserId,
+                Current = r.Quote.Revisions.OrderByDescending(v => v.Number).Select(v => new { v.Number, v.Amount, v.ValidUntil }).First(),
+                r.Quote.Status,
+                r.Quote.LossReason,
+                r.Quote.CreatedAt,
+                r.Quote.FirstSentAt,
+                r.Quote.Version,
+            })
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return [.. list.Select(r => new QuoteListItem(
+            r.Id, r.Number, r.Current.Number, r.Title, r.CustomerId, r.CustomerTitle, r.ResponsibleUserId,
+            r.Current.Amount, r.Current.ValidUntil, r.Status, r.LossReason, r.CreatedAt, r.FirstSentAt, r.Version))];
+    }
+
+    public async Task<IReadOnlyList<Money>> OpenAmountsAsync(Guid? visibleTo, CancellationToken cancellationToken) =>
+        await Visible(visibleTo)
+            .Where(q => Open.Contains(q.Status))
+            .Select(q => q.Revisions.OrderByDescending(v => v.Number).Select(v => v.Amount).First())
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+    public async Task<IReadOnlyList<Guid>> ResponsibleIdsAsync(Guid? visibleTo, CancellationToken cancellationToken) =>
+        await Visible(visibleTo).Select(q => q.ResponsibleUserId).Distinct().ToListAsync(cancellationToken).ConfigureAwait(false);
+
+    public Task<Quote?> FindAsync(Guid id, Guid? visibleTo, CancellationToken cancellationToken) =>
+        db.Quotes.Include(q => q.Revisions)
+            .Where(q => q.Id == id && (visibleTo == null || q.ResponsibleUserId == visibleTo))
+            .FirstOrDefaultAsync(cancellationToken);
+
+    public Task<string?> CustomerTitleAsync(Guid customerId, CancellationToken cancellationToken) =>
+        db.Customers.Where(c => c.Id == customerId).Select(c => c.Title).FirstOrDefaultAsync(cancellationToken);
+
+    public void Add(Quote quote) => db.Quotes.Add(quote);
+
+    public void Add(EventLogEntry entry) => db.EventLog.Add(entry);
+
+    public async Task<bool> SaveAsync(Quote quote, uint? expectedVersion, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(quote);
+        var entry = db.Entry(quote);
+        if (expectedVersion is { } version)
+        {
+            // R-11: the row is always rewritten and checked against the version the client read,
+            // even when only a revision changed; a parallel change makes it match no row.
+            entry.Property(q => q.Version).OriginalValue = version;
+            entry.Property(q => q.UpdatedAt).IsModified = true;
+        }
+
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            db.ChangeTracker.Clear();
+            return false;
+        }
+        catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } && expectedVersion is not null)
+        {
+            // Two parallel revisions both wrote the next number: the later one loses (R-11).
+            db.ChangeTracker.Clear();
+            return false;
+        }
+    }
+
+    private IQueryable<Quote> Visible(Guid? visibleTo) =>
+        db.Quotes.AsNoTracking().Where(q => visibleTo == null || q.ResponsibleUserId == visibleTo);
+}

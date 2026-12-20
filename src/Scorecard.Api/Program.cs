@@ -98,6 +98,7 @@ app.MapAuth();
 app.MapMe();
 app.MapScorecard();
 app.MapCustomers();
+app.MapQuotes();
 
 if (app.Environment.IsDevelopment())
 {

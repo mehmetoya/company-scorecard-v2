@@ -441,7 +441,6 @@ namespace Scorecard.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Scorecard.Domain.Quotes.QuoteRevision", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 

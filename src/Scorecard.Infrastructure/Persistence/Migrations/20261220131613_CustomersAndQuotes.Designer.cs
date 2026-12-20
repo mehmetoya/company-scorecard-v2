@@ -12,7 +12,7 @@ using Scorecard.Infrastructure.Persistence;
 namespace Scorecard.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(ScorecardDbContext))]
-    [Migration("20261220130604_CustomersAndQuotes")]
+    [Migration("20261220131613_CustomersAndQuotes")]
     partial class CustomersAndQuotes
     {
         /// <inheritdoc />
@@ -444,7 +444,6 @@ namespace Scorecard.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Scorecard.Domain.Quotes.QuoteRevision", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 

@@ -119,7 +119,10 @@ public sealed class ScorecardDbContext(DbContextOptions<ScorecardDbContext> opti
 
         builder.Entity<QuoteRevision>(e =>
         {
+            // The domain sets the id; a revision reached through Quote.Revisions is then new (Added),
+            // not an existing row to update.
             e.HasKey(r => r.Id);
+            e.Property(r => r.Id).ValueGeneratedNever();
             e.Property(r => r.Amount).HasConversion(MoneyConverter).HasPrecision(18, 2);
             e.Property(r => r.ScopeNote).HasMaxLength(Quote.ScopeNoteMaxLength);
             e.Ignore(r => r.IsSent);
