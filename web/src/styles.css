@@ -1023,3 +1023,51 @@ body {
   color: var(--blue-dark);
   font-weight: 600;
 }
+
+/* Expenses and projection (spec 0008, design artifact version 1798230006-5feb, S-1…S-8). */
+.status-monthly {
+  background: #dbeafe;
+  color: #1e40af;
+}
+.expense-table td,
+.expense-table tfoot th,
+.projection-table td,
+.projection-table tbody th {
+  vertical-align: middle;
+}
+.expense-table .wrap {
+  overflow-wrap: anywhere;
+}
+.expense-table .actions {
+  flex-wrap: nowrap;
+}
+.expense-table tfoot th,
+.expense-table tfoot td,
+.projection-table tfoot th,
+.projection-table tfoot td {
+  padding: 12px 16px;
+  background: #f8fafc;
+  border-top: 1px solid var(--line-2);
+  border-bottom: 0;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+}
+.projection-table {
+  min-width: 640px;
+}
+.projection-table tbody th {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 400;
+}
+.projection-table .num {
+  white-space: nowrap;
+}
+.plain-list .list-total {
+  border-bottom: 0;
+  font-weight: 700;
+}
+.field input.num {
+  text-align: right;
+}

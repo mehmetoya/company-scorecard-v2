@@ -211,3 +211,73 @@ export interface PlanLine {
   period: string
   amount: string
 }
+
+// Spec 0008: expenses and the projection. Months are "YYYY-MM", days "YYYY-MM-DD".
+export type ExpenseRecurrence = 'None' | 'Monthly'
+
+export interface ExpenseCategory {
+  id: string
+  name: string
+}
+
+export interface ExpenseDetail {
+  id: string
+  /** The day of a one-time expense; the first day of a monthly one. */
+  date: string
+  categoryId: string
+  categoryName: string
+  amount: Money
+  description: string | null
+  recurrence: ExpenseRecurrence
+  /** The last month a monthly expense counts in; null while it runs on. */
+  lastMonth: string | null
+  version: number
+}
+
+export interface ExpenseRow extends ExpenseDetail {
+  /** The day it counts on in the listed month. */
+  occursOn: string
+}
+
+export interface ExpenseList {
+  month: string
+  /** The whole month, whatever the filter shows. */
+  monthTotal: Money
+  listTotal: Money
+  items: ExpenseRow[]
+}
+
+export interface ExpenseInput {
+  date: string
+  categoryId: string
+  amount: string
+  description: string | null
+  recurrence: ExpenseRecurrence
+  lastMonth: string | null
+}
+
+export interface ProjectionMonth {
+  period: string
+  income: Money
+  expense: Money
+  /** The part of `expense` that does not repeat. */
+  oneTimeExpense: Money
+  net: Money
+  cumulativeNet: Money
+}
+
+export interface ProjectionBeyond {
+  amount: Money
+  firstMonth: string | null
+  lastMonth: string | null
+}
+
+export interface ProjectionSummary {
+  months: ProjectionMonth[]
+  totalIncome: Money
+  totalExpense: Money
+  totalNet: Money
+  beyond: ProjectionBeyond
+  overdue: Money
+  overdueCount: number
+}
