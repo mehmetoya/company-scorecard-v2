@@ -124,8 +124,8 @@ internal sealed class LoginThrottle(ScorecardDbContext db, ILookupNormalizer nor
 
     /// <summary>
     /// Attempts that never closed (a crash, a lost database call) give their slots back one lock period
-    /// after the last recorded activity on the e-mail, not after they began: every attempt made
-    /// meanwhile restarts the period. The same goes for a full count whose lock was never written.
+    /// after the last recorded activity on the e-mail, not after they began: every attempt that
+    /// gets a slot or closes restarts the period; one refused as Busy does not. The same goes for a full count whose lock was never written.
     /// </summary>
     private Task<int> ExpireAbandonedAsync(string key, DateTimeOffset now)
     {
