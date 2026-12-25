@@ -5,6 +5,7 @@ import { shownData } from '../api/shownData'
 import type { Role, UserAccount, UserLink, UserStatus } from '../api/types'
 import {
   createPasswordLink,
+  getUserApprovalLinks,
   getUsers,
   inviteUser,
   renewInvitation,
@@ -16,6 +17,7 @@ import { AppShell } from '../components/AppShell'
 import { ChangeRoleDialog } from '../components/ChangeRoleDialog'
 import { CloseUserDialog } from '../components/CloseUserDialog'
 import { LinkDialog } from '../components/LinkDialog'
+import { UserApprovalLinks } from '../components/UserApprovalLinks'
 import { formatInstantDate } from '../lib/format'
 import { strings } from '../strings.tr'
 
@@ -257,6 +259,12 @@ function UserPanel({
   const [link, setLink] = useState<UserLink | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const approvalLinks = useQuery({
+    queryKey: userKeys.approvalLinks(user.id),
+    queryFn: () => getUserApprovalLinks(user.id),
+    staleTime: 0,
+  })
+  const linkCount = shownData(approvalLinks)?.length ?? 0
 
   const run = async (action: () => Promise<void>) => {
     setBusy(true)
@@ -352,10 +360,12 @@ function UserPanel({
           </>
         )}
       </div>
+      <UserApprovalLinks userId={user.id} query={approvalLinks} />
       <p className="chain-foot">{t.sessionNote}</p>
       {dialog === 'role' && (
         <ChangeRoleDialog
           user={user}
+          linkCount={linkCount}
           onClose={() => {
             setDialog(null)
             roleButton.current?.focus()
@@ -371,6 +381,7 @@ function UserPanel({
       {dialog === 'close' && (
         <CloseUserDialog
           user={user}
+          linkCount={linkCount}
           onClose={() => {
             setDialog(null)
             closeButton.current?.focus()

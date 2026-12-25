@@ -89,6 +89,15 @@ internal sealed class QuoteStore(ScorecardDbContext db) : IQuoteStore
     public Task<QuoteApprovalLink?> ActiveLinkAsync(Guid quoteId, DateTimeOffset now, CancellationToken cancellationToken) =>
         db.QuoteApprovalLinks.AsNoTracking().FirstOrDefaultAsync(l => l.QuoteId == quoteId && l.RevokedAt == null && l.ExpiresAt > now, cancellationToken);
 
+    public async Task<IReadOnlyList<UserApprovalLink>> ActiveLinksOfAsync(Guid userId, DateTimeOffset now, CancellationToken cancellationToken) =>
+        await (from l in db.QuoteApprovalLinks.Where(l => l.CreatedByUserId == userId && l.RevokedAt == null && l.ExpiresAt > now)
+               join q in db.Quotes.WhereOpen() on l.QuoteId equals q.Id
+               join c in db.Customers on q.CustomerId equals c.Id
+               orderby q.Year, q.Sequence
+               select new UserApprovalLink(q.Id, q.Number, q.Title, c.Title, l.ExpiresAt))
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
     public async Task<bool> ReplaceLinkAsync(QuoteApprovalLink link, EventLogEntry entry, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(link);

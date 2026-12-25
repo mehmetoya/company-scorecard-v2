@@ -238,6 +238,8 @@ export const strings = {
     loading: 'Yükleniyor…',
     option: (name: string, role: string) => `${name} (${role})`,
     hint: 'Yalnız kurumunuzun Sahip ve Satış kullanıcıları listelenir. Eski sorumlu Satış ise bu teklifi artık görmez.',
+    linkNote: (by: string) =>
+      `${by} kullanıcısının oluşturduğu müşteri bağlantısı devirden sonra da çalışır. Durdurmak için teklifin panelinden iptal edin.`,
     required: 'Yeni sorumluyu seçin.',
     submit: 'Kaydet',
     cancel: 'Vazgeç',
@@ -709,6 +711,19 @@ export const strings = {
       copied: 'Bağlantı kopyalandı.',
       copyFailed: 'Kopyalanamadı; seçili bağlantıyı kendiniz kopyalayın.',
       done: 'Kapat',
+    },
+    // B-45: customer links the user made.
+    approvalLinks: {
+      title: 'Etkin müşteri bağlantıları',
+      note: 'Bu kullanıcının oluşturduğu, bu yüzden bildiği bağlantılar. Rolü değişse ya da hesabı kapansa da süresi dolana kadar çalışır. İptal ederseniz müşteri de açamaz; teklif sayfasından yenisini oluşturup iletin.',
+      meta: (customer: string, until: string) => `${customer} · ${until} tarihine kadar`,
+      revoke: 'İptal et',
+      revokeLabel: (number: string) => `${number} müşteri bağlantısını iptal et`,
+      revoked: (number: string) => `${number} müşteri bağlantısı iptal edildi.`,
+      revokeFailed: 'Bağlantı iptal edilemedi. Tekrar deneyin.',
+      loadFailed: 'Müşteri bağlantıları yüklenemedi.',
+      dialogNote: (count: number) =>
+        `Bu kullanıcının bildiği ${count} müşteri bağlantısı çalışmaya devam eder. İptal etmek için kullanıcının panelindeki listeyi kullanın.`,
     },
     roleDialog: {
       title: 'Rolü değiştir',

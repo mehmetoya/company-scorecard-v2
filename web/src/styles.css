@@ -1469,6 +1469,21 @@ body {
 .alert-flat {
   margin: 0;
 }
+.user-links {
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  list-style: none;
+}
+.user-links li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
 .link-row {
   display: flex;
   flex-wrap: wrap;

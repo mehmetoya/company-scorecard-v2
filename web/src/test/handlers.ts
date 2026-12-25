@@ -750,6 +750,27 @@ const userHandlers = [
     user.role = role
     return HttpResponse.json(user)
   }),
+  // B-45: the customer links this user made that still open an open quote.
+  http.get('*/api/users/:id/approval-links', ({ request, params }) => {
+    if (!authorized(request)) return unauthorized()
+    if (backend.signedIn?.role !== 'Owner') return forbidden()
+    const user = backend.users.find((u) => u.id === params.id)
+    if (!user) return notFound()
+    return HttpResponse.json(
+      backend.quotes.flatMap((q) =>
+        q.approvalLink?.createdByName === user.displayName &&
+        (q.status === 'Sent' || q.status === 'InRevision')
+          ? {
+              quoteId: q.id,
+              number: q.number,
+              title: q.title,
+              customerTitle: q.customerTitle,
+              expiresAt: q.approvalLink.expiresAt,
+            }
+          : [],
+      ),
+    )
+  }),
   http.post('*/api/users/:id/:action', ({ request, params }) => {
     if (!authorized(request)) return unauthorized()
     backend.calls.push(`${String(params.action)} ${String(params.id)}`)

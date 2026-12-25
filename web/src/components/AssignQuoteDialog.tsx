@@ -62,7 +62,7 @@ export function AssignQuoteDialog({
       {...dialogProps}
       className="dialog"
       aria-labelledby="assign-title"
-      aria-describedby="assign-body"
+      aria-describedby={quote.approvalLink ? 'assign-body assign-link' : 'assign-body'}
     >
       <form noValidate onSubmit={(e) => void submit(e)} className="dialog-form">
         <h2 id="assign-title" className="dialog-title">
@@ -71,6 +71,11 @@ export function AssignQuoteDialog({
         <p id="assign-body" className="muted small">
           {t.body(quote.number, quote.title, quote.responsibleName)}
         </p>
+        {quote.approvalLink && (
+          <p id="assign-link" className="small">
+            {t.linkNote(quote.approvalLink.createdByName)}
+          </p>
+        )}
         {failure && (
           <div role="alert" className="alert alert-error">
             {failure}

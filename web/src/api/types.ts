@@ -399,6 +399,15 @@ export interface UserAccount {
   linkExpired: boolean
 }
 
+/** B-45: a customer link in force that this user made, and the open quote it opens. */
+export interface UserApprovalLink {
+  quoteId: string
+  number: string
+  title: string
+  customerTitle: string
+  expiresAt: string
+}
+
 /** A one-time link's key: the server returns it once and keeps only its hash. */
 export interface UserLink {
   user: UserAccount

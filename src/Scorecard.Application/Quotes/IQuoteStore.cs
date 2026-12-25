@@ -50,6 +50,9 @@ public interface IQuoteStore
     /// <summary>The quote's customer link in force, if there is one (spec 0009).</summary>
     Task<QuoteApprovalLink?> ActiveLinkAsync(Guid quoteId, DateTimeOffset now, CancellationToken cancellationToken);
 
+    /// <summary>The links in force that this user made, open quotes only, in the order of the quotes' numbers (B-45).</summary>
+    Task<IReadOnlyList<UserApprovalLink>> ActiveLinksOfAsync(Guid userId, DateTimeOffset now, CancellationToken cancellationToken);
+
     /// <summary>Ends the quote's link and saves the new one with its event; false when a parallel request made one first.</summary>
     Task<bool> ReplaceLinkAsync(QuoteApprovalLink link, EventLogEntry entry, CancellationToken cancellationToken);
 
