@@ -300,6 +300,8 @@ export function TargetsPage() {
         months: draft.months.map(digits),
         quarters: draft.quarters.map(digits),
       })
+      // A read that started before this save would otherwise put the old values back.
+      await queryClient.cancelQueries({ queryKey: targetKeys.year(stored.year) })
       queryClient.setQueryData(targetKeys.year(stored.year), stored)
       setYear(stored.year)
       setDrafts((all) =>

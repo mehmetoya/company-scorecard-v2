@@ -205,7 +205,7 @@ export function storedTargets(
   return { version: 1, months: cells(12, months), quarters: cells(4, quarters), history }
 }
 
-function targetYear(year: number): TargetYear {
+export function targetYear(year: number): TargetYear {
   const stored = backend.targets[year]
   const { months, quarters, history } = stored ?? storedTargets([])
   const total = (amounts: (string | null)[]) => {

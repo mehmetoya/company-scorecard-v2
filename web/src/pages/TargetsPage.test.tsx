@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { HttpResponse, delay, http } from 'msw'
-import { TRACE_ID, backend, storedTargets } from '../test/handlers'
+import { TRACE_ID, backend, storedTargets, targetYear } from '../test/handlers'
 import { renderApp, signedInAs } from '../test/renderApp'
 import { server } from '../test/server'
 
@@ -245,6 +245,39 @@ test('AC-7: a newer version fetched in the background never carries the old typi
   expect(await screen.findByRole('alert')).toHaveTextContent('Hedefler bu arada değişti')
   expect(sent()[0]).toContain('"version":1')
   expect(backend.targets[2026]?.months[0]).toBe('1.00')
+})
+
+test('AC-1: a read that started before a save never puts the old values back', async () => {
+  const { user } = await open()
+  let answer = () => {}
+  const held = new Promise<void>((resolve) => (answer = resolve))
+  const reads = { started: 0, answered: 0 }
+  server.use(
+    http.get('*/api/targets', async () => {
+      const before = targetYear(2026)
+      reads.started += 1
+      await held
+      reads.answered += 1
+      return HttpResponse.json(before)
+    }),
+  )
+
+  // The first save makes the page read the year again; that answer is still on its way.
+  await user.type(screen.getByLabelText('Ocak'), '100')
+  await user.click(save())
+  await waitFor(() => expect(reads.started).toBe(1))
+  await user.clear(screen.getByLabelText('Ocak'))
+  await user.type(screen.getByLabelText('Ocak'), '250')
+  await user.click(save())
+  await waitFor(() => expect(backend.targets[2026]?.version).toBe(2))
+  await screen.findByText('Hedefler kaydedildi.')
+
+  answer()
+  await waitFor(() => expect(reads.answered).toBe(reads.started))
+  await delay(50)
+
+  expect(screen.getByLabelText('Ocak')).toHaveValue('250')
+  expect(within(row('Yıl')).getByText('₺250')).toBeInTheDocument()
 })
 
 test('AC-2: a fiscal year from April names the calendar year of each month', async () => {
