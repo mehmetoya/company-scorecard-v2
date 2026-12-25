@@ -15,7 +15,7 @@
 - Hatalar ProblemDetails; production'da hata detayı, stack trace, SQL dönmez (`docs/conventions.md`). Okunamayan istek (bozuk JSON, biçimsiz kimlik) her ortamda 400 `bad_request` alır, ayrıntı taşımaz.
 - Başka kiracının kaynağı her uçta **404** döner (403 değil) — BOLA/IDOR.
 - Excel içe aktarımı: yalnız `.xlsx`, ≤5 MB, ≤5.000 satır; içerik doğrulanır; formül hücreleri metin olarak saklanır (formül enjeksiyonu).
-- Log'a ve izlere parola, token, tam e-posta yazılmaz; public bağlantının anahtarı URL'de hiç bulunmaz (aşağıda, spec 0009).
+- Log'a ve izlere parola, token, tam e-posta yazılmaz; public bağlantının anahtarı URL'nin sunucuya gönderilen bir parçasında hiç bulunmaz (aşağıda, spec 0009).
 
 ## AuthN / AuthZ
 - **Varsayılan: reddet.** Her uç kimlik doğrulama ister; tek istisna `Scorecard.PublicQuotes` (`/public/*`), bağlantı anahtarı ile.
@@ -46,6 +46,9 @@
     anahtarı API'ye yalnız `Authorization: QuoteKey <anahtar>` başlığıyla yollar; URL'de ya da gövdede gelen anahtar yok
     sayılır. Anahtar log'a, ize, veritabanına, yönlendiren adrese yazılmaz; test bütün log, iz ve tablolarda arar.
     Anahtar adres çubuğunda ve tarayıcı geçmişinde bilerek kalır: sayfayı yenilemek ve yer imine eklemek çalışmalıdır.
+  - **Kabul edilen risk (spec 0009, VERIFY round 1, L-1):** tarayıcı adresi `#` parçasıyla birlikte diske de yazar (geçmiş, site
+    simgesi ve oturum dosyaları). Ortak kullanılan bir bilgisayarda sonraki kişi bağlantı bitene kadar teklifi açıp
+    onaylayabilir. Koruma bağlantının ömrü (21 gün), kurumun iptal edebilmesi ve onaydan sonra yeni onay alınmamasıdır.
   - **Kurumda:** anahtar yalnız oluşturma yanıtında döner, ekranda pencere kapanınca silinir, yeniden gösterilemez. Bağlantıyı
     teklifi yazabilen (Sahip, sorumlu Satış) oluşturur ve iptal eder. Teklif başına bir etkin bağlantı olur; yenisi eskisini
     aynı transaction'da iptal eder.
