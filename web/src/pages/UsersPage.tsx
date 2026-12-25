@@ -223,7 +223,7 @@ function UserTable({
                     {user.displayName}
                   </button>
                 </th>
-                <td>{user.email}</td>
+                <td className="cell-email">{user.email}</td>
                 <td>{strings.roles[user.role]}</td>
                 <td>
                   <UserStatusBadge user={user} />

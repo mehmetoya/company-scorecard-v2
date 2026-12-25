@@ -999,6 +999,8 @@ body {
 }
 .user-table td {
   vertical-align: middle;
+}
+.user-table .cell-email {
   overflow-wrap: anywhere;
 }
 .status-active {
