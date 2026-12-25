@@ -8,6 +8,7 @@ using Scorecard.Application.Customers;
 using Scorecard.Application.Identity;
 using Scorecard.Application.Quotes;
 using Scorecard.Application.Scorecard;
+using Scorecard.Application.Targets;
 using Scorecard.Infrastructure.Identity;
 using Scorecard.Infrastructure.Persistence;
 using Scorecard.Infrastructure.ReadModels;
@@ -47,6 +48,8 @@ public static class DependencyInjection
         services.AddScoped<IQuoteNumbers, QuoteNumbers>();
         services.AddScoped<ICustomerStore, CustomerStore>();
         services.AddScoped<IQuoteStore, QuoteStore>();
+        services.AddScoped<ITargetStore, TargetStore>();
+        services.AddScoped<ITargetUsers>(sp => sp.GetRequiredService<UserDirectory>());
         return services;
     }
 }
