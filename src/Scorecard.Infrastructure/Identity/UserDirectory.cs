@@ -29,17 +29,19 @@ internal sealed class UserDirectory(ScorecardDbContext db, ITenantContext caller
 
     public async Task<Role?> RoleOfAsync(Guid userId, CancellationToken cancellationToken)
     {
-        var tenantId = caller.TenantId;
-        var roles = await db.Users.Where(u => u.Id == userId && u.TenantId == tenantId).Select(u => u.Role).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var roles = await ActiveUsers(caller.TenantId).Where(u => u.Id == userId).Select(u => u.Role).ToListAsync(cancellationToken).ConfigureAwait(false);
         return roles.Count == 1 ? roles[0] : null;
     }
 
     public async Task<IReadOnlyList<Assignee>> AssignableAsync(CancellationToken cancellationToken)
     {
-        var tenantId = caller.TenantId;
-        return await db.Users.Where(u => u.TenantId == tenantId && (u.Role == Role.Owner || u.Role == Role.Sales))
+        return await ActiveUsers(caller.TenantId).Where(u => u.Role == Role.Owner || u.Role == Role.Sales)
             .Select(u => new Assignee(u.Id, u.DisplayName, u.Role))
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
     }
+
+    /// <summary>Only an active user takes over a quote, not a closed or invited one (spec 0010, R-12 of its plan).</summary>
+    private IQueryable<AppUser> ActiveUsers(Guid tenantId) =>
+        db.Users.Where(u => u.TenantId == tenantId && u.ClosedAt == null && u.PasswordHash != null);
 }

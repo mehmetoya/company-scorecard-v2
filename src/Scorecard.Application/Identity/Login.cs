@@ -21,7 +21,7 @@ public sealed class LoginCommandValidator : AbstractValidator<LoginCommand>
     /// No control character inside the e-mail: PostgreSQL refuses U+0000, and the failure would come
     /// after an attempt was reserved. U+FFFE cannot be normalized (review round 1, L-3).
     /// </summary>
-    private static bool IsUsable(string? email) =>
+    internal static bool IsUsable(string? email) =>
         email is null || !email.Trim().Any(c => char.IsControl(c) || c == '\uFFFE');
 }
 
@@ -77,7 +77,9 @@ public sealed class LoginCommandHandler(
 
         await throttle.RecordSuccessAsync(email, closing).ConfigureAwait(false);
         var refresh = await refreshTokens.CreateAsync(user, cancellationToken).ConfigureAwait(false);
-        return Result<SignInResult>.Ok(new SignInResult(accessTokens.Issue(user), refresh));
+        return refresh is null
+            ? Result<SignInResult>.Fail(InvalidCredentials)
+            : Result<SignInResult>.Ok(new SignInResult(accessTokens.Issue(user), refresh));
     }
 
     private AppError AccountLocked() =>

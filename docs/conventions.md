@@ -110,6 +110,12 @@ Kesin patch sürümleri walking skeleton'da pinlenir. UI bileşen kütüphanesi 
   ayırıcıdır — from spec 0006 build.
 - `new DateOnly(yıl, ay, gün)` kısa ayda atar (31 Ocak başlangıçlı aylık gider, Şubat) — tekrarın günü
   `Math.Min(gün, DaysInMonth)` ile bulunur, ay karşılaştırması `Period` ile yapılır — from spec 0008 build.
+- Birden çok satıra bakan kural ("en az bir etkin Sahip") iki paralel istekte delinir: her istek ayrı
+  satırı yazar, ikisi de "bir tane daha var" sayar (yazma çarpıklığı) — önce ortak satır (kurum)
+  kilitlenir, sayım kilidin içinde yapılır; kilit sırası `docs/architecture.md`'de — from spec 0010 build.
+- Kişinin artık taşımadığı bir yetkiyle oluşturduğu şeyler (tek kullanımlık bağlantı, token) yetki
+  alındıktan sonra da çalışırsa yetki geri gelir ya da başkasının hesabı açılır — hepsi, yetkiyi alan
+  transaction'ın içinde iptal edilir — from spec 0010 review round 1 (H-1, M-1).
 - Excel'de `=`, `+`, `-`, `@` ile başlayan hücre formül enjeksiyonudur — içe aktarımda metin olarak saklanır, dışa verilirken etkisizleştirilir — from bootstrap.
 
 ## Enforced by tooling

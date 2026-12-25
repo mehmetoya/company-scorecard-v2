@@ -146,18 +146,24 @@ export async function apiSend<T>(method: 'POST' | 'PUT', path: string, body: unk
   return (await response.json()) as T
 }
 
-export async function login(email: string, password: string): Promise<void> {
-  const response = await fetch(url('/api/auth/login'), {
+/** A POST without a session (sign-in, one-time links); they share the server's per-address limit. */
+export async function postAnonymous(path: string, body: unknown): Promise<Response> {
+  const response = await fetch(url(path), {
     method: 'POST',
     credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, password }),
+    body: JSON.stringify(body),
   })
   if (response.status === 429) {
     const seconds = Number(response.headers.get('Retry-After'))
     throw new RateLimitedError(Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) : 60)
   }
   if (!response.ok) throw await toApiError(response)
+  return response
+}
+
+export async function login(email: string, password: string): Promise<void> {
+  const response = await postAnonymous('/api/auth/login', { email, password })
   accessToken = ((await response.json()) as { accessToken: string }).accessToken
   markSignedOut(false)
 }

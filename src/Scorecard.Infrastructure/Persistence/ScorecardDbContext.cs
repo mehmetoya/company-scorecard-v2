@@ -90,6 +90,11 @@ public sealed class ScorecardDbContext(DbContextOptions<ScorecardDbContext> opti
             e.Property(u => u.DisplayName).HasMaxLength(200).IsRequired();
             e.HasIndex(u => u.TenantId);
             e.HasIndex(u => u.NormalizedEmail).IsUnique();
+
+            // Spec 0010, R-7: a link is found by its key's hash only.
+            e.Property(u => u.LinkKeyHash).HasMaxLength(64);
+            e.HasIndex(u => u.LinkKeyHash).IsUnique();
+            e.Ignore(u => u.Status);
         });
 
         builder.Entity<RefreshToken>(e =>
@@ -98,6 +103,7 @@ public sealed class ScorecardDbContext(DbContextOptions<ScorecardDbContext> opti
             e.Property(t => t.TokenHash).HasMaxLength(64).IsRequired();
             e.HasIndex(t => t.TokenHash).IsUnique();
             e.HasIndex(t => t.FamilyId);
+            e.HasIndex(t => t.UserId);
         });
 
         builder.Entity<LoginThrottleEntry>(e =>

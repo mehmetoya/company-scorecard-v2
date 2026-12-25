@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
@@ -12,6 +13,9 @@ public static class ScorecardClaims
     public const string Tenant = "tid";
     public const string Role = "role";
     public const string Subject = "sub";
+
+    /// <summary>A hash of the user's security stamp when the token was issued: it changes when the sessions end (spec 0010).</summary>
+    public const string Session = "ses";
 }
 
 public sealed class AccessTokenIssuer(IOptions<JwtOptions> options, TimeProvider clock) : IAccessTokenIssuer
@@ -33,11 +37,16 @@ public sealed class AccessTokenIssuer(IOptions<JwtOptions> options, TimeProvider
                 new Claim(ScorecardClaims.Subject, user.UserId.ToString()),
                 new Claim(ScorecardClaims.Tenant, user.TenantId.ToString()),
                 new Claim(ScorecardClaims.Role, user.Role.ToString()),
+                new Claim(ScorecardClaims.Session, SessionHash(user.SessionStamp)),
             ]),
             SigningCredentials = new SigningCredentials(SigningKey(o), SecurityAlgorithms.HmacSha256),
         });
         return new IssuedToken(token, expires);
     }
+
+    /// <summary>128 bits of the stamp's SHA-256: the token's holder can read it, and must not learn the stamp.</summary>
+    internal static string SessionHash(string stamp) =>
+        Base64UrlEncoder.Encode(SHA256.HashData(Encoding.UTF8.GetBytes(stamp)).AsSpan(0, 16).ToArray());
 
     public static SymmetricSecurityKey SigningKey(JwtOptions options)
     {

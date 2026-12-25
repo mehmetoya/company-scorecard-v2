@@ -116,16 +116,19 @@ public sealed class NeighborTenantTests(ApiFactory api) : IClassFixture<ApiFacto
         var kuzeyJob = await kuzey.NewJobAsync("48000", new PlanDto("OpenEnded", "2026-12"));
         var kuzeyJobBefore = await kuzey.GetStringAsync($"/api/jobs/{kuzeyJob.Id}", TestContext.Current.CancellationToken);
         var kuzeyBefore = (await kuzey.GetStringAsync("/api/customers", TestContext.Current.CancellationToken), await kuzey.GetStringAsync($"/api/quotes/{kuzeyQuote.Id}", TestContext.Current.CancellationToken));
-
         // Spec 0008: an expense and a category of the neighbor's own.
         (await kuzey.PostCategoryAsync("Kuzeye Has")).EnsureSuccessStatusCode();
         var kuzeyExpense = await kuzey.NewMonthlyAsync("2026-01-01", "Kuzeye Has", "77123.45", null, "Kuzey gideri");
+        // Spec 0010 (AC-7): a neighbor's user, and the neighbor's whole user list before and after.
+        var kuzeyUser = await kuzey.UserAsync(Seed.KuzeySales);
+        var kuzeyUsersBefore = await kuzey.GetStringAsync("/api/users", TestContext.Current.CancellationToken);
         var neighborIds = new Dictionary<string, Guid>(StringComparer.Ordinal)
         {
             ["/api/customers/"] = kuzeyCustomer.Id,
             ["/api/quotes/"] = kuzeyQuote.Id,
             ["/api/jobs/"] = kuzeyJob.Id,
             ["/api/expenses/"] = kuzeyExpense.Id,
+            ["/api/users/"] = kuzeyUser.Id,
         };
         var body = new
         {
@@ -145,6 +148,7 @@ public sealed class NeighborTenantTests(ApiFactory api) : IClassFixture<ApiFacto
             recurrence = "Monthly",
             collectedOn = api.Today(),
             note = "Komşu",
+            role = "Viewer",
         };
         var idRoutes = 0;
 
@@ -167,6 +171,7 @@ public sealed class NeighborTenantTests(ApiFactory api) : IClassFixture<ApiFacto
                 {
                     Assert.DoesNotContain(trace, asBoreas, StringComparison.Ordinal);
                 }
+                Assert.DoesNotContain(kuzeyUser.Id.ToString(), asBoreas, StringComparison.Ordinal);
             }
             else if (tenancy == Tenancy.TenantIdRoute)
             {
@@ -192,6 +197,7 @@ public sealed class NeighborTenantTests(ApiFactory api) : IClassFixture<ApiFacto
 
         // Nothing the calls above sent reached Kuzey's records.
         Assert.True(idRoutes > 0);
+        Assert.Equal(kuzeyUsersBefore, await kuzey.GetStringAsync("/api/users", TestContext.Current.CancellationToken));
         Assert.Equal(kuzeyBefore, (await kuzey.GetStringAsync("/api/customers", TestContext.Current.CancellationToken), await kuzey.GetStringAsync($"/api/quotes/{kuzeyQuote.Id}", TestContext.Current.CancellationToken)));
         Assert.Equal(kuzeyExpense, await kuzey.ExpenseAsync(kuzeyExpense.Id));
         Assert.Equal(kuzeyJobBefore, await kuzey.GetStringAsync($"/api/jobs/{kuzeyJob.Id}", TestContext.Current.CancellationToken));

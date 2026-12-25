@@ -21,7 +21,7 @@ aktivite, pazarlama yok) ve muhasebe programı değildir (fatura, KDV, resmi def
 |---|---|---|
 | Şirket Karnesi (Scorecard) | Hesaplanan yönetim görünümü: hedef vs gerçekleşme, açık hat, gelir−gider, geciken tahsilat, ileri projeksiyon | Varlık değildir; tablo tutulmaz (BR-8) |
 | Kurum / Kiracı (Organization / Tenant) | Müşteri şirket; tek para birimi, mali yıl başlangıcı, saat dilimi, gider kategorileri | Müşteri (Customer) ile karıştırma |
-| Kullanıcı (User) | Kuruma bağlı kişi; rol: sahip · satış · finans · görüntüleyici | |
+| Kullanıcı (User) | Kuruma bağlı kişi; rol: sahip · satış · finans · görüntüleyici; durum: etkin · davet bekliyor · kapalı | Silinmez, kapatılır (spec 0010) |
 | Müşteri (Customer) | Hafif kart: unvan, iletişim, etiketler; teklif ve işlerin çapası | CRM kaydı değildir |
 | Teklif (Quote) | `TKF-YYYY-NNN`; durumlu, sürümlü teklif | |
 | Revizyon (QuoteRevision) | Aynı teklifin sürümü (R0, R1, …): tutar, kapsam notu, tarih | Ayrı teklif değildir; silinmez |
@@ -155,6 +155,22 @@ aktivite, pazarlama yok) ve muhasebe programı değildir (fatura, KDV, resmi def
   Hedef yoksa ya da 0 ise yüzde yoktur ("—").
 - **Tarihçe:** değişen her ay ve elle çeyrek için kim, ne zaman, eski ve yeni değer EventLog'a yazılır;
   değişmeyen değer kayıt üretmez.
+
+### Kullanıcı kuralları (spec 0010)
+
+- **Tek kurum:** bir e-posta bütün sistemde tek kullanıcıdır (büyük/küçük harf farkı aynı e-postadır).
+  Kullanılan e-posta davet edilince hangi kurumda olduğu söylenmez: "Bu e-posta kullanılamıyor."
+- **Durum:** davet edilen kullanıcı parolasını belirleyene kadar DAVET BEKLİYOR'dur ve giremez; sonra
+  ETKİN olur. KAPALI kullanıcı giremez, kayıtları ve teklifleri kalır, Sahip yeniden açabilir.
+- **Son Sahip:** kurumda her an en az bir etkin Sahip kalır; son etkin Sahip'in rolü değişmez, hesabı
+  kapanmaz. Davet bekleyen Sahip sayılmaz.
+- **Bağlantı:** davet 7 gün, parola sıfırlama 24 saat geçerlidir; tek kullanımlıktır ve yenisi eskisini
+  geçersiz kılar. Bağlantıyı Sahip iletir; sistem e-posta göndermez. Bağlantıyı oluşturan kişi etkin
+  Sahip olmaktan çıkınca (rolü değişir ya da hesabı kapanır) ya da parolasını bağlantıyla yeniden
+  belirleyince oluşturduğu açık bağlantıların hepsi biter, gerçek davetleri de. Davet bekleyen
+  kullanıcı listede kalır; bir Sahip (parolasını yenileyen kişi de) onu yeniden davet eder.
+- **Teklif sorumlusu** olarak yalnız etkin kullanıcı seçilir.
+- Davet, rol, kapatma, açma, bağlantı ve parola belirleme EventLog'a önce/sonra ve kimin yaptığıyla yazılır.
 
 ## Key domain invariants
 

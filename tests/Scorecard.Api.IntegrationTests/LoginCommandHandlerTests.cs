@@ -44,7 +44,7 @@ public sealed class LoginCommandHandlerTests : IDisposable
     [Fact]
     public async Task ClientHangsUp_SuccessIsStillClosed()
     {
-        var user = new AuthenticatedUser(Guid.NewGuid(), Guid.NewGuid(), Role.Owner, "Selim");
+        var user = new AuthenticatedUser(Guid.NewGuid(), Guid.NewGuid(), Role.Owner, "Selim", "damga");
         var handler = Handler(new FakeIdentity(user, request.Cancel));
 
         // What follows the closing (a new session nobody will receive) may be cancelled.
@@ -59,7 +59,7 @@ public sealed class LoginCommandHandlerTests : IDisposable
     {
         // Review round 1, M-1: Busy means no slot was reserved, so there is nothing to try or to close.
         throttle.State = LockState.Busy;
-        var identity = new FakeIdentity(new AuthenticatedUser(Guid.NewGuid(), Guid.NewGuid(), Role.Owner, "Selim"), hangUp: () => { });
+        var identity = new FakeIdentity(new AuthenticatedUser(Guid.NewGuid(), Guid.NewGuid(), Role.Owner, "Selim", "damga"), hangUp: () => { });
 
         var result = await Handler(identity).Handle(new LoginCommand("selim@boreas.test", "dogru-parola-1"), request.Token);
 
@@ -134,7 +134,7 @@ public sealed class LoginCommandHandlerTests : IDisposable
     {
         public IssuedToken Issue(AuthenticatedUser user) => throw new NotSupportedException();
 
-        public Task<IssuedToken> CreateAsync(AuthenticatedUser user, CancellationToken cancellationToken)
+        public Task<IssuedToken?> CreateAsync(AuthenticatedUser user, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
             throw new NotSupportedException();

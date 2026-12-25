@@ -15,13 +15,12 @@ namespace Scorecard.Infrastructure.Identity;
 internal sealed class RefreshTokenStore(ScorecardDbContext db, IOptions<JwtOptions> options, LoginProtectionOptions protection, TimeProvider clock)
     : IRefreshTokenStore
 {
-    public async Task<IssuedToken> CreateAsync(AuthenticatedUser user, CancellationToken cancellationToken)
+    public async Task<IssuedToken?> CreateAsync(AuthenticatedUser user, CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow();
         var family = Guid.CreateVersion7(now);
-        var (issued, _) = Add(family, user.UserId, user.TenantId, now.Add(options.Value.RefreshTokenLifetime), now);
-        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        return issued;
+        var added = await AddAsync(user, family, now.Add(options.Value.RefreshTokenLifetime), now, cancellationToken).ConfigureAwait(false);
+        return added?.Issued;
     }
 
     public async Task<RotationResult> RotateAsync(string token, CancellationToken cancellationToken)
@@ -30,8 +29,8 @@ internal sealed class RefreshTokenStore(ScorecardDbContext db, IOptions<JwtOptio
         var now = clock.GetUtcNow();
         var found = await (from t in db.RefreshTokens.AsNoTracking()
                            join u in db.Users on t.UserId equals u.Id
-                           where t.TokenHash == hash && u.TenantId == t.TenantId
-                           select new { Token = t, u.Role, u.DisplayName })
+                           where t.TokenHash == hash && u.TenantId == t.TenantId && u.ClosedAt == null
+                           select new { Token = t, u.Role, u.DisplayName, u.SecurityStamp })
             .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         if (found is null || found.Token.RevokedAt is not null || found.Token.ExpiresAt <= now)
         {
@@ -39,7 +38,7 @@ internal sealed class RefreshTokenStore(ScorecardDbContext db, IOptions<JwtOptio
         }
 
         var current = found.Token;
-        var user = new AuthenticatedUser(current.UserId, current.TenantId, found.Role, found.DisplayName);
+        var user = new AuthenticatedUser(current.UserId, current.TenantId, found.Role, found.DisplayName, found.SecurityStamp ?? string.Empty);
         var rotatedAt = current.RotatedAt;
         if (rotatedAt is null)
         {
@@ -49,8 +48,12 @@ internal sealed class RefreshTokenStore(ScorecardDbContext db, IOptions<JwtOptio
                 .ExecuteUpdateAsync(u => u.SetProperty(t => t.RotatedAt, now), cancellationToken).ConfigureAwait(false);
             if (won == 1)
             {
-                var (next, nextId) = Add(current.FamilyId, current.UserId, current.TenantId, current.ExpiresAt, now);
-                await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+                if (await AddAsync(user, current.FamilyId, current.ExpiresAt, now, cancellationToken).ConfigureAwait(false) is not { } added)
+                {
+                    return RotationResult.Expired;
+                }
+
+                var (next, nextId) = added;
                 await db.RefreshTokens.Where(t => t.Id == current.Id)
                     .ExecuteUpdateAsync(u => u.SetProperty(t => t.ReplacedById, nextId), cancellationToken).ConfigureAwait(false);
                 return await StillAliveAsync(current.FamilyId, now, cancellationToken).ConfigureAwait(false)
@@ -66,8 +69,12 @@ internal sealed class RefreshTokenStore(ScorecardDbContext db, IOptions<JwtOptio
         {
             // Another tab of the same browser refreshed a moment ago: same family, a sibling token
             // (only hashes are stored, so the first successor cannot be handed out again; plan R-1).
-            var (sibling, _) = Add(current.FamilyId, current.UserId, current.TenantId, current.ExpiresAt, now);
-            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            if (await AddAsync(user, current.FamilyId, current.ExpiresAt, now, cancellationToken).ConfigureAwait(false) is not { } added)
+            {
+                return RotationResult.Expired;
+            }
+
+            var sibling = added.Issued;
             return await StillAliveAsync(current.FamilyId, now, cancellationToken).ConfigureAwait(false)
                 ? new RotationResult(RotationStatus.Rotated, user, sibling)
                 : RotationResult.Expired;
@@ -108,8 +115,32 @@ internal sealed class RefreshTokenStore(ScorecardDbContext db, IOptions<JwtOptio
         db.RefreshTokens.Where(t => t.FamilyId == family && t.RevokedAt == null)
             .ExecuteUpdateAsync(u => u.SetProperty(t => t.RevokedAt, now), cancellationToken);
 
-    private (IssuedToken Issued, Guid Id) Add(Guid family, Guid userId, Guid tenantId, DateTimeOffset expires, DateTimeOffset now)
+    /// <summary>
+    /// Ends every session of a user. Call it in the transaction that changed the user's
+    /// <see cref="AppUser.SecurityStamp"/>, after that change: together they leave no token behind.
+    /// </summary>
+    internal static Task<int> RevokeUserAsync(ScorecardDbContext db, Guid userId, DateTimeOffset now, CancellationToken cancellationToken) =>
+        db.RefreshTokens.Where(t => t.UserId == userId && t.RevokedAt == null)
+            .ExecuteUpdateAsync(u => u.SetProperty(t => t.RevokedAt, now), cancellationToken);
+
+    /// <summary>
+    /// Writes a token only while the user still has the stamp the caller saw (plan 0010, R-4). The
+    /// UPDATE changes nothing but locks the user's row, so a revocation either sees this token or
+    /// has already changed the stamp.
+    /// </summary>
+    private async Task<(IssuedToken Issued, Guid Id)?> AddAsync(AuthenticatedUser user, Guid family, DateTimeOffset expires, DateTimeOffset now, CancellationToken cancellationToken)
     {
+        var (userId, tenantId, stamp) = (user.UserId, user.TenantId, user.SessionStamp);
+        var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        await using var _ = transaction.ConfigureAwait(false);
+        var locked = await db.Users
+            .Where(u => u.Id == userId && u.TenantId == tenantId && u.SecurityStamp == stamp && u.ClosedAt == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(u => u.DisplayName, u => u.DisplayName), cancellationToken).ConfigureAwait(false);
+        if (locked == 0)
+        {
+            return null;
+        }
+
         var token = Base64UrlEncoder.Encode(RandomNumberGenerator.GetBytes(32));
         var id = Guid.CreateVersion7(now);
         db.RefreshTokens.Add(new RefreshToken
@@ -122,6 +153,8 @@ internal sealed class RefreshTokenStore(ScorecardDbContext db, IOptions<JwtOptio
             CreatedAt = now,
             ExpiresAt = expires,
         });
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         return (new IssuedToken(token, expires), id);
     }
 

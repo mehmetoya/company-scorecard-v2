@@ -12,9 +12,9 @@ internal sealed class IdentityService(UserManager<AppUser> users) : IIdentitySer
     {
         // UserManager normalizes the e-mail (upper invariant): the lookup is case-insensitive (R-2).
         var user = await users.FindByEmailAsync(email).ConfigureAwait(false);
-        if (user is null)
+        if (user?.PasswordHash is null)
         {
-            // R-3: an unknown e-mail costs the same hash work as a wrong password, so timing
+            // R-3: an unknown e-mail (or an invited user without a password, spec 0010, R-6) costs the same hash work as a wrong password, so timing
             // does not tell which one was wrong.
             dummyHash ??= users.PasswordHasher.HashPassword(DummyUser, "anew-dummy-password-0001");
             _ = users.PasswordHasher.VerifyHashedPassword(DummyUser, dummyHash, password);
@@ -26,12 +26,16 @@ internal sealed class IdentityService(UserManager<AppUser> users) : IIdentitySer
             return null;
         }
 
-        return new AuthenticatedUser(user.Id, user.TenantId, user.Role, user.DisplayName);
+        // Spec 0010, R-6: a closed user's right password answers like a wrong one, after the same work.
+        return user.ClosedAt is null ? Authenticated(user) : null;
     }
 
     public async Task<AuthenticatedUser?> FindByEmailAsync(string email, CancellationToken cancellationToken)
     {
         var user = await users.FindByEmailAsync(email).ConfigureAwait(false);
-        return user is null ? null : new AuthenticatedUser(user.Id, user.TenantId, user.Role, user.DisplayName);
+        return user is null ? null : Authenticated(user);
     }
+
+    private static AuthenticatedUser Authenticated(AppUser user) =>
+        new(user.Id, user.TenantId, user.Role, user.DisplayName, user.SecurityStamp ?? string.Empty);
 }

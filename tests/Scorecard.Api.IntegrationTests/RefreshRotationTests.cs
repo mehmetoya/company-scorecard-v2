@@ -1,9 +1,11 @@
+using System.Data.Common;
 using System.Net;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Scorecard.Api.IntegrationTests.Infrastructure;
 using Scorecard.Application.Identity;
+using Scorecard.Infrastructure.Identity;
 using Scorecard.Infrastructure.Persistence;
 
 namespace Scorecard.Api.IntegrationTests;
@@ -151,12 +153,69 @@ public sealed class RefreshRotationTests : IAsyncLifetime
         Assert.All(tokens, t => Assert.NotNull(t.RevokedAt));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UserRevokedBetweenReadAndWrite_NoTokenIsWritten(bool sibling)
+    {
+        // Spec 0010 review round 1, L-1: the refresh has read a good token and user; the role change
+        // ends the user's sessions before the refresh writes its new token.
+        await using var racing = new RacingApi();
+        await racing.InitializeAsync();
+        var owner = await racing.SignedInClientAsync(Seed.BoreasOwner);
+        var sales = await owner.UserAsync(Seed.BoreasSales);
+        var cookie = await racing.SignInCookieAsync(Seed.BoreasSales);
+        if (sibling)
+        {
+            Assert.Equal(HttpStatusCode.OK, (await racing.RefreshAsync(cookie)).Status);
+        }
+
+        var before = await TokensOfAsync(racing, sales.Id);
+        HttpStatusCode? changed = null;
+        racing.BeforeUserLock.Run(async () => changed = (await owner.PutRoleAsync(sales.Id, "Finance")).StatusCode);
+        var (status, next) = await racing.RefreshAsync(cookie);
+        var after = await TokensOfAsync(racing, sales.Id);
+
+        Assert.Equal(HttpStatusCode.OK, changed);
+        Assert.Equal(HttpStatusCode.Unauthorized, status);
+        Assert.True(string.IsNullOrEmpty(next?.Split('=')[1]));
+        Assert.Equal(before.Select(t => t.Id), after.Select(t => t.Id));
+        Assert.All(after, t => Assert.NotNull(t.RevokedAt));
+    }
+
+    private static async Task<List<RefreshToken>> TokensOfAsync(ApiFactory api, Guid userId)
+    {
+        await using var scope = api.Services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<ScorecardDbContext>().RefreshTokens.AsNoTracking()
+            .Where(t => t.UserId == userId).OrderBy(t => t.Id).ToListAsync(TestContext.Current.CancellationToken);
+    }
+
     private sealed class RacingApi : ApiFactory
     {
         public RaceInterceptor Race { get; } = new();
 
+        public UserLockInterceptor BeforeUserLock { get; } = new();
+
         protected override void ConfigureTestServices(IServiceCollection services) =>
-            services.ConfigureDbContext<ScorecardDbContext>(o => o.AddInterceptors(Race));
+            services.ConfigureDbContext<ScorecardDbContext>(o => o.AddInterceptors(Race, BeforeUserLock));
+    }
+
+    /// <summary>Runs one other request's work right before the next statement that locks a user's row.</summary>
+    private sealed class UserLockInterceptor : DbCommandInterceptor
+    {
+        private Func<Task>? other;
+
+        public void Run(Func<Task> work) => other = work;
+
+        public override async ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(DbCommand command, CommandEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            if (command.CommandText.StartsWith("UPDATE \"AspNetUsers\"", StringComparison.Ordinal) && Interlocked.Exchange(ref other, null) is { } work)
+            {
+                await work();
+            }
+
+            return result;
+        }
     }
 
     /// <summary>Runs one other request's work right before the next save.</summary>

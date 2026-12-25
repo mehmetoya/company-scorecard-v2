@@ -31,8 +31,10 @@ yazan ekranlar — `/teklifler/yeni`, `/teklifler/:id/duzenle`, `/teklifler/:id/
 Sahip ve Satış; iş yazan ekranlar — `/isler/yeni`, `/isler/:id/plan` — yalnız Sahip; `/isler/tahsilat` bölümün
 üç rolüne açıktır, Satış yalnız okur),
 `/giderler`, `/giderler/yeni` ve `/giderler/:id/duzenle` (Sahip, Finans),
-`/hedefler` ve `/ayarlar` (Sahip); `/giris` anonim. Rolün göremediği bölüm "erişiminiz yok" sayfası
-gösterir, görebildiği ama henüz yapılmamış bölüm karneye yönlendirir.
+`/hedefler` ve `/ayarlar` (Sahip; Ayarlar bugün kullanıcı yönetimidir); `/giris`, `/davet` ve
+`/parola-sifirla` anonim (bağlantı anahtarı adresin `#` parçasında, spec 0010). Rolün göremediği bölüm "erişiminiz yok" sayfası
+gösterir, görebildiği ama henüz yapılmamış bölüm karneye yönlendirir. Açık sayfada bir okuma 403
+alırsa `AuthProvider` `/api/me`'yi yeniden okur; rol değişmişse aynı sayfa gösterilir.
 
 ## Communication rules
 
@@ -85,6 +87,16 @@ gösterir, görebildiği ama henüz yapılmamış bölüm karneye yönlendirir.
   hangi ayda sayıldığına yalnız `Expense.OccursOn` karar verir.
 - **Projeksiyon** (`GET /api/scorecard/projection`) karneden ayrı bir sorgudur. Okumadan önce süresiz işlerin planını
   `IOpenEndedPlans` ile ufka kadar uzatır; hesap `CashProjection` içinde, veritabanından bağımsızdır.
+- **Kullanıcı yönetimi kilit sırası (spec 0010):** kullanıcıyı değiştiren her komut önce kurum satırını,
+  sonra kullanıcı satırını kilitler; veritabanından çağıranın hâlâ etkin Sahip olduğunu (değilse 403)
+  ve access token'ının oturumunun sürdüğünü (sürmüyorsa 401) doğrular. "En az bir etkin Sahip" kuralı bu kilidin içinde sayılır. Bağlantıyla
+  parola belirleme de önce kurum satırını kilitler: kişinin oluşturduğu bağlantıları, yani başka
+  kullanıcıların satırlarını da siler. Birbirinin bağlantısını kullanan iki Sahip bu yüzden sıraya
+  girer; ortak kilit olmasa kilitlenirdi. İsteğin kiracısı yoktur; transaction, bağlantının bulduğu
+  kullanıcının kiracısıyla açılan bağlamda koşar.
+- **Oturum açma ile yarış:** refresh token, kullanıcının `SecurityStamp`'i okunduğu andakiyle aynıysa ve
+  hesap kapalı değilse yazılır. Rol değişikliği, kapatma ve parola belirleme damgayı değiştirir ve
+  refresh token'ları iptal eder; o sırada süren giriş ya da yenileme oturum bırakmaz.
 
 ## Forbidden dependencies (make them testable)
 
@@ -97,9 +109,10 @@ Mimari testler (ArchUnitNET) bunları `scripts/check` içinde doğrular:
    (`AppUser`, `RefreshToken`, `LoginThrottleEntry`) filtresizdir — giriş, kiracı bilinmeden e-postayla
    aranır. Yalnız `Infrastructure/Identity` okur; okuma yalnız e-posta, kullanıcı kimliği (kiracıyla
    birlikte), token hash'i, token zinciri (aynı token'dan) ya da e-posta hash'i ile yapılır.
-   Tek liste okuması teklif devri içindir (spec 0004): `UserDirectory.AssignableAsync` çağıranın
-   kiracısındaki Sahip ve Satış kullanıcılarını, kiracı koşulu açıkça yazılarak okur; kimlik, ad ve
-   rol döner, e-posta dönmez.
+   Teklif devri için (spec 0004) `UserDirectory.AssignableAsync` çağıranın kiracısındaki etkin Sahip ve
+   Satış kullanıcılarını, kiracı koşulu açıkça yazılarak okur; kimlik, ad ve rol döner, e-posta dönmez.
+   Spec 0010 iki biçim ekler: kurumun kullanıcı listesi ve yönetimi (kiracı koşulu her sorguda açıkça
+   yazılır) ve tek kullanımlık bağlantının anahtar hash'i (anonim; kiracı bulunan kullanıcıdan gelir).
    Günlük temizlik (`IdentityCleanup`, spec 0011) satırları yalnız sürelerine göre siler, içeriğini okumaz.
    `LoginThrottleEntry` kiracı taşımaz (var olmayan e-postalar için de tutulur, spec 0002). Mimari
    test bu üç tipi adıyla ayırır.

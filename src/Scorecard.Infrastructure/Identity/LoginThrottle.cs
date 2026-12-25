@@ -22,7 +22,7 @@ internal sealed class LoginThrottle(ScorecardDbContext db, ILookupNormalizer nor
 
     public async Task<LockState> BeginAttemptAsync(string email, CancellationToken cancellationToken)
     {
-        var key = Key(email);
+        var key = Key(normalizer, email);
         var max = options.MaxFailedAttempts;
 
         // Real elapsed time, statements included, not the injected clock: this only bounds how long
@@ -69,7 +69,7 @@ internal sealed class LoginThrottle(ScorecardDbContext db, ILookupNormalizer nor
 
     public async Task<bool> RecordFailureAsync(string email, CancellationToken cancellationToken)
     {
-        var key = Key(email);
+        var key = Key(normalizer, email);
         var now = clock.GetUtcNow();
         var max = options.MaxFailedAttempts;
         var until = now.Add(options.LockoutDuration);
@@ -96,7 +96,7 @@ internal sealed class LoginThrottle(ScorecardDbContext db, ILookupNormalizer nor
     /// </summary>
     public Task RecordSuccessAsync(string email, CancellationToken cancellationToken)
     {
-        var key = Key(email);
+        var key = Key(normalizer, email);
         var now = clock.GetUtcNow();
         return db.LoginThrottle
             .Where(e => e.EmailHash == key && e.LockedUntil == null)
@@ -178,6 +178,6 @@ internal sealed class LoginThrottle(ScorecardDbContext db, ILookupNormalizer nor
 
     // Known trap (spec 0002 review, H-2): the key uses Identity's own normalizer, so "ſelim@…" and
     // "selim@…", which reach the same account, share one counter.
-    private string Key(string email) =>
+    internal static string Key(ILookupNormalizer normalizer, string email) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(normalizer.NormalizeEmail(email) ?? string.Empty)));
 }

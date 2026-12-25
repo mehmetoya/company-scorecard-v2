@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react'
 import { renderApp, signedInAs } from '../test/renderApp'
 
-test('AC-6/R-9, spec 0003 AC-7, spec 0005 AC-7, spec 0007 AC-5, spec 0008 AC-6: the owner sees seven items; Karne, Teklif Hattı, Müşteriler, İşler ve Gelir, Giderler and Hedefler are links, the rest passive', async () => {
+test('AC-6/R-9, spec 0003 AC-7, spec 0005 AC-7, spec 0007 AC-5, spec 0008 AC-6, spec 0010 AC-1: the owner sees seven items, all of them links', async () => {
   signedInAs('Owner')
   renderApp('/')
 
@@ -16,7 +16,7 @@ test('AC-6/R-9, spec 0003 AC-7, spec 0005 AC-7, spec 0007 AC-5, spec 0008 AC-6: 
     'İşler ve Gelir',
     'Giderler',
     'Hedefler',
-    'Ayarlar yakında',
+    'Ayarlar',
   ])
   expect(within(nav).getByRole('link', { name: 'Karne' })).toHaveAttribute('aria-current', 'page')
   expect(within(nav).getByRole('link', { name: 'Teklif Hattı' })).toHaveAttribute(
@@ -33,10 +33,8 @@ test('AC-6/R-9, spec 0003 AC-7, spec 0005 AC-7, spec 0007 AC-5, spec 0008 AC-6: 
   )
   expect(within(nav).getByRole('link', { name: 'Giderler' })).toHaveAttribute('href', '/giderler')
   expect(within(nav).getByRole('link', { name: 'Hedefler' })).toHaveAttribute('href', '/hedefler')
-  for (const name of ['Ayarlar']) {
-    const item = within(nav).getByRole('button', { name: `${name} yakında` })
-    expect(item).toBeDisabled()
-  }
+  expect(within(nav).getByRole('link', { name: 'Ayarlar' })).toHaveAttribute('href', '/ayarlar')
+  expect(within(nav).queryByRole('button')).not.toBeInTheDocument()
   expect(within(nav).getByText(/Boreas Mühendislik A\.Ş\./)).toBeInTheDocument()
 })
 
