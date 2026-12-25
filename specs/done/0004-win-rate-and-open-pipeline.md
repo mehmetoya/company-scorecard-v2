@@ -1,6 +1,6 @@
 # Spec 0004 — Kazanma oranı, karnede açık hat, sorumlu devri
 
-- Status: In progress
+- Status: Shipped
 - Mode: lite
 - Plan: `specs/plans/0004-plan.md`
 - Self-critique: done
@@ -40,25 +40,25 @@ değiştirme yolu açar (backlog B-20). Kapsam dışı: oranın dönem seçimi, 
 - Out of scope: dönem seçimi, satışçı karşılaştırması, oranın karnede gösterimi.
 
 ## Acceptance criteria
-- [ ] AC-1 — Son 12 ayda 3 kazanılan, 1 kaybedilen, 1 gönderilip vazgeçilen ve 1 hiç gönderilmemiş
+- [x] AC-1 — Son 12 ayda 3 kazanılan, 1 kaybedilen, 1 gönderilip vazgeçilen ve 1 hiç gönderilmemiş
   vazgeçilen teklif varken oran %60 ve "3 / 5" görünür; tam 12 ay önce bugün kapanan sayılmaz, bir gün
   sonrası sayılır; sonuçlanan yoksa "—" görünür (S-1, S-2).
-- [ ] AC-2 — Kaybedilenler fiyat, rakip, zamanlama, diğer nedenlerine göre doğru sayılır; Satış yalnız
+- [x] AC-2 — Kaybedilenler fiyat, rakip, zamanlama, diğer nedenlerine göre doğru sayılır; Satış yalnız
   kendi tekliflerinden hesaplanan oranı görür, Finans ve Sahip tümünü.
-- [ ] AC-3 — Karnedeki açık hat toplamı ve sayısı Teklif Hattı'nın Sahip'e gösterdiğiyle aynıdır,
+- [x] AC-3 — Karnedeki açık hat toplamı ve sayısı Teklif Hattı'nın Sahip'e gösterdiğiyle aynıdır,
   kapanan teklif çıkar, Görüntüleyici de aynı toplamı görür (S-5).
-- [ ] AC-4 — Sahip açık teklifi başka bir Satış ya da Sahip'e devreder; liste yalnız bu iki rolü ve
+- [x] AC-4 — Sahip açık teklifi başka bir Satış ya da Sahip'e devreder; liste yalnız bu iki rolü ve
   yalnız kendi kurumunu içerir; Satış ve Finans ekranda düğmeyi görmez, listeyi isterse yetkisiz yanıtı alır (S-3).
-- [ ] AC-5 — Teklif bu arada değiştiyse devir reddedilir ve mesaj pencerede görünür (S-4); pencere
+- [x] AC-5 — Teklif bu arada değiştiyse devir reddedilir ve mesaj pencerede görünür (S-4); pencere
   Esc/Vazgeç ile kapanınca odak düğmeye döner.
-- [ ] AC-6 — Başka kurumun teklifleri orana, kayıp nedenlerine ve karnedeki hatta girmez.
+- [x] AC-6 — Başka kurumun teklifleri orana, kayıp nedenlerine ve karnedeki hatta girmez.
 
 ## Definition of Done
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
-- [ ] Docs / ADRs updated if behavior or architecture changed
-- [ ] Spec moved to `specs/done/` (it becomes immutable there)
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
+- [x] Docs / ADRs updated if behavior or architecture changed
+- [x] Spec moved to `specs/done/` (it becomes immutable there)
 
 ## Scorecard (fill at ship — honest numbers make the process improvable)
 | Metric | Value |
