@@ -125,6 +125,21 @@ test('spec 0002 AC-6/AC-9/S-2: the wait is shown on a focusable button, announce
   expect(await screen.findByRole('heading', { name: 'Çeyreğin durumu' })).toBeInTheDocument()
 })
 
+test('spec 0011 AC-5 (B-19)/S-2: a no-break space keeps the seconds apart from the button text', async () => {
+  backend.retryAfter = 3
+  const { user } = renderApp('/giris')
+
+  await user.type(await screen.findByLabelText('E-posta'), 'selim@boreas.test')
+  await user.type(screen.getByLabelText('Parola'), PASSWORD)
+  await user.click(screen.getByRole('button', { name: 'Giriş yap' }))
+  await screen.findByRole('alert')
+
+  // textContent as it is: toHaveTextContent would turn U+00A0 into a plain space.
+  expect(screen.getByRole('button', { name: 'Giriş yap' }).textContent).toMatch(
+    /^Giriş yap\u00a0— \d sn$/,
+  )
+})
+
 test('review L-3: blocked storage does not hang the start; it counts as signed out', async () => {
   const getItem = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
     throw new DOMException('blocked', 'SecurityError')
