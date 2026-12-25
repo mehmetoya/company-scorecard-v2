@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import { HttpResponse, http } from 'msw'
 import type { QuoteDetail } from '../api/types'
 import { TRACE_ID, backend } from '../test/handlers'
@@ -125,6 +125,39 @@ test('AC-1: Finance sees that a link is active but cannot change it', async () =
     await screen.findByRole('region', { name: 'Müşteri onay bağlantısı etkin' }),
   ).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /bağlantı/i })).not.toBeInTheDocument()
+})
+
+test('AC-1/S-1: a failed re-read after the link is made does not take the only copy away', async () => {
+  sentQuote()
+  signedInAs('Sales')
+  const { user } = renderApp('/teklifler?teklif=q-1')
+  const create = await screen.findByRole('button', { name: 'Onay bağlantısı oluştur' })
+  let failed = 0
+  const fail = () => {
+    failed += 1
+    return HttpResponse.json({ status: 500, traceId: TRACE_ID }, { status: 500 })
+  }
+  server.use(http.get('*/api/quotes', fail), http.get('*/api/quotes/:id', fail))
+
+  await user.click(create)
+  await waitFor(() => expect(failed).toBeGreaterThanOrEqual(2))
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+  expect(screen.getByRole('textbox', { name: 'Müşteri bağlantısı' })).toHaveValue(
+    `${window.location.origin}/onay#anahtar-1`,
+  )
+})
+
+test('AC-1: a quote that is no longer theirs says so', async () => {
+  sentQuote()
+  signedInAs('Sales')
+  const { user } = renderApp('/teklifler?teklif=q-1')
+  const create = await screen.findByRole('button', { name: 'Onay bağlantısı oluştur' })
+  sentQuote({ responsibleUserId: 'u-5' })
+
+  await user.click(create)
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Teklif bulunamadı; bu arada başkasına devredilmiş olabilir. Listeyi yenileyin.',
+  )
 })
 
 test('AC-1: a refusal is shown with the server’s own reason', async () => {

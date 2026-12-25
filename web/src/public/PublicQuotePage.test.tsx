@@ -1,9 +1,11 @@
+import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query'
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { HttpResponse, http } from 'msw'
 import { PUBLIC_KEY, TRACE_ID, backend, samplePublicQuote } from '../test/handlers'
 import { server } from '../test/server'
 import { PublicQuoteApp } from './PublicQuoteApp'
+import { PublicQuotePage } from './PublicQuotePage'
 import type { PublicQuote } from './publicApi'
 
 function openLink(changes: Partial<PublicQuote> = {}, key = PUBLIC_KEY) {
@@ -93,6 +95,47 @@ test('AC-5: when a new revision was sent meanwhile, the page shows it and asks a
   )
   expect(screen.getByText('Teklif TKF-2026-044 · Revizyon R1')).toBeInTheDocument()
   expect(screen.getByText('₺455.000')).toBeInTheDocument()
+})
+
+/** The connection drops and returns; queries that listen for it read again. */
+function reconnect() {
+  act(() => onlineManager.setOnline(false))
+  act(() => onlineManager.setOnline(true))
+}
+
+test('AC-5: a reconnect reads nothing by itself, so the screen stays what the customer read', async () => {
+  openLink()
+  await approveButton()
+  backend.publicQuote = { ...samplePublicQuote(), revision: 1, amount: '455000.00' }
+  reconnect()
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+  expect(backend.calls).toEqual(['public-quote'])
+  expect(screen.getByText('₺480.000')).toBeInTheDocument()
+})
+
+test('AC-5: even if the quote is read again meanwhile, the approval carries the revision shown', async () => {
+  backend.publicQuote = samplePublicQuote()
+  const user = userEvent.setup()
+  // The library's own defaults: this client does read again after a reconnect.
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <PublicQuotePage linkKey={PUBLIC_KEY} visit={1} />
+    </QueryClientProvider>,
+  )
+  await user.click(await approveButton())
+  backend.publicQuote = { ...samplePublicQuote(), revision: 1, amount: '455000.00' }
+  reconnect()
+  await waitFor(() => expect(backend.calls).toEqual(['public-quote', 'public-quote']))
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+
+  expect(screen.getByText('₺480.000')).toBeInTheDocument()
+  await user.type(screen.getByRole('textbox', { name: 'Ad soyad' }), 'Deniz Örnek{Enter}')
+
+  // The server refuses the old revision, and the page shows the one in force.
+  expect(await screen.findByText('₺455.000')).toBeInTheDocument()
+  expect(backend.calls).toContain('public-approve {"revision":0,"name":"Deniz Örnek"}')
+  expect(backend.publicQuote.approval).toBeNull()
+  expect(screen.getByRole('alert')).toBeInTheDocument()
 })
 
 test.each([

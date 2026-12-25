@@ -141,7 +141,8 @@ function ChainPanel({
         {t.chainLoading}
       </p>
     )
-  if (query.isError) return <p className="panel-text">{strings.quoteForm.notFound}</p>
+  // A failed re-read keeps the panel: an open dialog may show a customer link only once (spec 0009).
+  if (!query.data) return <p className="panel-text">{strings.quoteForm.notFound}</p>
   const quote = query.data
   const current = quote.revisions.at(-1)
   const open = quote.status === 'Draft' || quote.status === 'Sent' || quote.status === 'InRevision'
@@ -329,7 +330,7 @@ export function QuotePipelinePage() {
         {t.loading}
       </p>
     )
-  } else if (query.isError) {
+  } else if (!query.data) {
     body =
       query.error instanceof SessionExpiredError ? null : (
         <Failed

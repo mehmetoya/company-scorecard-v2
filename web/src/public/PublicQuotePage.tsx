@@ -229,7 +229,9 @@ export function PublicQuotePage({ linkKey, visit }: { linkKey: string; visit: nu
     queryFn: () => openPublicQuote(linkKey),
     enabled: linkKey !== '',
   })
-  const [approving, setApproving] = useState(false)
+  // The quote as it was when the customer pressed "Teklifi onayla". The approval step shows this copy
+  // and sends its revision, so nothing read later can swap what is being approved (R-3).
+  const [approving, setApproving] = useState<PublicQuote | null>(null)
   const [name, setName] = useState('')
   const [changed, setChanged] = useState(false)
   // A 429 on the approval; the typed name is kept for the next try.
@@ -286,11 +288,11 @@ export function PublicQuotePage({ linkKey, visit }: { linkKey: string; visit: nu
 
   const quote = query.data
 
-  const approve = async () => {
+  const approve = async (shown: PublicQuote) => {
     try {
-      const approved = await approvePublicQuote(linkKey, quote.revision, name.trim())
+      const approved = await approvePublicQuote(linkKey, shown.revision, name.trim())
       queryClient.setQueryData(queryKey, approved)
-      setApproving(false)
+      setApproving(null)
     } catch (error) {
       if (error instanceof RateLimitedError) {
         setLimited(error.retryAfterSeconds)
@@ -298,7 +300,7 @@ export function PublicQuotePage({ linkKey, visit }: { linkKey: string; visit: nu
         // The quote or the link is not what was on the screen: show what it is now (R-3).
         await query.refetch()
         setChanged(true)
-        setApproving(false)
+        setApproving(null)
       } else {
         throw error
       }
@@ -307,17 +309,17 @@ export function PublicQuotePage({ linkKey, visit }: { linkKey: string; visit: nu
 
   if (quote.approval)
     return <ApprovedScreen quote={quote} approval={quote.approval} focus={acted} />
-  if (approving && quote.state === 'Open')
+  if (approving)
     return (
-      <Frame organization={quote.organization}>
+      <Frame organization={approving.organization}>
         <Title focus>{t.approveTitle}</Title>
         <ApproveStep
-          quote={quote}
+          quote={approving}
           name={name}
           onName={setName}
-          onApprove={approve}
+          onApprove={() => approve(approving)}
           onBack={() => {
-            setApproving(false)
+            setApproving(null)
           }}
         />
       </Frame>
@@ -330,7 +332,7 @@ export function PublicQuotePage({ linkKey, visit }: { linkKey: string; visit: nu
       onApprove={() => {
         setActed(true)
         setChanged(false)
-        setApproving(true)
+        setApproving(quote)
       }}
     />
   )

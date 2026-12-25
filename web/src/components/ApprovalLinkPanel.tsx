@@ -41,9 +41,9 @@ export function ApprovalLinkPanel({
     try {
       await action()
     } catch (error) {
-      setFailure(
-        error instanceof ApiError && error.status === 409 ? (error.detail ?? failed) : failed,
-      )
+      const status = error instanceof ApiError ? error.status : undefined
+      const detail = error instanceof ApiError ? error.detail : undefined
+      setFailure(status === 404 ? t.gone : status === 409 ? (detail ?? failed) : failed)
     }
     setBusy(false)
   }
@@ -119,7 +119,7 @@ export function ApprovalLinkPanel({
       )}
       {created && (
         <ApprovalLinkDialog
-          quote={quote}
+          quote={created.quote}
           linkKey={created.key}
           expiresAt={created.expiresAt}
           onClose={() => {

@@ -478,6 +478,7 @@ export const strings = {
     revoked: 'Bağlantı iptal edildi; artık açılmaz.',
     createFailed: 'Bağlantı oluşturulamadı. Tekrar deneyin.',
     revokeFailed: 'Bağlantı iptal edilemedi. Tekrar deneyin.',
+    gone: 'Teklif bulunamadı; bu arada başkasına devredilmiş olabilir. Listeyi yenileyin.',
     activeTitle: 'Müşteri onay bağlantısı etkin',
     activeMeta: (until: string, by: string, on: string) =>
       `Son geçerlilik ${until} · oluşturan ${by}, ${on}`,
