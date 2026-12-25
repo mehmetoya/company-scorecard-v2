@@ -75,6 +75,15 @@ public static class UserRules
             : UserDecision.Refuse(WrongState);
     }
 
+    /// <summary>B-33: only someone who never signed in is removed; everyone else is closed and keeps their records.</summary>
+    public static UserDecision CancelInvitation(UserAccount user)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        return user.Status == UserStatus.Invited
+            ? new UserDecision(null, "user.invitation_cancelled") { Remove = true }
+            : UserDecision.Refuse(WrongState);
+    }
+
     public static UserDecision CreatePasswordLink(UserAccount user)
     {
         ArgumentNullException.ThrowIfNull(user);

@@ -77,8 +77,9 @@
 | Public onay POST'u | bağlantı başına 5 istek/saat |
 | Login | IP başına 10 istek/dk + hesap kilidi |
 | Bağlantı açma ve parola belirleme (`/api/auth/link`, `/api/auth/password`) | Login ile aynı sayaç: IP başına toplam 10 istek/dk |
-| İç API | kullanıcı başına 300 istek/dk — henüz yapılmadı (B-33) |
+| İç API | kullanıcı başına 300 istek/dk (`Api:UserPermitLimit`, `Api:UserWindow`); bütün uçlar ve oturumlar birlikte |
 
+  Oturum istemeyen uçlar (yenileme ve çıkış dahil) kullanıcı sayacına girmez: yoğun bir sayfa oturumu bitirmez.
   IP başına sınırlarda IPv6 istemci /64 ağıyla sayılır; kayıtlara (EventLog, onay) tam adres yazılır.
 
   Public uçlarda istek gövdesi en çok 16 KB'dir (sabit, yapılandırılmaz); aşımda 413 döner, fazlası okunmaz.

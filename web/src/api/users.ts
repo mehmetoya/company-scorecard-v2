@@ -17,6 +17,9 @@ export const inviteUser = (input: { displayName: string; email: string; role: Ro
 export const renewInvitation = (id: string) =>
   apiSend<UserLink>('POST', `/api/users/${id}/invitation`, {})
 
+export const cancelInvitation = (id: string) =>
+  apiSend<UserAccount>('POST', `/api/users/${id}/cancel-invitation`, {})
+
 export const createPasswordLink = (id: string) =>
   apiSend<UserLink>('POST', `/api/users/${id}/password-link`, {})
 

@@ -14,6 +14,7 @@ import {
 } from '../api/users'
 import { useAuth, useMe } from '../auth/AuthProvider'
 import { AppShell } from '../components/AppShell'
+import { CancelInvitationDialog } from '../components/CancelInvitationDialog'
 import { ChangeRoleDialog } from '../components/ChangeRoleDialog'
 import { CloseUserDialog } from '../components/CloseUserDialog'
 import { LinkDialog } from '../components/LinkDialog'
@@ -246,16 +247,19 @@ function UserPanel({
   user,
   heading,
   onChanged,
+  onCancelled,
 }: {
   user: UserAccount
   heading: RefObject<HTMLHeadingElement | null>
   onChanged: (changed: UserAccount, message: string | null) => Promise<void>
+  onCancelled: (user: UserAccount) => void
 }) {
   const queryClient = useQueryClient()
   const roleButton = useRef<HTMLButtonElement>(null)
   const closeButton = useRef<HTMLButtonElement>(null)
   const linkButton = useRef<HTMLButtonElement>(null)
-  const [dialog, setDialog] = useState<'role' | 'close' | null>(null)
+  const cancelButton = useRef<HTMLButtonElement>(null)
+  const [dialog, setDialog] = useState<'role' | 'close' | 'cancel' | null>(null)
   const [link, setLink] = useState<UserLink | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -348,6 +352,16 @@ function UserPanel({
             >
               {user.status === 'Invited' ? t.renewInvitation : t.passwordLink}
             </button>
+            {user.status === 'Invited' && (
+              <button
+                ref={cancelButton}
+                type="button"
+                className="button-secondary button-tall"
+                onClick={() => setDialog('cancel')}
+              >
+                {t.cancelInvitation}
+              </button>
+            )}
             <button
               ref={closeButton}
               type="button"
@@ -376,6 +390,16 @@ function UserPanel({
             const text = t.roleChanged(changed.displayName, strings.roles[changed.role])
             void onChanged(changed, changed.role === user.role ? null : text)
           }}
+        />
+      )}
+      {dialog === 'cancel' && (
+        <CancelInvitationDialog
+          user={user}
+          onClose={() => {
+            setDialog(null)
+            cancelButton.current?.focus()
+          }}
+          onCancelled={onCancelled}
         />
       )}
       {dialog === 'close' && (
@@ -432,6 +456,17 @@ export function UsersPage() {
       users?.map((u) => (u.id === changed.id ? changed : u)),
     )
     await queryClient.invalidateQueries({ queryKey: userKeys.all })
+  }
+
+  const onCancelled = (user: UserAccount) => {
+    // The user is gone, and the panel with them: the page's own button keeps the focus.
+    inviteButton.current?.focus()
+    setSelectedId(null)
+    setMessage(t.invitationCancelled(user.displayName))
+    queryClient.setQueryData<UserAccount[]>(userKeys.all, (users) =>
+      users?.filter((u) => u.id !== user.id),
+    )
+    void queryClient.invalidateQueries({ queryKey: userKeys.all })
   }
 
   const data = shownData(query)
@@ -538,7 +573,13 @@ export function UsersPage() {
               }}
             />
           ) : selected ? (
-            <UserPanel key={selected.id} user={selected} heading={heading} onChanged={onChanged} />
+            <UserPanel
+              key={selected.id}
+              user={selected}
+              heading={heading}
+              onChanged={onChanged}
+              onCancelled={onCancelled}
+            />
           ) : (
             <section className="panel pipeline-side">
               <p className="panel-text">{t.selectHint}</p>

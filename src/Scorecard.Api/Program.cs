@@ -93,6 +93,7 @@ builder.Services.Configure<RouteHandlerOptions>(o => o.ThrowOnBadRequest = false
 
 builder.Services.AddReverseProxy(builder.Configuration);
 builder.Services.AddLoginRateLimit();
+builder.Services.AddUserRateLimit(builder.Configuration);
 builder.Services.AddHostedService<IdentityCleanupJob>();
 builder.Services.AddPublicQuotes(builder.Configuration);
 

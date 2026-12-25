@@ -781,6 +781,12 @@ const userHandlers = [
       user.status = 'Closed'
       return HttpResponse.json(user)
     }
+    if (params.action === 'cancel-invitation') {
+      if (user.status !== 'Invited')
+        return conflict('user_state', 'Bu işlem kullanıcının şu anki durumunda yapılamaz.')
+      backend.users = backend.users.filter((u) => u !== user)
+      return HttpResponse.json(user)
+    }
     if (params.action === 'reopen') {
       user.status = 'Active'
       return HttpResponse.json(user)

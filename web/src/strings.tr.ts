@@ -668,6 +668,8 @@ export const strings = {
     changeRole: 'Rolü değiştir',
     passwordLink: 'Parola sıfırlama bağlantısı',
     renewInvitation: 'Yeniden davet et',
+    cancelInvitation: 'Daveti iptal et',
+    invitationCancelled: (name: string) => `${name} için davet iptal edildi.`,
     close: 'Kapat',
     closeLabel: (name: string) => `${name} kullanıcısını kapat`,
     reopen: 'Yeniden aç',
@@ -730,6 +732,12 @@ export const strings = {
       body: (name: string, role: string) => `${name} · şu anki rol ${role}`,
       newRole: 'Yeni rol',
       submit: 'Kaydet',
+    },
+    cancelDialog: {
+      title: (name: string) => `${name} için davet iptal edilsin mi?`,
+      body: (email: string) =>
+        `Davet bağlantısı artık açılmaz ve kişi listeden silinir. ${email} yeniden davet edilebilir.`,
+      submit: 'Daveti iptal et',
     },
     closeDialog: {
       title: (name: string) => `${name} kapatılsın mı?`,

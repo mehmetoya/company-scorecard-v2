@@ -109,6 +109,17 @@ internal sealed class UserAccounts(ScorecardDbContext db, ITenantContext caller,
             }
 
             var before = Describe(user);
+            if (decision.Remove)
+            {
+                // A user without a password never acted, so no record names them but the log's id.
+                var removed = View(user, now);
+                db.Users.Remove(user);
+                db.EventLog.Add(new EventLogEntry(Guid.CreateVersion7(now), tenantId, "User", id, decision.EventType, before, null, caller.UserId, now));
+                await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+                await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+                return Result<UserChange>.Ok(new UserChange(removed, null, null));
+            }
+
             var wasActiveOwner = IsActiveOwner(user);
             var key = Apply(user, decision, now);
             Log(user, decision.EventType, before, now);

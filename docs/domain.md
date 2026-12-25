@@ -180,6 +180,8 @@ aktivite, pazarlama yok) ve muhasebe programı değildir (fatura, KDV, resmi def
   Kullanılan e-posta davet edilince hangi kurumda olduğu söylenmez: "Bu e-posta kullanılamıyor."
 - **Durum:** davet edilen kullanıcı parolasını belirleyene kadar DAVET BEKLİYOR'dur ve giremez; sonra
   ETKİN olur. KAPALI kullanıcı giremez, kayıtları ve teklifleri kalır, Sahip yeniden açabilir.
+- **Daveti iptal etme** (B-33): Sahip, bekleyen daveti iptal edebilir. Parolasını hiç belirlememiş kullanıcının kaydı
+  silinir, bağlantısı biter ve e-postası her kurumda yeniden kullanılabilir. Bir kez giriş açmış kullanıcı silinmez, kapatılır.
 - **Son Sahip:** kurumda her an en az bir etkin Sahip kalır; son etkin Sahip'in rolü değişmez, hesabı
   kapanmaz. Davet bekleyen Sahip sayılmaz.
 - **Bağlantı:** davet 7 gün, parola sıfırlama 24 saat geçerlidir; tek kullanımlıktır ve yenisi eskisini
