@@ -28,6 +28,7 @@ public sealed class ListQuotesQueryValidator : AbstractValidator<ListQuotesQuery
     {
         RuleFor(q => q.Status).IsInEnum();
         RuleFor(q => q.Search).MaximumLength(200);
+        TypedText.OneLine(this, q => q.Search, "q", "Arama");
     }
 }
 

@@ -68,6 +68,7 @@ public static class QuoteAccess
             .WithMessage("Geçerlilik tarihi bugünden önce olamaz.")
             .OverridePropertyName("validUntil");
         validator.RuleFor(c => scopeNote(c)).MaximumLength(Quote.ScopeNoteMaxLength).WithMessage("Kapsam notu en çok 2000 karakter olabilir.").OverridePropertyName("scopeNote");
+        TypedText.Lines(validator, scopeNote, "scopeNote", "Kapsam notu");
     }
 
     public static void Title<T>(AbstractValidator<T> validator, Func<T, string?> title)
@@ -77,6 +78,7 @@ public static class QuoteAccess
             .Must(t => !string.IsNullOrWhiteSpace(t)).WithMessage("Başlık girin.")
             .Must(t => t!.Trim().Length <= Quote.TitleMaxLength).WithMessage("Başlık en çok 200 karakter olabilir.")
             .OverridePropertyName("title");
+        TypedText.OneLine(validator, title, "title", "Başlık");
     }
 
     public static void Version<T>(AbstractValidator<T> validator, Func<T, uint?> version)

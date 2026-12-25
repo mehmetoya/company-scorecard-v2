@@ -26,6 +26,7 @@ public sealed class CreateJobCommandValidator : AbstractValidator<CreateJobComma
                 .Must(t => !string.IsNullOrWhiteSpace(t)).WithMessage("Başlık girin.")
                 .Must(t => t!.Trim().Length <= Job.TitleMaxLength).WithMessage("Başlık en çok 200 karakter olabilir.")
                 .OverridePropertyName("title");
+            TypedText.OneLine(this, c => c.Title, "title", "Başlık");
             RuleFor(c => c.Amount).Custom((amount, context) =>
             {
                 if (AmountInput.Check(amount) is { } message)

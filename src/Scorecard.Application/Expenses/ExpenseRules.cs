@@ -41,6 +41,7 @@ internal static class ExpenseRules
         });
         validator.RuleFor(c => input(c).Description).Must(d => (d ?? string.Empty).Trim().Length <= Expense.DescriptionMaxLength)
             .WithMessage("Açıklama en çok 500 karakter olabilir.").OverridePropertyName("description");
+        TypedText.Lines(validator, c => input(c).Description, "description", "Açıklama");
         validator.RuleFor(c => input(c).Recurrence).Must(r => r is { } value && Enum.IsDefined(value)).WithMessage("Tekrar seçin.").OverridePropertyName("recurrence");
         validator.RuleFor(c => input(c).LastMonth).Must(m => string.IsNullOrEmpty(m) || Period.TryParse(m, out _)).WithMessage("Son ay geçersiz.").OverridePropertyName("lastMonth");
     }
