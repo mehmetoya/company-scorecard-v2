@@ -112,3 +112,38 @@ test('AC-7/S-3: a session that cannot be renewed returns to sign-in with the exp
   )
   expect(router.state.location.pathname).toBe('/giris')
 })
+
+test('0004 AC-3: coming back to the scorecard never shows the total of the last visit', async () => {
+  // The second answer waits until the test lets it go, so an old total on screen would be seen.
+  let visits = 0
+  let answer = () => {}
+  const held = new Promise<void>((resolve) => {
+    answer = resolve
+  })
+  server.use(
+    http.get('*/api/scorecard', async () => {
+      visits += 1
+      if (visits === 1)
+        return HttpResponse.json({
+          ...emptyScorecard,
+          openPipeline: '1855000.00',
+          openQuoteCount: 4,
+        })
+      await held
+      return HttpResponse.json({ ...emptyScorecard, openPipeline: '395000.00', openQuoteCount: 1 })
+    }),
+  )
+  signedInAs('Owner')
+  const { user } = renderApp('/')
+  expect(await screen.findByText('₺1.855.000')).toBeInTheDocument()
+
+  await user.click(screen.getByRole('link', { name: 'Teklif Hattı' }))
+  await screen.findByRole('table', { name: 'Teklifler' })
+  await user.click(screen.getByRole('link', { name: 'Karne' }))
+
+  expect(await screen.findByText('Karne yükleniyor…')).toBeInTheDocument()
+  expect(screen.queryByText('₺1.855.000')).not.toBeInTheDocument()
+  answer()
+  expect(await screen.findByText('₺395.000')).toBeInTheDocument()
+  expect(screen.getByText('1 açık teklif')).toBeInTheDocument()
+})
