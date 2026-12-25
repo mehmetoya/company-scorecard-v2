@@ -85,6 +85,20 @@ Kesin patch sürümleri walking skeleton'da pinlenir. UI bileşen kütüphanesi 
 - EF Core, izlenen bir üst varlığın koleksiyonuna eklenen ve anahtarı önceden atanmış (UUID v7)
   çocuğu yeni değil var olan sayar ve `UPDATE` üretir (0 satır → `DbUpdateConcurrencyException`) —
   uygulamanın atadığı anahtarlar `ValueGeneratedNever()` ile eşlenir — from spec 0003 build.
+- Ortak (scoped) DbContext'te kaydeden bir sayaç, o anda bekleyen bütün değişiklikleri de kaydeder; sonraki
+  adım başarısız olursa yarım iş kalır (kazanılmış ama işi olmayan teklif) — ortasında numara alınan
+  bir komutta sayaç kendi kısa ömürlü DbContext'iyle çalışır (`JobNumbers`) — from spec 0005 plan (R-3).
+- "Eksik ayı ekle" kuralı kullanıcının bilerek çıkardığı satırı geri getirir — neyin var olduğuna değil,
+  nereye kadar planlandığına bakılır (`Job.PlannedThrough`) — from spec 0005 plan (R-1).
+- TanStack Query açık bir formun altında sorguyu yeniden okur (bağlantı dönünce): alanlar açılışta kopyalanıp
+  sürüm canlı sorgudan alınırsa eski satırlar yeni sürümle gider, sunucu 409 vermeden başkasının
+  değişikliğini ezer — alanlar açılışta kopyalanıyorsa sürüm de aynı kopyadan gelir
+  (`const [job] = useState(opened)`); onay penceresi de açıldığı kaydı taşır — from spec 0005 review (M-1).
+- Açık sayfa yeniden okunurken alınan hata iki türdür: 5xx ve ağ hatası ekrandaki veriyi (ve açık formu) korur,
+  403 ve 404 ise sunucunun cevabıdır ve veri ekrandan kalkar — `query.isError` ya da `!query.data` ile
+  dallanılmaz, veri `shownData(query)` ile alınır (`web/src/api/shownData.ts`). Formu taze veriyle açmak için
+  `isFetchedAfterMount` yetmez, hatadan sonra da true olur; `isSuccess` ile birlikte bakılır — from spec 0005
+  review (round 2, L-1, L-2).
 - Form, kaydederken sorgunun o anki sürümünü gönderirse iyimser kilit delinir: TanStack Query arka planda
   yeni sürümü getirir, form eski değerleri yeni sürümle yollar ve başkasının değişikliğini sessizce
   ezer — sürüm, değerlerle birlikte ilk düzenlemede taslağa alınır ve o gönderilir — from spec 0007 build.

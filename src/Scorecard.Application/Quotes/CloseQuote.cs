@@ -16,10 +16,11 @@ public enum QuoteOutcome
 
 /// <summary>
 /// R-4: won or lost only once sent; abandoned from any open state; lost needs a reason (BR-3).
-/// Closing is final (BR-2). Opening a job from a won quote is the job spec's.
+/// Closing is final (BR-2). Winning opens the quote's job in the same save (BR-4, spec 0005 R-2),
+/// with the chosen plan or, without one, the whole amount in the current month.
 /// </summary>
 [AllowRoles(Role.Owner, Role.Sales)]
-public sealed record CloseQuoteCommand(Guid Id, uint? Version, QuoteOutcome? Outcome, LossReason? LossReason) : ICommand<Result<QuoteDetail>>;
+public sealed record CloseQuoteCommand(Guid Id, uint? Version, QuoteOutcome? Outcome, LossReason? LossReason, RevenuePlanInput? Plan = null) : ICommand<Result<QuoteDetail>>;
 
 public sealed class CloseQuoteCommandValidator : AbstractValidator<CloseQuoteCommand>
 {
@@ -29,15 +30,21 @@ public sealed class CloseQuoteCommandValidator : AbstractValidator<CloseQuoteCom
         RuleFor(c => c.Outcome).NotNull().WithMessage("Sonuç seçin.").IsInEnum().OverridePropertyName("outcome");
         RuleFor(c => c.LossReason).NotNull().When(c => c.Outcome == QuoteOutcome.Lost).WithMessage("Kayıp nedeni seçin.").OverridePropertyName("lossReason");
         RuleFor(c => c.LossReason).IsInEnum().OverridePropertyName("lossReason");
+        RevenuePlanInput.Rules(this, c => c.Outcome == QuoteOutcome.Won ? c.Plan : null);
     }
 }
 
-public sealed class CloseQuoteCommandHandler(IQuoteStore store, IQuoteUsers users, ITenantContext caller, ICurrentOrganization organization, TimeProvider clock)
+public sealed class CloseQuoteCommandHandler(IQuoteStore store, IQuoteUsers users, ITenantContext caller, ICurrentOrganization organization, IWonQuoteJobs jobs, TimeProvider clock)
     : ICommandHandler<CloseQuoteCommand, Result<QuoteDetail>>
 {
     public async ValueTask<Result<QuoteDetail>> Handle(CloseQuoteCommand command, CancellationToken cancellationToken) =>
         await QuoteAccess.ChangeAsync(
-            new QuoteCommandContext(store, users, caller, organization, clock),
+            new QuoteCommandContext(store, users, caller, organization, clock)
+            {
+                BeforeSave = async (quote, now, ct) => quote.Status == QuoteStatus.Won
+                    ? await jobs.AddAsync(quote, command.Plan, caller.UserId, now, ct).ConfigureAwait(false)
+                    : null,
+            },
             command.Id,
             command.Version!.Value,
             (quote, now) => command.Outcome switch

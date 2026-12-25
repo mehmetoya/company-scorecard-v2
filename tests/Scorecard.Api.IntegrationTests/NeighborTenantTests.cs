@@ -113,11 +113,14 @@ public sealed class NeighborTenantTests(ApiFactory api) : IClassFixture<ApiFacto
         // method it serves and a body that passes validation, so only the tenant check can stop it.
         var kuzeyCustomer = (await kuzey.CustomersAsync())[0];
         var kuzeyQuote = (await kuzey.PipelineAsync()).Items[0];
+        var kuzeyJob = await kuzey.NewJobAsync("48000", new PlanDto("OpenEnded", "2026-12"));
+        var kuzeyJobBefore = await kuzey.GetStringAsync($"/api/jobs/{kuzeyJob.Id}", TestContext.Current.CancellationToken);
         var kuzeyBefore = (await kuzey.GetStringAsync("/api/customers", TestContext.Current.CancellationToken), await kuzey.GetStringAsync($"/api/quotes/{kuzeyQuote.Id}", TestContext.Current.CancellationToken));
         var neighborIds = new Dictionary<string, Guid>(StringComparer.Ordinal)
         {
             ["/api/customers/"] = kuzeyCustomer.Id,
             ["/api/quotes/"] = kuzeyQuote.Id,
+            ["/api/jobs/"] = kuzeyJob.Id,
         };
         var body = new
         {
@@ -130,6 +133,8 @@ public sealed class NeighborTenantTests(ApiFactory api) : IClassFixture<ApiFacto
             outcome = "Abandoned",
             lossReason = (string?)null,
             userId = await boreas.UserIdAsync(),
+            lines = new[] { new { period = "2026-12", amount = "48000" } },
+            lastMonth = "2027-03",
         };
         var idRoutes = 0;
 
@@ -147,6 +152,7 @@ public sealed class NeighborTenantTests(ApiFactory api) : IClassFixture<ApiFacto
                 Assert.DoesNotContain(Seed.BoreasName, asKuzey, StringComparison.Ordinal);
                 Assert.DoesNotContain(kuzeyQuote.Id.ToString(), asBoreas, StringComparison.Ordinal);
                 Assert.DoesNotContain(kuzeyCustomer.Id.ToString(), asBoreas, StringComparison.Ordinal);
+                Assert.DoesNotContain(kuzeyJob.Id.ToString(), asBoreas, StringComparison.Ordinal);
             }
             else if (tenancy == Tenancy.TenantIdRoute)
             {
@@ -171,6 +177,7 @@ public sealed class NeighborTenantTests(ApiFactory api) : IClassFixture<ApiFacto
         // Nothing the calls above sent reached Kuzey's records.
         Assert.True(idRoutes > 0);
         Assert.Equal(kuzeyBefore, (await kuzey.GetStringAsync("/api/customers", TestContext.Current.CancellationToken), await kuzey.GetStringAsync($"/api/quotes/{kuzeyQuote.Id}", TestContext.Current.CancellationToken)));
+        Assert.Equal(kuzeyJobBefore, await kuzey.GetStringAsync($"/api/jobs/{kuzeyJob.Id}", TestContext.Current.CancellationToken));
     }
 
     [Fact]

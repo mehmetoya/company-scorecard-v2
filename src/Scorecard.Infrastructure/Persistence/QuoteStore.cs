@@ -83,6 +83,9 @@ internal sealed class QuoteStore(ScorecardDbContext db) : IQuoteStore
     public Task<string?> CustomerTitleAsync(Guid customerId, CancellationToken cancellationToken) =>
         db.Customers.Where(c => c.Id == customerId).Select(c => c.Title).FirstOrDefaultAsync(cancellationToken);
 
+    public Task<QuoteJob?> JobOfAsync(Guid quoteId, CancellationToken cancellationToken) =>
+        db.Jobs.Where(j => j.QuoteId == quoteId).Select(j => new QuoteJob(j.Id, j.Number)).FirstOrDefaultAsync(cancellationToken);
+
     public void Add(Quote quote) => db.Quotes.Add(quote);
 
     public void Add(EventLogEntry entry) => db.EventLog.Add(entry);

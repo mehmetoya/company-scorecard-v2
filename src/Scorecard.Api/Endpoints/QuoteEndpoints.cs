@@ -1,5 +1,6 @@
 using Mediator;
 using Scorecard.Api.Http;
+using Scorecard.Application.Common;
 using Scorecard.Application.Quotes;
 using Scorecard.Domain.Quotes;
 
@@ -13,7 +14,7 @@ internal static class QuoteEndpoints
 
     public sealed record RevisionBody(uint? Version, string? Amount, DateOnly? ValidUntil, string? ScopeNote);
 
-    public sealed record CloseBody(uint? Version, QuoteOutcome? Outcome, LossReason? LossReason);
+    public sealed record CloseBody(uint? Version, QuoteOutcome? Outcome, LossReason? LossReason, RevenuePlanInput? Plan);
 
     public sealed record AssignBody(uint? Version, Guid? UserId);
 
@@ -71,7 +72,7 @@ internal static class QuoteEndpoints
             .WithTenancy(Tenancy.TenantIdRoute);
 
         quotes.MapPost("/{id}/close", async (Guid id, CloseBody body, IMediator mediator, CancellationToken ct) =>
-                (await mediator.Send(new CloseQuoteCommand(id, body.Version, body.Outcome, body.LossReason), ct)).ToHttp())
+                (await mediator.Send(new CloseQuoteCommand(id, body.Version, body.Outcome, body.LossReason, body.Plan), ct)).ToHttp())
             .WithTenancy(Tenancy.TenantIdRoute);
 
         quotes.MapPost("/{id}/assign", async (Guid id, AssignBody body, IMediator mediator, CancellationToken ct) =>

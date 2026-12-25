@@ -89,6 +89,27 @@ aktivite, pazarlama yok) ve muhasebe programı değildir (fatura, KDV, resmi def
 - Her teklif geçişi (açılış, gönderim, revizyon, kapanış, devir) EventLog'a önce/sonra ve kimin
   yaptığıyla yazılır (BR-10).
 
+### İş kuralları (spec 0005)
+
+- **Numara:** `İŞ-NNN`; sıra kiracıda 001'den başlar, yıla göre sıfırlanmaz, numara bir daha verilmez.
+- **Açılış:** teklif KAZANILDI ile kapanınca iş ve planı aynı kayıtta açılır; müşteri ve başlık teklifin,
+  sözleşme tutarı son revizyonundur. İş açılamazsa teklif açık kalır. Dağıtım seçilmezse plan tek
+  seferlik ve içinde bulunulan aydır. Bir teklifin en çok bir işi olur; Sahip, işi olmayan kazanılmış
+  tekliften ya da teklifsiz iş açar.
+- **Dağıtım:** tek seferlik · eşit taksit (2–60, ardışık aylar) · aylık bitişli (en çok 60 ay) · aylık süresiz.
+  Bölünen tutar kuruşa aşağı yuvarlanır, kalan son satıra eklenir. Süresiz işte sözleşme tutarı her ayın
+  tutarıdır. Aylar 2000–2099 arasındadır; bölününce 0,00 kalan satır reddedilir.
+- **Süresiz plan:** içinde bulunulan aydan 12 ay ilerisine kadar uzar; ufka giren ay bir kez eklenir, elle
+  çıkarılan ay geri gelmez. Sahip bir kez son ay seçerek bitirir: sonraki bekleyen satırlar çıkar, tahsil
+  edilenler kalır, son ay ufkun ötesindeyse (en çok 60 ay) aradaki aylar eklenir.
+- **Plan düzenleme:** yalnız AKTİF işin BEKLİYOR satırları değişir; tahsil edilen + bekleyen toplamı sözleşme
+  tutarına kuruşu kuruşuna eşit değilse kaydedilmez (süresiz iş hariç).
+- **Kapanış:** TAMAMLANDI yalnız bekleyen satır kalmayınca (süresiz iş önce bitirilince) seçilir. İPTAL edilen
+  işin bekleyen satırları görünür, hiçbir toplama girmez. Kapalı iş değişmez, yeniden açılmaz.
+- **Görünürlük:** Satış ve Finans bütün işleri okur, yalnız Sahip yazar; Görüntüleyici görmez.
+- Açılış, plan düzenleme, bitirme, tamamlama ve iptal EventLog'a önce/sonra ve kimin yaptığıyla yazılır
+  (BR-10). Süresiz planın kendiliğinden uzaması olay yazmaz.
+
 ### Hedef kuralları (spec 0007)
 
 - **Ay hedefi:** kuruşsuz tam sayı, 0 ya da büyük. Boş ay "hedef yok" demektir ve 0'dan farklıdır.
