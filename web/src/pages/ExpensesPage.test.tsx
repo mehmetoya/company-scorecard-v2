@@ -102,6 +102,8 @@ test('AC-1/S-6: deleting asks first, then the row and its amount are gone', asyn
   expect(dialog).toHaveTextContent(
     'Fuar standı · Pazarlama · 10.12.2026 · ₺12.000. Gider listeden ve karnedeki toplamlardan çıkar. Bu işlem geri alınamaz.',
   )
+  // S-6: the one button here that cannot be undone looks it.
+  expect(within(dialog).getByRole('button', { name: 'Gideri sil' })).toHaveClass('button-danger')
   await user.click(within(dialog).getByRole('button', { name: 'Vazgeç' }))
   expect(opener).toHaveFocus()
   expect(backend.calls.some((c) => c.startsWith('expense-delete'))).toBe(false)

@@ -1132,3 +1132,9 @@ body {
 .field input.num {
   text-align: right;
 }
+.button-danger {
+  background: #b91c1c;
+}
+.button-danger:hover {
+  background: #991b1b;
+}

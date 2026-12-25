@@ -233,6 +233,7 @@ export function ExpensesPage() {
           submitLabel={t.deleteTitle}
           dismissLabel={t.dismiss}
           failed={t.deleteFailed}
+          danger
           onConfirm={async () => {
             try {
               await deleteExpense(deleting.id, deleting.version)

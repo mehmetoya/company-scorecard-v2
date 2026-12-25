@@ -12,6 +12,7 @@ export function ConfirmDialog({
   submitLabel,
   dismissLabel,
   failed,
+  danger = false,
   onConfirm,
   onDone,
   onClose,
@@ -21,6 +22,8 @@ export function ConfirmDialog({
   submitLabel: string
   dismissLabel: string
   failed: string
+  /** The answer destroys something: its button is red. */
+  danger?: boolean
   onConfirm: () => Promise<void>
   onDone: () => void
   onClose: () => void
@@ -67,7 +70,7 @@ export function ConfirmDialog({
         <div className="actions">
           <button
             type="button"
-            className="button-primary"
+            className={danger ? 'button-primary button-danger' : 'button-primary'}
             disabled={busy}
             onClick={() => void confirm()}
           >
