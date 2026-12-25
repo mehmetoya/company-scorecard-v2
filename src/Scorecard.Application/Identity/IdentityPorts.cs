@@ -91,6 +91,9 @@ public sealed class LoginProtectionOptions
     /// <summary>How long a sign-in waits for a slot while other attempts for the same e-mail are being checked.</summary>
     public TimeSpan AttemptWait { get; set; } = TimeSpan.FromSeconds(5);
 
+    /// <summary>How often dead refresh tokens and old counters are removed; zero or less: never.</summary>
+    public TimeSpan CleanupInterval { get; set; } = TimeSpan.FromDays(1);
+
     public TimeSpan ReuseGrace { get; set; } = TimeSpan.FromSeconds(30);
 
     public int LoginPermitLimit { get; set; } = 10;

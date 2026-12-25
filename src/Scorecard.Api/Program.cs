@@ -10,6 +10,7 @@ using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Scorecard.Api.Endpoints;
 using Scorecard.Api.Http;
+using Scorecard.Api.Jobs;
 using Scorecard.Application.Behaviors;
 using Scorecard.Application.Common;
 using Scorecard.Application.Scorecard;
@@ -79,6 +80,7 @@ builder.Services.AddProblemDetails(o => o.CustomizeProblemDetails = c =>
 });
 
 builder.Services.AddLoginRateLimit();
+builder.Services.AddHostedService<IdentityCleanupJob>();
 
 var app = builder.Build();
 
