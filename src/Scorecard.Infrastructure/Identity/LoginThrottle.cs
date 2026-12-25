@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.AspNetCore.Identity;
@@ -16,13 +17,18 @@ namespace Scorecard.Infrastructure.Identity;
 internal sealed class LoginThrottle(ScorecardDbContext db, ILookupNormalizer normalizer, LoginProtectionOptions options, TimeProvider clock)
     : ILoginThrottle
 {
-    private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(50);
+    private static readonly TimeSpan FirstPause = TimeSpan.FromMilliseconds(50);
+    private static readonly TimeSpan LongestPause = TimeSpan.FromMilliseconds(400);
 
     public async Task<LockState> BeginAttemptAsync(string email, CancellationToken cancellationToken)
     {
         var key = Key(email);
         var max = options.MaxFailedAttempts;
-        for (var waited = TimeSpan.Zero; ; waited += PollInterval)
+
+        // Real elapsed time, statements included, not the injected clock: this only bounds how long
+        // the request is held, no rule depends on it.
+        var waiting = Stopwatch.StartNew();
+        for (var round = 0; ; round++)
         {
             // The statements that reserve do not take the request's token: a hang-up in the middle of
             // one could commit a reservation nobody knows about.
@@ -45,16 +51,21 @@ internal sealed class LoginThrottle(ScorecardDbContext db, ILookupNormalizer nor
                 return LockState.Locked;
             }
 
-            // The open attempts hold every free slot: wait for one to close. A real timer, not the
-            // injected clock: this is a pause, no rule depends on it.
-            if (waited >= options.AttemptWait)
+            // The open attempts hold every free slot: wait for one to close.
+            var left = options.AttemptWait - waiting.Elapsed;
+            if (left <= TimeSpan.Zero)
             {
                 return LockState.Busy;
             }
 
-            await Task.Delay(PollInterval, cancellationToken).ConfigureAwait(false);
+            var pause = Pause(round);
+            await Task.Delay(pause < left ? pause : left, cancellationToken).ConfigureAwait(false);
         }
     }
+
+    /// <summary>A password check takes a moment, so three short pauses; then longer ones, easy on the database.</summary>
+    private static TimeSpan Pause(int round) =>
+        round < 3 ? FirstPause : round < 6 ? FirstPause * (1 << (round - 2)) : LongestPause;
 
     public async Task<bool> RecordFailureAsync(string email, CancellationToken cancellationToken)
     {

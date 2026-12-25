@@ -1,6 +1,9 @@
+using System.Data.Common;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Scorecard.Api.IntegrationTests.Infrastructure;
 using Scorecard.Application.Identity;
+using Scorecard.Infrastructure.Persistence;
 
 namespace Scorecard.Api.IntegrationTests;
 
@@ -102,6 +105,24 @@ public sealed class LoginThrottleTests : IAsyncLifetime
         }
     }
 
+    [Fact]
+    public async Task Wait_CountsTheTimeSpentInQueries()
+    {
+        // Review round 1, L-2: with every statement taking 100 ms, a 300 ms wait has room for about
+        // one round of statements. Counting only the pauses would allow seven rounds. A slower
+        // machine means fewer statements, never more.
+        for (var i = 0; i < 5; i++)
+        {
+            Assert.Equal(LockState.Open, await BeginAsync());
+        }
+
+        api.Commands.Slow = true;
+        var state = await BeginAsync();
+
+        Assert.Equal(LockState.Busy, state);
+        Assert.InRange(api.Commands.Count, 1, 12);
+    }
+
     private async Task FailAsync(int times)
     {
         for (var i = 0; i < times; i++)
@@ -132,5 +153,41 @@ public sealed class LoginThrottleTests : IAsyncLifetime
     {
         protected override IReadOnlyDictionary<string, string> Settings { get; } =
             new Dictionary<string, string> { ["Auth:AttemptWait"] = "00:00:00.300" };
+
+        public SlowCommands Commands { get; } = new();
+
+        protected override void ConfigureTestServices(IServiceCollection services) =>
+            services.ConfigureDbContext<ScorecardDbContext>(o => o.AddInterceptors(Commands));
+    }
+
+    /// <summary>A slow database, once switched on; counts the statements it slowed down.</summary>
+    private sealed class SlowCommands : DbCommandInterceptor
+    {
+        private int count;
+
+        public bool Slow { get; set; }
+
+        public int Count => count;
+
+        public override async ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(DbCommand command, CommandEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            await SlowDownAsync(cancellationToken);
+            return result;
+        }
+
+        public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
+        {
+            await SlowDownAsync(cancellationToken);
+            return result;
+        }
+
+        private async Task SlowDownAsync(CancellationToken cancellationToken)
+        {
+            if (Slow)
+            {
+                Interlocked.Increment(ref count);
+                await Task.Delay(100, cancellationToken);
+            }
+        }
     }
 }
