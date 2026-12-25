@@ -51,6 +51,16 @@ export function formatInstantDate(isoInstant: string): string {
   })
 }
 
+/** An instant as the organization's day and time: "26.12.2026 14:30". */
+export function formatInstantDateTime(isoInstant: string): string {
+  const time = new Date(isoInstant).toLocaleTimeString('tr-TR', {
+    timeZone: 'Europe/Istanbul',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+  return `${formatInstantDate(isoInstant)} ${time}`
+}
+
 /** A wait in the largest unit that says it plainly: a daily limit can last hours (spec 0009, S-8). */
 function waitUnit(seconds: number): [number, 'second' | 'minute' | 'hour'] {
   if (seconds <= 90) return [seconds, 'second']

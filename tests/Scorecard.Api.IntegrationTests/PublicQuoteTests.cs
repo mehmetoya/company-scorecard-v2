@@ -1,5 +1,8 @@
 using System.Net;
 using System.Text.Json;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
+using Scorecard.Api.Endpoints;
 using Scorecard.Api.IntegrationTests.Infrastructure;
 
 namespace Scorecard.Api.IntegrationTests;
@@ -106,5 +109,57 @@ public sealed class PublicQuoteTests(PublicApi api) : IClassFixture<PublicApi>
         both.Headers.TryAddWithoutValidation("Authorization", [kuzey.DefaultRequestHeaders.Authorization!.ToString(), "QuoteKey " + boreasLink.Key]);
         var mixed = await api.CreateHttpsClient().SendAsync(both, Ct);
         Assert.Equal(HttpStatusCode.NotFound, mixed.StatusCode);
+    }
+
+    /// <summary>Every endpoint the API has, so a new one is covered without a change here (spec 0010's included).</summary>
+    [Fact]
+    public async Task KeyOpensNoInternalEndpoint()
+    {
+        var owner = await api.SignedInClientAsync(Seed.BoreasOwner);
+        var link = await owner.NewLinkAsync((await owner.SentAsync(api)).Id);
+        var invitation = await owner.InviteAsync("anahtar@boreas.test");
+        var usersBefore = await owner.GetStringAsync("/api/users", Ct);
+        var client = api.CreateHttpsClient(handleCookies: false);
+        var tried = new List<string>();
+
+        foreach (var endpoint in api.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>())
+        {
+            if (endpoint.Metadata.GetMetadata<TenancyMetadata>()!.Tenancy is Tenancy.PublicLink or Tenancy.Anonymous)
+            {
+                continue;
+            }
+
+            var path = endpoint.RoutePattern.RawText!.Replace("{id}", invitation.User.Id.ToString(), StringComparison.Ordinal).Replace("{lineId}", Guid.NewGuid().ToString(), StringComparison.Ordinal);
+            foreach (var method in endpoint.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods)
+            {
+                foreach (var scheme in new[] { "QuoteKey", "Bearer" })
+                {
+                    using var request = new HttpRequestMessage(new HttpMethod(method), path);
+                    request.Headers.TryAddWithoutValidation("Authorization", $"{scheme} {link.Key}");
+                    var status = (await client.SendAsync(request, Ct)).StatusCode;
+                    Assert.True(status == HttpStatusCode.Unauthorized, $"{method} {path} answered {(int)status} to a link's key as {scheme}");
+                }
+
+                tried.Add($"{method} {endpoint.RoutePattern.RawText}");
+            }
+        }
+
+        Assert.Superset(
+            new HashSet<string>(StringComparer.Ordinal)
+            {
+                "GET /api/quotes", "GET /api/users", "POST /api/users", "PUT /api/users/{id}/role", "POST /api/users/{id}/close",
+                "POST /api/users/{id}/reopen", "POST /api/users/{id}/invitation", "POST /api/users/{id}/password-link",
+            },
+            tried.Select(t => t.TrimEnd('/')).ToHashSet(StringComparer.Ordinal));
+        Assert.Equal(usersBefore, await owner.GetStringAsync("/api/users", Ct));
+
+        // Both kinds of link carry a key: neither opens the other's page.
+        foreach (var refused in new[] { await api.OpenLinkAsync(link.Key), await api.SetPasswordAsync(link.Key), await api.OpenAsync(invitation.Key), await api.ApproveAsync(invitation.Key) })
+        {
+            Assert.Equal((HttpStatusCode.NotFound, "link_invalid"), (refused.StatusCode, await refused.CodeAsync()));
+        }
+
+        Assert.Equal(HttpStatusCode.OK, (await api.OpenAsync(link.Key)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await api.OpenLinkAsync(invitation.Key)).StatusCode);
     }
 }

@@ -15,7 +15,9 @@ import { QuoteFormPage } from './pages/QuoteFormPage'
 import { QuotePipelinePage } from './pages/QuotePipelinePage'
 import { RevisionPage } from './pages/RevisionPage'
 import { ScorecardPage } from './pages/ScorecardPage'
+import { SetPasswordPage } from './pages/SetPasswordPage'
 import { TargetsPage } from './pages/TargetsPage'
+import { UsersPage } from './pages/UsersPage'
 import type { Role } from './api/types'
 import { canWriteJobs, canWriteQuotes, sections, type Section } from './sections'
 
@@ -59,13 +61,25 @@ const customers = section('musteriler')
 const jobs = section('isler')
 const expenses = section('giderler')
 const targets = section('hedefler')
+const settings = section('ayarlar')
 
 export const routes: RouteObject[] = [
   { path: '/giris', element: <LoginPage /> },
+  // Spec 0010: one-time links, the key in the fragment.
+  { path: '/davet', element: <SetPasswordPage /> },
+  { path: '/parola-sifirla', element: <SetPasswordPage /> },
   {
     element: <RequireAuth />,
     children: [
       { index: true, element: <ScorecardPage /> },
+      {
+        path: '/ayarlar',
+        element: (
+          <Allowed section={settings}>
+            <UsersPage />
+          </Allowed>
+        ),
+      },
       {
         path: '/teklifler',
         element: (

@@ -21,7 +21,7 @@ export const sections: readonly Section[] = [
   { key: 'isler', path: '/isler', roles: ['Owner', 'Sales', 'Finance'], built: true },
   { key: 'giderler', path: '/giderler', roles: ['Owner', 'Finance'], built: true },
   { key: 'hedefler', path: '/hedefler', roles: ['Owner'], built: true },
-  { key: 'ayarlar', path: '/ayarlar', roles: ['Owner'], built: false },
+  { key: 'ayarlar', path: '/ayarlar', roles: ['Owner'], built: true },
 ]
 
 /** Spec 0003, R-7: who may change quotes and customers (Finance reads only). */

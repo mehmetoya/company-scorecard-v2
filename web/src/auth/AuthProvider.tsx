@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react'
 import {
+  ApiError,
   apiGet,
   clearSession,
   login,
@@ -60,6 +61,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('storage', onStorage)
     }
   }, [queryClient])
+
+  // A read refused with 403: the role on the screen may not be this session's role any more. Ask
+  // again who this is; the routes then show the no-access page by themselves (spec 0010).
+  useEffect(
+    () =>
+      queryClient.getQueryCache().subscribe((event) => {
+        if (event.type !== 'updated' || event.action.type !== 'error') return
+        const error: unknown = event.action.error
+        if (!(error instanceof ApiError) || error.status !== 403) return
+        void apiGet<Me>('/api/me')
+          .then((me) => {
+            setState((current) =>
+              current.status === 'authenticated' &&
+              (current.me.userId !== me.userId || current.me.role !== me.role)
+                ? { status: 'authenticated', me }
+                : current,
+            )
+          })
+          .catch(() => undefined)
+      }),
+    [queryClient],
+  )
 
   // A page load keeps the session (R-5): the refresh cookie renews the in-memory access token —
   // unless the user signed out on this device and the server never heard it (spec 0002, R-7).

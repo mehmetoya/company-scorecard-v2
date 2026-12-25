@@ -2,7 +2,7 @@ using System.Text;
 
 namespace Scorecard.Application.Common;
 
-/// <summary>Rules for text an anonymous visitor types: the sign-in's e-mail and the approver's name.</summary>
+/// <summary>Rules for typed text: the sign-in's e-mail, the approver's name, and an invited user's name and e-mail.</summary>
 public static class InputText
 {
     /// <summary>

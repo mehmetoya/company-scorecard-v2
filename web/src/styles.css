@@ -1377,6 +1377,79 @@ body {
   white-space: normal;
 }
 
+/* Users (spec 0010, design artifact version 1798230006-5feb, S-1…S-7). */
+.quote-table .row-head {
+  padding: 10px 16px;
+  vertical-align: middle;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--ink);
+}
+.quote-table tbody tr:last-child .row-head {
+  border-bottom: 0;
+}
+.quote-table .row-selected .row-head {
+  background: #eff6ff;
+}
+.user-table td {
+  vertical-align: middle;
+}
+.user-table .cell-email {
+  overflow-wrap: anywhere;
+}
+.user-active {
+  background: #dcfce7;
+  color: #166534;
+}
+.user-invited {
+  background: #fef3c7;
+  color: #92400e;
+}
+.user-closed {
+  background: #f1f5f9;
+  color: #475569;
+}
+.facts {
+  margin: 0;
+}
+.facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+.facts dt {
+  color: var(--ink-2);
+}
+.facts dd {
+  margin: 0;
+  text-align: right;
+  font-weight: 600;
+}
+.dialog-wide {
+  width: min(540px, calc(100vw - 32px));
+}
+.copy-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.copy-row input {
+  flex: 1 1 240px;
+  min-width: 0;
+  background: #f8fafc;
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 13px;
+}
+.login-pitch .login-tagline {
+  color: #fff;
+  font-size: 40px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
 /* Customer link and public approval page (spec 0009, design artifact version 1798230006-5feb, S-1…S-8). */
 .link-box {
   padding: 14px;
@@ -1395,9 +1468,6 @@ body {
 .link-box-note,
 .alert-flat {
   margin: 0;
-}
-.dialog-wide {
-  width: min(540px, calc(100vw - 32px));
 }
 .link-row {
   display: flex;

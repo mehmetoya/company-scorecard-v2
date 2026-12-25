@@ -384,3 +384,32 @@ export interface ProjectionSummary {
   overdue: Money
   overdueCount: number
 }
+
+/** Spec 0010: a user as the Owner's list shows it. */
+export type UserStatus = 'Active' | 'Invited' | 'Closed'
+
+export interface UserAccount {
+  id: string
+  displayName: string
+  email: string
+  role: Role
+  status: UserStatus
+  /** Only while an invitation waits. */
+  linkExpiresAt: string | null
+  linkExpired: boolean
+}
+
+/** A one-time link's key: the server returns it once and keeps only its hash. */
+export interface UserLink {
+  user: UserAccount
+  key: string
+  expiresAt: string
+}
+
+export interface LinkView {
+  purpose: 'Invitation' | 'PasswordReset'
+  email: string
+  organizationName: string
+  invitedBy: string
+  role: Role
+}
