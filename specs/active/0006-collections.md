@@ -1,6 +1,6 @@
 # Spec 0006 — Tahsilat ve geciken satırlar
 
-- Status: Draft
+- Status: Approved
 - Mode: lite
 - Plan: `specs/plans/0006-plan.md`
 - Self-critique: done
