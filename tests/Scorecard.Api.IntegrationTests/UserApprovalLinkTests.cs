@@ -11,7 +11,7 @@ namespace Scorecard.Api.IntegrationTests;
 [Trait("Category", "Integration")]
 public sealed class UserApprovalLinkTests(PublicApi api) : IClassFixture<PublicApi>
 {
-    private sealed record UserLinkedQuoteDto(Guid QuoteId, string Number, string Title, string CustomerTitle, DateTimeOffset ExpiresAt);
+    private sealed record UserLinkedQuoteDto(Guid LinkId, Guid QuoteId, string Number, string Title, string CustomerTitle, DateTimeOffset ExpiresAt);
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -45,7 +45,7 @@ public sealed class UserApprovalLinkTests(PublicApi api) : IClassFixture<PublicA
         Assert.Equal(HttpStatusCode.OK, (await api.OpenAsync(link.Key)).StatusCode);
         Assert.DoesNotContain(await LinksAsync(owner, ownerId), l => l.QuoteId == quote.Id);
 
-        Assert.Equal(HttpStatusCode.OK, (await owner.RevokeLinkAsync(quote.Id)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await owner.PostAsJsonAsync($"/api/quotes/{quote.Id}/approval-link/revoke", new { linkId = listed.LinkId }, Ct)).StatusCode);
         Assert.Empty(await LinksAsync(owner, leaving.Id));
         Assert.Equal(HttpStatusCode.NotFound, (await api.OpenAsync(link.Key)).StatusCode);
     }
@@ -75,6 +75,25 @@ public sealed class UserApprovalLinkTests(PublicApi api) : IClassFixture<PublicA
 
         api.Clock.Advance(TimeSpan.FromDays(21));
         owner = await api.SignedInClientAsync(Seed.BoreasOwner);
+        Assert.Empty(await LinksAsync(owner, maker.Id));
+    }
+
+    [Fact]
+    public async Task EndingAListedLink_LeavesTheOneThatReplacedIt()
+    {
+        // The Owner's list is a moment old: the new responsible person has sent the customer a link of their own.
+        var owner = await api.SignedInClientAsync(Seed.BoreasOwner);
+        var maker = await api.ActiveUserAsync(owner, "eski@boreas.test", "Sales");
+        var sales = await api.SignedInWithAsync(maker.Email, UserCalls.NewPassword);
+        var quote = await sales.SentAsync(api);
+        await sales.NewLinkAsync(quote.Id);
+        var listed = Assert.Single(await LinksAsync(owner, maker.Id));
+        var replacement = await owner.NewLinkAsync(quote.Id);
+
+        var ended = await owner.PostAsJsonAsync($"/api/quotes/{quote.Id}/approval-link/revoke", new { linkId = listed.LinkId }, Ct);
+
+        Assert.Equal(HttpStatusCode.OK, ended.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await api.OpenAsync(replacement.Key)).StatusCode);
         Assert.Empty(await LinksAsync(owner, maker.Id));
     }
 

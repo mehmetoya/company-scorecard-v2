@@ -94,7 +94,7 @@ internal sealed class QuoteStore(ScorecardDbContext db) : IQuoteStore
                join q in db.Quotes.WhereOpen() on l.QuoteId equals q.Id
                join c in db.Customers on q.CustomerId equals c.Id
                orderby q.Year, q.Sequence
-               select new UserApprovalLink(q.Id, q.Number, q.Title, c.Title, l.ExpiresAt))
+               select new UserApprovalLink(l.Id, q.Id, q.Number, q.Title, c.Title, l.ExpiresAt))
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
@@ -127,7 +127,7 @@ internal sealed class QuoteStore(ScorecardDbContext db) : IQuoteStore
         }
     }
 
-    public async Task RevokeLinkAsync(Guid quoteId, EventLogEntry entry, CancellationToken cancellationToken)
+    public async Task RevokeLinkAsync(Guid quoteId, Guid? linkId, EventLogEntry entry, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(entry);
         var now = entry.OccurredAt;
@@ -135,7 +135,7 @@ internal sealed class QuoteStore(ScorecardDbContext db) : IQuoteStore
         await using (transaction.ConfigureAwait(false))
         {
             var revoked = await db.QuoteApprovalLinks
-                .Where(l => l.QuoteId == quoteId && l.RevokedAt == null && l.ExpiresAt > now)
+                .Where(l => l.QuoteId == quoteId && (linkId == null || l.Id == linkId) && l.RevokedAt == null && l.ExpiresAt > now)
                 .ExecuteUpdateAsync(u => u.SetProperty(l => l.RevokedAt, now), cancellationToken)
                 .ConfigureAwait(false);
             if (revoked == 0)

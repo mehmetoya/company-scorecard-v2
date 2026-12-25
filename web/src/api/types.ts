@@ -401,6 +401,7 @@ export interface UserAccount {
 
 /** B-45: a customer link in force that this user made, and the open quote it opens. */
 export interface UserApprovalLink {
+  linkId: string
   quoteId: string
   number: string
   title: string

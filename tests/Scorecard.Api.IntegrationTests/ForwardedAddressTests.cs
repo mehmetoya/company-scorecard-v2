@@ -132,10 +132,23 @@ public sealed class ForwardedAddressTests
     [InlineData("10.0.0.0/99")]
     [InlineData("0.0.0.0/0")]
     [InlineData("::/0")]
+    [InlineData("::ffff:0:0/96")]
+    [InlineData("::/64")]
     [InlineData("")]
     public void WrongProxyAddress_TheAppDoesNotStart(string trusted)
     {
         var api = new ProxiedApi(1, trusted);
+
+        var error = Assert.ThrowsAny<Exception>(() => api.Services);
+
+        Assert.Contains("ReverseProxy:TrustedProxies", error.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ListWrittenAsOneValue_TheAppDoesNotStart()
+    {
+        // ReverseProxy__TrustedProxies=10.0.0.5 without an index binds to an empty list: nobody would be trusted, silently.
+        var api = new ProxiedApi(1, trusted: null, listAsValue: Proxy);
 
         var error = Assert.ThrowsAny<Exception>(() => api.Services);
 
@@ -175,13 +188,14 @@ public sealed class ForwardedAddressTests
         return api;
     }
 
-    private sealed class ProxiedApi(int permits, string? trusted, string? frameworkSwitch = null) : PublicApi
+    private sealed class ProxiedApi(int permits, string? trusted, string? frameworkSwitch = null, string? listAsValue = null) : PublicApi
     {
         protected override IReadOnlyDictionary<string, string> Settings { get; } = new Dictionary<string, string?>
         {
             ["PublicQuotes:IpPermitLimit"] = permits.ToString(CultureInfo.InvariantCulture),
             ["Auth:LoginPermitLimit"] = permits.ToString(CultureInfo.InvariantCulture),
             ["ReverseProxy:TrustedProxies:0"] = trusted,
+            ["ReverseProxy:TrustedProxies"] = listAsValue,
             ["ForwardedHeaders_Enabled"] = frameworkSwitch,
         }.Where(s => s.Value is not null).ToDictionary(s => s.Key, s => s.Value!);
     }

@@ -170,7 +170,8 @@ aktivite, pazarlama yok) ve muhasebe programı değildir (fatura, KDV, resmi def
 - **Sonrası:** bağlantı süresi dolana ya da iptal edilene kadar onay kaydını gösterir, bir daha onay almaz.
 - **Bağlantıyı bilen kişi ayrılınca** (B-45): bağlantıyı oluşturanın hesabı kapanınca, rolü değişince ya da teklif
   devredilince bağlantı kendiliğinden bitmez, çünkü müşterinin elindeki de aynı bağlantıdır. Sahip, kullanıcının panelinde
-  onun oluşturduğu ve açık teklifi açan etkin bağlantıları görür, durması gerekeni tek tek iptal eder; kapatma, rol ve
+  onun oluşturduğu ve açık teklifi açan etkin bağlantıları görür, durması gerekeni tek tek iptal eder (o arada yerine
+  oluşturulan yeni bağlantı etkilenmez); kapatma, rol ve
   devir pencereleri de bunu söyler.
 - Oluşturma, iptal, her görüntüleme ve onay EventLog'a yazılır; görüntüleme ve onayda IP adresi de bulunur (BR-10).
 

@@ -5,7 +5,7 @@ using Scorecard.Domain.Organizations;
 namespace Scorecard.Application.Quotes;
 
 /// <summary>A customer link in force and the open quote it opens. The key is not stored, so it is not here either.</summary>
-public sealed record UserApprovalLink(Guid QuoteId, string Number, string Title, string CustomerTitle, DateTimeOffset ExpiresAt);
+public sealed record UserApprovalLink(Guid LinkId, Guid QuoteId, string Number, string Title, string CustomerTitle, DateTimeOffset ExpiresAt);
 
 /// <summary>
 /// B-45: the links a user made and therefore knows. They work on when the user is closed, gets another

@@ -64,8 +64,9 @@ export const assignQuote = (id: string, version: number, userId: string) =>
 export const createApprovalLink = (id: string) =>
   apiSend<CreatedApprovalLink>('POST', `/api/quotes/${id}/approval-link`, {})
 
-export const revokeApprovalLink = (id: string) =>
-  apiSend<QuoteDetail>('POST', `/api/quotes/${id}/approval-link/revoke`, {})
+/** With `linkId` only that link ends; one that replaced it meanwhile stays (B-45). */
+export const revokeApprovalLink = (id: string, linkId?: string) =>
+  apiSend<QuoteDetail>('POST', `/api/quotes/${id}/approval-link/revoke`, { linkId })
 
 export const getCustomers = () => apiGet<Customer[]>('/api/customers')
 

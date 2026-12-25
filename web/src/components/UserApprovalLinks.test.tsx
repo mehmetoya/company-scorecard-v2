@@ -87,10 +87,12 @@ test('B-45: a list that cannot be read is said, and read again', async () => {
 
 test('B-45: a link that cannot be ended stays, with the reason', async () => {
   linkedBy('Aslı Demir', 'q-1')
+  const sent = vi.fn()
   server.use(
-    http.post('*/api/quotes/:id/approval-link/revoke', () =>
-      HttpResponse.json({ status: 500, traceId: TRACE_ID }, { status: 500 }),
-    ),
+    http.post('*/api/quotes/:id/approval-link/revoke', async ({ request }) => {
+      sent(await request.json())
+      return HttpResponse.json({ status: 500, traceId: TRACE_ID }, { status: 500 })
+    }),
   )
   const { panel, user } = await openUser('Aslı Demir')
 
@@ -99,6 +101,8 @@ test('B-45: a link that cannot be ended stays, with the reason', async () => {
   expect(await panel.findByRole('alert')).toHaveTextContent(
     'Bağlantı iptal edilemedi. Tekrar deneyin.',
   )
+  // The listed link and no other: a colleague may have replaced it meanwhile.
+  expect(sent).toHaveBeenCalledWith({ linkId: 'link-q-1' })
   expect(button).toHaveFocus()
 })
 

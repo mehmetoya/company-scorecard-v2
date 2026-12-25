@@ -23,11 +23,16 @@ internal static class ReverseProxy
 {
     public static IServiceCollection AddReverseProxy(this IServiceCollection services, IConfiguration configuration)
     {
+        var section = configuration.GetSection(ReverseProxyOptions.Section);
         services.AddOptions<ReverseProxyOptions>()
-            .Bind(configuration.GetSection(ReverseProxyOptions.Section))
+            .Bind(section)
+            // The binder reads one plain value as an empty list, so the proxy would be ignored without a word.
+            .Validate(
+                _ => string.IsNullOrEmpty(section[nameof(ReverseProxyOptions.TrustedProxies)]),
+                "ReverseProxy:TrustedProxies is a list: give each entry its index (ReverseProxy__TrustedProxies__0).")
             .Validate(
                 o => o.TrustedProxies.All(p => Parse(p) is not null),
-                "ReverseProxy:TrustedProxies takes IP addresses and networks (10.0.0.5, 10.0.0.0/24); a network of every address is refused.")
+                "ReverseProxy:TrustedProxies takes IP addresses and networks (10.0.0.5, 10.0.0.0/24); a network of every address, or of every IPv4 address as IPv6, is refused.")
             .ValidateOnStart();
 
         services.AddOptions<ForwardedHeadersOptions>().PostConfigure<IOptions<ReverseProxyOptions>>((o, proxy) =>
@@ -48,6 +53,15 @@ internal static class ReverseProxy
         return services;
     }
 
+    /// <summary>On a dual-stack socket an IPv4 client may arrive as ::ffff:a.b.c.d: that network is every IPv4 address.</summary>
+    private static readonly IPNetwork AllMappedIPv4 = IPNetwork.Parse("::ffff:0:0/96");
+
+    private static bool CoversEverybody(IPNetwork network) =>
+        network.PrefixLength == 0
+        || (network.BaseAddress.AddressFamily == AllMappedIPv4.BaseAddress.AddressFamily
+            && network.PrefixLength <= AllMappedIPv4.PrefixLength
+            && network.Contains(AllMappedIPv4.BaseAddress));
+
     private static IPNetwork? Parse(string value)
     {
         if (IPAddress.TryParse(value, out var address))
@@ -55,6 +69,6 @@ internal static class ReverseProxy
             return new IPNetwork(address, address.GetAddressBytes().Length * 8);
         }
 
-        return IPNetwork.TryParse(value, out var network) && network.PrefixLength > 0 ? network : null;
+        return IPNetwork.TryParse(value, out var network) && !CoversEverybody(network) ? network : null;
     }
 }

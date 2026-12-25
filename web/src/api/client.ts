@@ -57,7 +57,7 @@ export class OtherUserError extends Error {
 }
 
 let accessToken: string | null = null
-/** Whose access token it is; stays readable for the comparison after a renewal. */
+/** Whose access token it is, and in which role; stays readable for the comparison after a renewal. */
 let holder: string | null = null
 let refreshing: Promise<boolean> | null = null
 let onSessionExpired: () => void = () => {}
@@ -67,17 +67,17 @@ export function setSessionExpiredHandler(handler: () => void): void {
   onSessionExpired = handler
 }
 
-/** Called when a renewal hands this tab another person's access token. */
+/** Called when a renewal hands this tab the token of another person, or of the same one in another role. */
 export function setOtherUserHandler(handler: () => void): void {
   onOtherUser = handler
 }
 
-/** The user id in the server's token (JWT, "sub"); null when it cannot be read. */
-function subjectOf(token: string): string | null {
+/** Who the server's token (JWT) speaks for: the user and the role; null when it cannot be read. */
+function identityOf(token: string): string | null {
   try {
     const claims = (token.split('.')[1] ?? '').replace(/-/g, '+').replace(/_/g, '/')
-    const { sub } = JSON.parse(atob(claims)) as { sub?: unknown }
-    return typeof sub === 'string' ? sub : null
+    const { sub, role } = JSON.parse(atob(claims)) as { sub?: unknown; role?: unknown }
+    return typeof sub === 'string' ? `${sub} ${String(role)}` : null
   } catch {
     return null
   }
@@ -85,7 +85,7 @@ function subjectOf(token: string): string | null {
 
 function hold(token: string): void {
   accessToken = token
-  holder = subjectOf(token)
+  holder = identityOf(token)
 }
 
 export function clearSession(): void {
@@ -152,38 +152,42 @@ function send(path: string, init: RequestInit = {}): Promise<Response> {
 }
 
 /**
- * A 401 refreshes once and retries; a failed refresh ends the session. The retry is only for the
- * person who asked: whose session it is may have changed at this renewal or at an earlier one.
+ * A 401 refreshes once and retries; a failed refresh ends the session. The retry and the answer are
+ * only for the person who asked: whose session it is may have changed at this renewal, at an earlier
+ * one, or by a sign-out while the answer was on its way. A page that is gone would still write such
+ * an answer into the cache the next person reads (B-43).
  */
-async function sendRenewing(path: string, init?: () => RequestInit): Promise<Response> {
+async function sendRenewing<T>(path: string, init?: () => RequestInit): Promise<T> {
   const asker = holder
-  const response = await send(path, init?.())
-  if (response.status !== 401) return response
-  if (!(await refreshSession())) {
-    onSessionExpired()
-    throw new SessionExpiredError()
+  const stillTheirs = () => {
+    if (asker !== null && holder !== asker) throw new OtherUserError()
   }
-  if (asker !== null && holder !== asker) throw new OtherUserError()
-  return send(path, init?.())
+  let response = await send(path, init?.())
+  if (response.status === 401) {
+    if (!(await refreshSession())) {
+      onSessionExpired()
+      throw new SessionExpiredError()
+    }
+    stillTheirs()
+    response = await send(path, init?.())
+  }
+  const error = response.ok ? null : await toApiError(response)
+  const body = error ? null : ((await response.json()) as T)
+  stillTheirs()
+  if (error) throw error
+  return body as T
 }
 
 /** GET with silent renewal. */
-export async function apiGet<T>(path: string): Promise<T> {
-  const response = await sendRenewing(path)
-  if (!response.ok) throw await toApiError(response)
-  return (await response.json()) as T
-}
+export const apiGet = <T>(path: string): Promise<T> => sendRenewing<T>(path)
 
 /** POST/PUT with the same silent renewal as GET; the error keeps the server's field errors (400). */
-export async function apiSend<T>(method: 'POST' | 'PUT', path: string, body: unknown): Promise<T> {
-  const response = await sendRenewing(path, () => ({
+export const apiSend = <T>(method: 'POST' | 'PUT', path: string, body: unknown): Promise<T> =>
+  sendRenewing<T>(path, () => ({
     method,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   }))
-  if (!response.ok) throw await toApiError(response)
-  return (await response.json()) as T
-}
 
 /** A POST without a session (sign-in, one-time links); they share the server's per-address limit. */
 export async function postAnonymous(path: string, body: unknown): Promise<Response> {

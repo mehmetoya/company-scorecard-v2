@@ -26,12 +26,16 @@ public sealed class PublicAnomalyTests
         await api.OpenAsync(null, "198.51.100.9");
         Assert.Equal([("InvalidLink", PublicApi.ClientIp, 1), ("InvalidLink", "198.51.100.9", 1)], Events(api));
 
+        // The five that were held back are written when the window ends, also when nobody comes back.
         api.Clock.Advance(TimeSpan.FromMinutes(1));
-        await api.OpenAsync(key);
-
-        // The five that were held back and this one.
-        Assert.Equal(("InvalidLink", PublicApi.ClientIp, 6), Events(api)[^1]);
+        Assert.Equal(("InvalidLink", PublicApi.ClientIp, 5), Events(api)[^1]);
         Assert.Equal(3, Events(api).Count);
+
+        // A quiet window writes nothing; the next refusal is a first one again.
+        api.Clock.Advance(TimeSpan.FromMinutes(3));
+        await api.OpenAsync(key);
+        Assert.Equal(("InvalidLink", PublicApi.ClientIp, 1), Events(api)[^1]);
+        Assert.Equal(4, Events(api).Count);
         Assert.All(Records(api), r =>
         {
             Assert.Equal((4000, LogLevel.Warning), (r.Id.Id, r.Level));
@@ -79,7 +83,7 @@ public sealed class PublicAnomalyTests
     [Fact]
     public async Task ManyAddresses_CannotFloodTheLog()
     {
-        // One IPv6 customer may own thousands of /64 networks: past 1,000 addresses in a window the rest share one line.
+        // One IPv6 customer may own thousands of /64 networks: past 1,000 lines in a window the rest share one line.
         await using var api = await StartAsync(new LoggingApi());
 
         for (var i = 0; i < 1_050; i++)
@@ -92,8 +96,10 @@ public sealed class PublicAnomalyTests
         Assert.Equal(("InvalidLink", "2001:db8::/64", 1), events[0]);
         Assert.Equal(("InvalidLink", "other", 1), events[^1]);
 
-        // The next window starts with room again.
+        // The shared line says how many it stands for, and the next window starts with room again.
         api.Clock.Advance(TimeSpan.FromMinutes(1));
+        Assert.Equal(("InvalidLink", "other", 49), Events(api)[^1]);
+        Assert.Equal(1_002, Events(api).Count);
         await api.OpenAsync("yok", "2001:db8:ffff::1");
         Assert.Equal(("InvalidLink", "2001:db8:ffff::/64", 1), Events(api)[^1]);
     }

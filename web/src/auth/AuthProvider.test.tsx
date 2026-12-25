@@ -1,8 +1,8 @@
 import { onlineManager } from '@tanstack/react-query'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { delay, http, HttpResponse } from 'msw'
-import { apiGet } from '../api/client'
-import { backend, people } from '../test/handlers'
+import { apiGet, apiSend, OtherUserError } from '../api/client'
+import { backend, PASSWORD, people } from '../test/handlers'
 import { renderApp, signedInAs } from '../test/renderApp'
 import { server } from '../test/server'
 
@@ -95,4 +95,54 @@ test('B-43: the same person’s renewal changes nothing on the screen', async ()
   await act(() => apiGet('/api/me'))
 
   expect(row).toBeInTheDocument()
+})
+
+test('B-43: an answer that comes after the session changed hands is not the new one’s to keep', async () => {
+  signedInAs('Owner')
+  const { user } = renderApp('/musteriler')
+  await screen.findByText('Vega Lojistik')
+  let answer = () => {}
+  server.use(
+    http.post('*/api/customers', async () => {
+      await new Promise<void>((resolve) => (answer = resolve))
+      return HttpResponse.json({ id: 'c-x', title: 'Gizli Müşteri' }, { status: 201 })
+    }),
+  )
+  const saving = apiSend('POST', '/api/customers', { title: 'Gizli Müşteri' }).then(
+    () => 'kept',
+    (error: unknown) => error,
+  )
+
+  await user.click(screen.getByRole('button', { name: /çıkış/i }))
+  await screen.findByLabelText('E-posta')
+  answer()
+
+  expect(await saving).toBeInstanceOf(OtherUserError)
+})
+
+test('B-43: signing in starts with an empty cache', async () => {
+  const { user, queryClient } = renderApp('/giris')
+  await screen.findByLabelText('E-posta')
+  queryClient.setQueryData(['customers'], [{ id: 'c-x', title: 'Gizli Müşteri' }])
+
+  await user.type(screen.getByLabelText('E-posta'), 'kerem@kuzey.test')
+  await user.type(screen.getByLabelText('Parola'), PASSWORD)
+  await user.click(screen.getByRole('button', { name: 'Giriş yap' }))
+  await screen.findByText('Kerem Kuzey (Sahip)')
+
+  expect(queryClient.getQueryData(['customers'])).toBeUndefined()
+})
+
+test('B-43: the same person with another role is a new session too', async () => {
+  signedInAs('Owner')
+  renderApp('/musteriler')
+  await screen.findByText('Vega Lojistik')
+  const owner = people['selim@boreas.test']
+  if (!owner) throw new Error('no owner')
+  backend.signedIn = { ...owner, role: 'Sales' }
+  backend.validToken = 'issued-to-the-other-tab'
+
+  reconnect()
+
+  expect(await screen.findByText('Selim Boreas (Satış)')).toBeInTheDocument()
 })

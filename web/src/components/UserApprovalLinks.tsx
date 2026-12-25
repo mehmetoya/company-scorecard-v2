@@ -39,7 +39,7 @@ export function UserApprovalLinks({
     setFailure(null)
     setRevoked(null)
     try {
-      await revokeApprovalLink(link.quoteId)
+      await revokeApprovalLink(link.quoteId, link.linkId)
       queryClient.setQueryData<UserApprovalLink[]>(userKeys.approvalLinks(userId), (all) =>
         all?.filter((l) => l.quoteId !== link.quoteId),
       )

@@ -125,11 +125,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  const signIn = useCallback(async (email: string, password: string) => {
-    await login(email, password)
-    const me = await apiGet<Me>('/api/me')
-    setState({ status: 'authenticated', me })
-  }, [])
+  const signIn = useCallback(
+    async (email: string, password: string) => {
+      await login(email, password)
+      // Whatever an earlier session left behind is not this person's (B-43).
+      queryClient.clear()
+      const me = await apiGet<Me>('/api/me')
+      setState({ status: 'authenticated', me })
+    },
+    [queryClient],
+  )
 
   const signOut = useCallback(async () => {
     const done = await logout()

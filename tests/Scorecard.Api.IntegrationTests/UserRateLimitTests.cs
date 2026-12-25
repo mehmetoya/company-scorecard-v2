@@ -16,7 +16,7 @@ public sealed class UserRateLimitTests
     {
         await using var api = await StartAsync(new LimitedApi("3"));
         var owner = await api.SignedInClientAsync(Seed.BoreasOwner);
-        Assert.Equal(HttpStatusCode.OK, (await owner.GetAsync("/api/me", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await owner.GetAsync("/api/customers", Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.Created, (await owner.PostInviteAsync("bir@boreas.test")).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await owner.PostInviteAsync(Seed.KuzeyOwner)).StatusCode);
 
@@ -33,10 +33,12 @@ public sealed class UserRateLimitTests
     {
         await using var api = await StartAsync(new LimitedApi("1"));
         var owner = await api.SignedInClientAsync(Seed.BoreasOwner);
-        await owner.GetAsync("/api/me", Ct);
-        Assert.Equal(HttpStatusCode.TooManyRequests, (await owner.GetAsync("/api/me", Ct)).StatusCode);
+        await owner.GetAsync("/api/customers", Ct);
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await owner.GetAsync("/api/customers", Ct)).StatusCode);
 
-        Assert.Equal(HttpStatusCode.OK, (await (await api.SignedInClientAsync(Seed.BoreasSales)).GetAsync("/api/me", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await (await api.SignedInClientAsync(Seed.BoreasSales)).GetAsync("/api/customers", Ct)).StatusCode);
+        // The page asks who is signed in first; a refusal there would show the sign-in form.
+        Assert.Equal(HttpStatusCode.OK, (await owner.GetAsync("/api/me", Ct)).StatusCode);
         // Renewing and signing out go on, or a busy page would end the session (B-18).
         Assert.Equal(HttpStatusCode.OK, (await owner.PostAsync("/api/auth/refresh", null, Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await owner.PostAsync("/api/auth/logout", null, Ct)).StatusCode);

@@ -640,8 +640,9 @@ const beforeToday = (date: string) => date < '2026-12-20'
 
 let tokenSeq = 0
 const issue = () => {
-  // Shaped like the server's: the client reads whose it is (sub), nothing else.
-  const claims = btoa(JSON.stringify({ sub: backend.signedIn?.userId, jti: ++tokenSeq }))
+  // Shaped like the server's: the client reads whose it is (sub, role), nothing else.
+  const { userId: sub, role } = backend.signedIn ?? {}
+  const claims = btoa(JSON.stringify({ sub, role, jti: ++tokenSeq }))
   backend.validToken = `header.${claims}.signature`
   return HttpResponse.json({ accessToken: backend.validToken, expiresAt: '2026-12-20T09:15:00Z' })
 }
@@ -761,6 +762,7 @@ const userHandlers = [
         q.approvalLink?.createdByName === user.displayName &&
         (q.status === 'Sent' || q.status === 'InRevision')
           ? {
+              linkId: `link-${q.id}`,
               quoteId: q.id,
               number: q.number,
               title: q.title,
