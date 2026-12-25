@@ -56,7 +56,7 @@ aktivite, pazarlama yok) ve muhasebe programı değildir (fatura, KDV, resmi def
 - **BR-12:** Bir işin gelir planı satırlarının toplamı sözleşme tutarına eşittir (süresiz aylık tekrarlı işler hariç).
 - **BR-13:** Kısmi tahsilatta satır bölünür: tahsil edilen kısım TAHSIL_EDILDI, kalan kısım yeni ve bağlı bir BEKLIYOR satırı olur; BR-12 korunur.
 - **BR-14:** Ay kapanışı kilitlemez: geçmiş ay düzeltilebilir, her düzeltme EventLog'a yazılır.
-- **BR-15:** Projeksiyon ufku: bitişli işlerde sözleşme sonu, süresiz aylık işlerde 12 ay ileri. Tekrarlı giderler aynı ufukla projekte edilir.
+- **BR-15:** Projeksiyon ufku: bitişli işlerde sözleşme sonu, süresiz aylık işlerde 12 ay ileri. Tekrarlı giderler aynı ufukla projekte edilir. Karne gelecek aydan başlayan 12 ayı ay ay gösterir; bitişli işin 12 aydan sonraki bekleyen tutarı ayrı satırdır (spec 0008).
 - **BR-16:** Public onay sayfası "sipariş teyididir, e-imza değildir" metnini gösterir; onay, tutar ve revizyon özetini yeniden gösterdikten sonra alınır ve işin açılışını tetikler.
 
 ### Teklif kuralları (spec 0003)
@@ -109,6 +109,21 @@ aktivite, pazarlama yok) ve muhasebe programı değildir (fatura, KDV, resmi def
 - **Görünürlük:** Satış ve Finans bütün işleri okur, yalnız Sahip yazar; Görüntüleyici görmez.
 - Açılış, plan düzenleme, bitirme, tamamlama ve iptal EventLog'a önce/sonra ve kimin yaptığıyla yazılır
   (BR-10). Süresiz planın kendiliğinden uzaması olay yazmaz.
+
+### Gider ve projeksiyon kuralları (spec 0008)
+
+- **Gider:** tarih, kategori, tutar (0'dan büyük, kuruş kabul), isteğe bağlı açıklama, tekrar (yok ya da aylık).
+  Gelecek tarihli ve geçmiş aya ait gider girilebilir. Ay gideri bütün ayı sayar, ayın ileri günleri dahil.
+- **Aylık gider** tek kayıttır; başladığı aydan son ayına kadar (yoksa süresiz) her ay bir kez sayılır. Aylar
+  hesaplanır, satır olarak yazılmaz. 31'inde başlayan gider kısa ayda ayın son gününde sayılır.
+- **Seri:** düzenleme ve silme serinin bütün aylarını etkiler, geçmiş aylar dahil. Yalnız sonrası değişecekse
+  seriye son ay verilir ve yeni gider açılır.
+- **Kategori** kuruma aittir; Personel, Kira, Pazarlama, Yazılım, Vergi ve SGK, Diğer ile başlar. Ad, müşteri unvanı
+  gibi Türkçe kurala göre küçük harfe çevrilmiş anahtarla benzersizdir. Kategori silinmez, adı değişmez.
+- **Projeksiyon:** gelecek aydan başlayan 12 ayın her birinde AKTİF işlerin bekleyen satırları, aylık ve tek seferlik
+  giderler, net ve birikimli net. Geciken satırlar ve içinde bulunulan ayın satırları hiçbir aya girmez; geciken
+  toplamı ayrı gösterilir.
+- Gider ekleme, düzenleme, silme ve kategori ekleme EventLog'a önce/sonra değerleriyle yazılır.
 
 ### Tahsilat kuralları (spec 0006)
 

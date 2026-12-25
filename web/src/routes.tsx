@@ -4,6 +4,8 @@ import { useMe } from './auth/AuthProvider'
 import { RequireAuth } from './auth/RequireAuth'
 import { CollectionsPage } from './pages/CollectionsPage'
 import { CustomersPage } from './pages/CustomersPage'
+import { ExpenseFormPage } from './pages/ExpenseFormPage'
+import { ExpensesPage } from './pages/ExpensesPage'
 import { ForbiddenPage } from './pages/ForbiddenPage'
 import { JobFormPage } from './pages/JobFormPage'
 import { JobsPage } from './pages/JobsPage'
@@ -55,6 +57,7 @@ function section(key: Section['key']): Section {
 const quotes = section('teklifler')
 const customers = section('musteriler')
 const jobs = section('isler')
+const expenses = section('giderler')
 const targets = section('hedefler')
 
 export const routes: RouteObject[] = [
@@ -132,6 +135,31 @@ export const routes: RouteObject[] = [
         element: (
           <Allowed section={jobs} only={canWriteJobs}>
             <PlanEditPage />
+          </Allowed>
+        ),
+      },
+      // Spec 0008: whoever reads the expenses also writes them (Owner, Finance).
+      {
+        path: '/giderler',
+        element: (
+          <Allowed section={expenses}>
+            <ExpensesPage />
+          </Allowed>
+        ),
+      },
+      {
+        path: '/giderler/yeni',
+        element: (
+          <Allowed section={expenses}>
+            <ExpenseFormPage key="new" />
+          </Allowed>
+        ),
+      },
+      {
+        path: '/giderler/:id/duzenle',
+        element: (
+          <Allowed section={expenses}>
+            <ExpenseFormPage key="edit" />
           </Allowed>
         ),
       },

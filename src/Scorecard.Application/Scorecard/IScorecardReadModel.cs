@@ -13,8 +13,7 @@ public sealed record OpenRevenueLine(string JobTitle, Period Period, Money Amoun
 /// The chain's sources for one tenant and period range. Targets are the month targets of spec 0007.
 /// Collections are in the month the money came in (BR-6). <c>OpenQuotes</c> holds the current amount of
 /// every open quote of the organization, whatever the period and the caller's role (spec 0004 R-3).
-/// <c>OpenRevenueLines</c> is not cut to the range: an overdue line can be of any age. Expenses are empty
-/// until the spec that adds them.
+/// <c>OpenRevenueLines</c> is not cut to the range: an overdue line can be of any age.
 /// </summary>
 public sealed record ScorecardSources(
     IReadOnlyList<AmountInPeriod> Targets,

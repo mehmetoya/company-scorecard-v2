@@ -264,3 +264,29 @@ test('0004 AC-3: coming back to the scorecard never shows the total of the last 
   expect(await screen.findByText('₺395.000')).toBeInTheDocument()
   expect(screen.getByText('1 açık teklif')).toBeInTheDocument()
 })
+
+test('spec 0008 AC-4/S-7: the breakdown closes with the month total; the net may be negative', async () => {
+  server.use(
+    http.get('*/api/scorecard', () =>
+      HttpResponse.json({
+        ...emptyScorecard,
+        monthExpense: '106000.50',
+        monthNet: '-6000.50',
+        expenseBreakdown: [
+          { category: 'Personel', amount: '62000.00' },
+          { category: 'Yazılım', amount: '44000.50' },
+        ],
+      }),
+    ),
+  )
+  signedInAs('Viewer')
+  renderApp('/')
+
+  const breakdown = within(await screen.findByRole('region', { name: 'GİDER DAĞILIMI — ARALIK' }))
+  expect(breakdown.getAllByRole('listitem').map((row) => row.textContent)).toEqual([
+    'Personel₺62.000',
+    'Yazılım₺44.000,50',
+    'Toplam₺106.000,50',
+  ])
+  expect(screen.getByText('−₺6.000,50')).toBeInTheDocument()
+})

@@ -169,7 +169,7 @@ internal static class JobCalls
         return quote.Id;
     }
 
-    private sealed class TestTenant(Guid tenantId) : ITenantContext
+    internal sealed class TestTenant(Guid tenantId) : ITenantContext
     {
         public bool IsAuthenticated => true;
 

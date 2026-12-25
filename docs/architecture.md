@@ -30,7 +30,7 @@ Web rotaları ve rol tablosu (`web/src/sections.ts`, rol matrisi `docs/security.
 yazan ekranlar — `/teklifler/yeni`, `/teklifler/:id/duzenle`, `/teklifler/:id/revizyon` — yalnız
 Sahip ve Satış; iş yazan ekranlar — `/isler/yeni`, `/isler/:id/plan` — yalnız Sahip; `/isler/tahsilat` bölümün
 üç rolüne açıktır, Satış yalnız okur),
-`/giderler` (Sahip, Finans),
+`/giderler`, `/giderler/yeni` ve `/giderler/:id/duzenle` (Sahip, Finans),
 `/hedefler` ve `/ayarlar` (Sahip); `/giris` anonim. Rolün göremediği bölüm "erişiminiz yok" sayfası
 gösterir, görebildiği ama henüz yapılmamış bölüm karneye yönlendirir.
 
@@ -76,6 +76,15 @@ gösterir, görebildiği ama henüz yapılmamış bölüm karneye yönlendirir.
 - **Karne okuması (tahsilat):** `ScorecardReadModel` tahsil edilen ve bekleyen satırları tek sorguda okur; araya giren
   tahsilat aynı satırı hem gerçekleşmiş hem gecikmiş saydırmaz. `OpenRevenueLines` AKTİF işlerin bütün aylardaki
   bekleyen satırlarıdır; geciken ve ileri aylar ondan süzülür.
+- **Varsayılan gider kategorileri:** başlangıç listesi yalnız veritabanındadır:
+  `add_default_expense_categories` işlevi `organizations` üzerindeki `AFTER INSERT` tetikleyicisiyle çalışır.
+  Kurum hangi yoldan açılırsa açılsın kategorileri aynı transaction'da gelir.
+- **Eşzamanlılık (gider):** teklifle aynı `xmin` sürümü; eski sürümle düzenleme ya da silme 409
+  `expense_changed` alır, hiçbir şey yazılmaz.
+- **Gider okuma:** gider listesi, karne ve projeksiyon giderleri tek sınıftan (`ExpenseSchedule`) okur; bir giderin
+  hangi ayda sayıldığına yalnız `Expense.OccursOn` karar verir.
+- **Projeksiyon** (`GET /api/scorecard/projection`) karneden ayrı bir sorgudur. Okumadan önce süresiz işlerin planını
+  `IOpenEndedPlans` ile ufka kadar uzatır; hesap `CashProjection` içinde, veritabanından bağımsızdır.
 
 ## Forbidden dependencies (make them testable)
 

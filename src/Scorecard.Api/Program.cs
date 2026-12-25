@@ -114,6 +114,7 @@ app.MapQuotes();
 app.MapJobs();
 app.MapCollections();
 app.MapTargets();
+app.MapExpenses();
 
 if (app.Environment.IsDevelopment())
 {

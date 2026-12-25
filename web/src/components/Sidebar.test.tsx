@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react'
 import { renderApp, signedInAs } from '../test/renderApp'
 
-test('AC-6/R-9, spec 0003 AC-7, spec 0005 AC-7, spec 0007 AC-5: the owner sees seven items; Karne, Teklif Hattı, Müşteriler, İşler ve Gelir and Hedefler are links, the rest passive', async () => {
+test('AC-6/R-9, spec 0003 AC-7, spec 0005 AC-7, spec 0007 AC-5, spec 0008 AC-6: the owner sees seven items; Karne, Teklif Hattı, Müşteriler, İşler ve Gelir, Giderler and Hedefler are links, the rest passive', async () => {
   signedInAs('Owner')
   renderApp('/')
 
@@ -14,7 +14,7 @@ test('AC-6/R-9, spec 0003 AC-7, spec 0005 AC-7, spec 0007 AC-5: the owner sees s
     'Teklif Hattı',
     'Müşteriler',
     'İşler ve Gelir',
-    'Giderler yakında',
+    'Giderler',
     'Hedefler',
     'Ayarlar yakında',
   ])
@@ -31,8 +31,9 @@ test('AC-6/R-9, spec 0003 AC-7, spec 0005 AC-7, spec 0007 AC-5: the owner sees s
     'href',
     '/isler',
   )
+  expect(within(nav).getByRole('link', { name: 'Giderler' })).toHaveAttribute('href', '/giderler')
   expect(within(nav).getByRole('link', { name: 'Hedefler' })).toHaveAttribute('href', '/hedefler')
-  for (const name of ['Giderler', 'Ayarlar']) {
+  for (const name of ['Ayarlar']) {
     const item = within(nav).getByRole('button', { name: `${name} yakında` })
     expect(item).toBeDisabled()
   }
@@ -77,6 +78,9 @@ test.each([
   ['/isler/yeni', 'İşler ve Gelir'],
   ['/isler/tahsilat', 'İşler ve Gelir'],
   ['/isler/j-4/plan', 'İşler ve Gelir'],
+  ['/giderler', 'Giderler'],
+  ['/giderler/yeni', 'Giderler'],
+  ['/giderler/e-1/duzenle', 'Giderler'],
 ])('on %s the menu marks %s, and only it', async (path, name) => {
   signedInAs('Owner')
   renderApp(path)

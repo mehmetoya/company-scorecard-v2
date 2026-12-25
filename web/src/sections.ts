@@ -19,7 +19,7 @@ export const sections: readonly Section[] = [
   { key: 'teklifler', path: '/teklifler', roles: ['Owner', 'Sales', 'Finance'], built: true },
   { key: 'musteriler', path: '/musteriler', roles: ['Owner', 'Sales', 'Finance'], built: true },
   { key: 'isler', path: '/isler', roles: ['Owner', 'Sales', 'Finance'], built: true },
-  { key: 'giderler', path: '/giderler', roles: ['Owner', 'Finance'], built: false },
+  { key: 'giderler', path: '/giderler', roles: ['Owner', 'Finance'], built: true },
   { key: 'hedefler', path: '/hedefler', roles: ['Owner'], built: true },
   { key: 'ayarlar', path: '/ayarlar', roles: ['Owner'], built: false },
 ]

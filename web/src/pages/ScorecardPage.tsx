@@ -3,6 +3,7 @@ import { ApiError, SessionExpiredError, apiGet } from '../api/client'
 import type { ScorecardSummary } from '../api/types'
 import { AppShell } from '../components/AppShell'
 import { HeroCard } from '../components/HeroCard'
+import { ProjectionPanel } from '../components/ProjectionPanel'
 import { formatMoney, isZero, monthName, quarterShort } from '../lib/format'
 import { formatPeriod } from '../lib/period'
 import { strings } from '../strings.tr'
@@ -190,11 +191,16 @@ function Summary({ data }: { data: ScorecardSummary }) {
                     <span>{formatMoney(share.amount)}</span>
                   </li>
                 ))}
+                <li className="list-total">
+                  <span>{t.expenseTotal}</span>
+                  <span>{formatMoney(data.monthExpense)}</span>
+                </li>
               </ul>
             )}
           </section>
         </div>
       </div>
+      <ProjectionPanel />
     </>
   )
 }

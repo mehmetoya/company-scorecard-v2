@@ -13,6 +13,7 @@ export function ConfirmDialog({
   dismissLabel,
   failed,
   missing = failed,
+  danger = false,
   onConfirm,
   onDone,
   onClose,
@@ -24,6 +25,8 @@ export function ConfirmDialog({
   failed: string
   /** Said when the record is gone (404); trying again later would not help. */
   missing?: string
+  /** The answer destroys something: its button is red. */
+  danger?: boolean
   onConfirm: () => Promise<void>
   onDone: () => void
   onClose: () => void
@@ -70,7 +73,7 @@ export function ConfirmDialog({
         <div className="actions">
           <button
             type="button"
-            className="button-primary"
+            className={danger ? 'button-primary button-danger' : 'button-primary'}
             disabled={busy}
             onClick={() => void confirm()}
           >

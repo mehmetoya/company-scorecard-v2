@@ -1001,10 +1001,6 @@ body {
   background: #f1f5f9;
   color: #475569;
 }
-.status-waiting {
-  background: #fef3c7;
-  color: #92400e;
-}
 .button-secondary:disabled {
   background: #f1f5f9;
   color: var(--ink-3);
@@ -1305,4 +1301,77 @@ body {
 .data-table td {
   text-align: right;
   font-variant-numeric: tabular-nums;
+}
+
+/* Expenses and projection (spec 0008, design artifact version 1798230006-5feb, S-1…S-8). */
+.status-monthly {
+  background: #dbeafe;
+  color: #1e40af;
+}
+.expense-table td,
+.expense-table tfoot th,
+.projection-table td,
+.projection-table tbody th {
+  vertical-align: middle;
+}
+.expense-table .wrap {
+  overflow-wrap: anywhere;
+}
+.expense-table .actions {
+  flex-wrap: nowrap;
+}
+.expense-table tfoot th,
+.expense-table tfoot td,
+.projection-table tfoot th,
+.projection-table tfoot td {
+  padding: 12px 16px;
+  background: #f8fafc;
+  border-top: 1px solid var(--line-2);
+  border-bottom: 0;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+}
+.projection-table {
+  min-width: 640px;
+}
+.projection-table tbody th {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 400;
+}
+.projection-table .num {
+  white-space: nowrap;
+}
+.plain-list .list-total {
+  border-bottom: 0;
+  font-weight: 700;
+}
+.field input.num {
+  text-align: right;
+}
+.button-danger {
+  background: #b91c1c;
+}
+.button-danger:hover {
+  background: #991b1b;
+}
+/* A month among filters keeps a filter's width; in forms it still fills its row. */
+@media (min-width: 768px) {
+  .filters .grow {
+    flex: 0 1 auto;
+  }
+}
+.hero-amount {
+  container-type: inline-size;
+}
+/* 0.6em is a little more than a bold digit takes, so --chars of them fit the card. */
+.hero-amount .hero-value {
+  font-size: min(24px, calc(100cqi / (var(--chars) * 0.6)));
+  line-height: 29px;
+  white-space: nowrap;
+}
+/* "target → actual" may still break at its spaces; neither amount can be negative. */
+.hero-card-emphasis .hero-value {
+  white-space: normal;
 }
