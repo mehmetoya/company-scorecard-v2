@@ -322,6 +322,9 @@ body {
   justify-content: space-between;
   gap: 16px;
 }
+.topbar .button-secondary {
+  min-height: 44px;
+}
 .topbar-brand,
 .menu-toggle,
 .mobile-only {
@@ -519,6 +522,9 @@ body {
   text-align: left;
   border-bottom: 1px solid var(--line);
 }
+.data-table tbody th {
+  font-weight: 400;
+}
 
 /* Phone (S-8, 390 px): sidebar becomes a drawer, header turns dark. */
 @media (max-width: 767px) {
@@ -560,7 +566,6 @@ body {
     gap: 4px;
   }
   .topbar .button-secondary {
-    min-height: 44px;
     border: 0;
     background: transparent;
     color: #e2e8f0;

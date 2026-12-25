@@ -5,6 +5,7 @@ import { AppShell } from '../components/AppShell'
 import { HeroCard } from '../components/HeroCard'
 import { ProjectionPanel } from '../components/ProjectionPanel'
 import { formatMoney, isZero, monthName, quarterShort } from '../lib/format'
+import { monthTitle } from '../lib/targets'
 import { formatPeriod } from '../lib/period'
 import { strings } from '../strings.tr'
 
@@ -122,7 +123,7 @@ function Summary({ data }: { data: ScorecardSummary }) {
               <tbody>
                 {data.lastSixMonths.map((m) => (
                   <tr key={m.period}>
-                    <th scope="row">{monthName(m.period)}</th>
+                    <th scope="row">{monthTitle(m.period)}</th>
                     <td>{m.target === null ? '—' : formatMoney(m.target)}</td>
                     <td>{formatMoney(m.actual)}</td>
                   </tr>

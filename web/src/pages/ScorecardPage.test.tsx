@@ -155,8 +155,8 @@ test('spec 0007 AC-8/S-6: the quarter target, its percent and the target series'
   expect(await screen.findByText('₺500.000 → ₺414.000,50')).toBeInTheDocument()
   expect(screen.getByText('%83 gerçekleşti')).toBeInTheDocument()
   expect(container.querySelector('.progress-fill')).toHaveStyle({ width: '83%' })
-  expect(screen.getByRole('row', { name: 'KASIM ₺170.000 ₺180.000' })).toBeInTheDocument()
-  expect(screen.getByRole('row', { name: 'ARALIK — ₺99.000,50' })).toBeInTheDocument()
+  expect(screen.getByRole('row', { name: 'Kasım ₺170.000 ₺180.000' })).toBeInTheDocument()
+  expect(screen.getByRole('row', { name: 'Aralık — ₺99.000,50' })).toBeInTheDocument()
 })
 
 test('spec 0007 AC-8: the percent may pass 100, the bar stops there', async () => {
@@ -221,7 +221,7 @@ test('0006 AC-3, AC-4/S-8: actuals and overdue lines, each with its planned mont
   expect(await screen.findByText('— → ₺414.000,50')).toBeInTheDocument()
   expect(screen.getByText('gelir ₺99.000,50 · gider ₺0')).toBeInTheDocument()
   expect(screen.getByText('3 kalem')).toBeInTheDocument()
-  expect(screen.getByRole('row', { name: 'ARALIK — ₺99.000,50' })).toBeInTheDocument()
+  expect(screen.getByRole('row', { name: 'Aralık — ₺99.000,50' })).toBeInTheDocument()
   const overdue = within(screen.getByRole('region', { name: 'GECİKEN TAHSİLATLAR' }))
   expect(overdue.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
     'Barkod EntegrasyonuEkim 2026 · 55 gün₺60.000',
