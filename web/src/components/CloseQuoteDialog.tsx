@@ -1,18 +1,17 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { ApiError } from '../api/client'
 import { closeQuote } from '../api/quotes'
 import type { LossReason, QuoteDetail, QuoteOutcome } from '../api/types'
 import { formatMoney } from '../lib/format'
 import { strings } from '../strings.tr'
+import { useModalDialog } from './useModalDialog'
 
 const t = strings.closeDialog
 const reasons: LossReason[] = ['Price', 'Competitor', 'Timing', 'Other']
 
 /**
- * S-5. A native modal dialog (plan 0003, R-8): focus moves in when it opens, Esc and Vazgeç close
- * it, and the caller puts focus back on its Sonuçlandır button (onClose). The dialog leaves the
- * modal state before onClose runs: while it is modal the rest of the page is inert and the browser
- * ignores focus() there (VERIFY round 1, M-1).
+ * S-5. A native modal dialog (plan 0003, R-8; useModalDialog): focus moves in when it opens, Esc and
+ * Vazgeç close it, and the caller puts focus back on its Sonuçlandır button (onClose).
  */
 export function CloseQuoteDialog({
   quote,
@@ -23,8 +22,8 @@ export function CloseQuoteDialog({
   onClose: () => void
   onClosed: (closed: QuoteDetail) => void
 }) {
-  const dialog = useRef<HTMLDialogElement>(null)
   const firstChoice = useRef<HTMLInputElement>(null)
+  const { dialogProps, dismiss } = useModalDialog(firstChoice, onClose)
   const [outcome, setOutcome] = useState<QuoteOutcome | null>(null)
   const [reason, setReason] = useState<LossReason | ''>('')
   const [errors, setErrors] = useState<{ outcome?: string; reason?: string }>({})
@@ -32,30 +31,6 @@ export function CloseQuoteDialog({
   const [busy, setBusy] = useState(false)
   const sent = quote.status === 'Sent' || quote.status === 'InRevision'
   const current = quote.revisions.at(-1)
-
-  useEffect(() => {
-    const element = dialog.current
-    if (!element) return
-    // jsdom has no showModal; the open attribute shows the same dialog there.
-    if (!element.open) {
-      if (typeof element.showModal === 'function') element.showModal()
-      else element.setAttribute('open', '')
-    }
-    firstChoice.current?.focus()
-    return () => {
-      if (typeof element.close === 'function' && element.open) element.close()
-      else element.removeAttribute('open')
-    }
-  }, [])
-
-  const dismiss = () => {
-    const element = dialog.current
-    if (element?.open) {
-      if (typeof element.close === 'function') element.close()
-      else element.removeAttribute('open')
-    }
-    onClose()
-  }
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
@@ -86,20 +61,10 @@ export function CloseQuoteDialog({
 
   return (
     <dialog
-      ref={dialog}
+      {...dialogProps}
       className="dialog"
       aria-labelledby="close-title"
       aria-describedby="close-body"
-      onCancel={(e) => {
-        e.preventDefault()
-        dismiss()
-      }}
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') {
-          e.preventDefault()
-          dismiss()
-        }
-      }}
     >
       <form noValidate onSubmit={(e) => void submit(e)} className="dialog-form">
         <h2 id="close-title" className="dialog-title">

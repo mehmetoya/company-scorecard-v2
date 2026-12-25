@@ -36,6 +36,7 @@
 | Finans | okuma | tahsilat işler | tümü | — | okuma |
 | Görüntüleyici | — | — | — | — | okuma |
 
+- **Teklif devri (spec 0004):** atanabilir kullanıcı listesini (kurumun Sahip ve Satış kullanıcıları: kimlik, ad, rol) yalnız Sahip okur; diğer roller 403 alır. Karnedeki açık hat toplamını dört rol de kurumun tamamı için görür; teklif satırı karneye gitmez.
 - **Public teklif bağlantısı:** 256-bit rastgele token, DB'de yalnız SHA-256 hash'i; tek teklife bağlı; ömür 21 gün; onaydan sonra salt okunur; görüntüleme ve onay IP + zaman damgasıyla EventLog'a; onay kaydı değiştirilemez (BR-10, BR-16).
 - **Rate limit** (konfigürasyondan, pilotla kalibre edilir; aşımda 429 + `Retry-After`):
 

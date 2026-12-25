@@ -12,16 +12,14 @@ namespace Scorecard.Infrastructure.Persistence;
 /// </summary>
 internal sealed class QuoteStore(ScorecardDbContext db) : IQuoteStore
 {
-    private static readonly QuoteStatus[] Open = [QuoteStatus.Draft, QuoteStatus.Sent, QuoteStatus.InRevision];
-
     public async Task<IReadOnlyList<QuoteListItem>> ListAsync(Guid? visibleTo, QuoteFilter filter, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(filter);
         var quotes = Visible(visibleTo);
         quotes = filter.Status switch
         {
-            StatusFilter.Open => quotes.Where(q => Open.Contains(q.Status)),
-            StatusFilter.Closed => quotes.Where(q => !Open.Contains(q.Status)),
+            StatusFilter.Open => quotes.WhereOpen(),
+            StatusFilter.Closed => quotes.Where(q => !OpenQuotes.Statuses.Contains(q.Status)),
             _ => quotes,
         };
         if (filter.Responsible is { } responsible)
@@ -65,9 +63,12 @@ internal sealed class QuoteStore(ScorecardDbContext db) : IQuoteStore
     }
 
     public async Task<IReadOnlyList<Money>> OpenAmountsAsync(Guid? visibleTo, CancellationToken cancellationToken) =>
+        await Visible(visibleTo).WhereOpen().CurrentAmounts().ToListAsync(cancellationToken).ConfigureAwait(false);
+
+    public async Task<IReadOnlyList<ClosedQuote>> ClosedSinceAsync(Guid? visibleTo, DateTimeOffset since, CancellationToken cancellationToken) =>
         await Visible(visibleTo)
-            .Where(q => Open.Contains(q.Status))
-            .Select(q => q.Revisions.OrderByDescending(v => v.Number).Select(v => v.Amount).First())
+            .Where(q => q.ClosedAt >= since)
+            .Select(q => new ClosedQuote(q.Status, q.LossReason, q.FirstSentAt, q.ClosedAt!.Value))
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 

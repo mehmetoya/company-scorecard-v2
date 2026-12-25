@@ -1,0 +1,125 @@
+import { useQuery } from '@tanstack/react-query'
+import { useRef, useState, type FormEvent } from 'react'
+import { ApiError } from '../api/client'
+import { assignQuote, getAssignees, quoteKeys } from '../api/quotes'
+import type { QuoteDetail } from '../api/types'
+import { strings } from '../strings.tr'
+import { useModalDialog } from './useModalDialog'
+
+const t = strings.assignDialog
+
+/**
+ * S-3, S-4 (spec 0004, R-4): the Owner hands an open quote to another Owner or Sales user of the
+ * organization. The dialog has left the modal state before either callback runs, so the caller can
+ * put focus back on its button.
+ */
+export function AssignQuoteDialog({
+  quote,
+  onClose,
+  onAssigned,
+}: {
+  quote: QuoteDetail
+  onClose: () => void
+  onAssigned: (assigned: QuoteDetail) => void
+}) {
+  const select = useRef<HTMLSelectElement>(null)
+  const { dialogProps, dismiss, leave } = useModalDialog(select, onClose)
+  const assignees = useQuery({ queryKey: quoteKeys.assignees, queryFn: getAssignees })
+  const [userId, setUserId] = useState('')
+  const [fieldError, setFieldError] = useState<string | null>(null)
+  const [failure, setFailure] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const others = (assignees.data ?? []).filter((a) => a.id !== quote.responsibleUserId)
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault()
+    setFailure(null)
+    setFieldError(userId ? null : t.required)
+    if (!userId) return
+    setBusy(true)
+    try {
+      const assigned = await assignQuote(quote.id, quote.version, userId)
+      leave()
+      onAssigned(assigned)
+    } catch (error) {
+      const refused = error instanceof ApiError ? error.fields.userId?.[0] : undefined
+      if (refused) setFieldError(refused)
+      else
+        setFailure(
+          error instanceof ApiError && error.status === 409
+            ? (error.detail ?? strings.quotes.changed)
+            : t.failed,
+        )
+      setBusy(false)
+    }
+  }
+
+  return (
+    <dialog
+      {...dialogProps}
+      className="dialog"
+      aria-labelledby="assign-title"
+      aria-describedby="assign-body"
+    >
+      <form noValidate onSubmit={(e) => void submit(e)} className="dialog-form">
+        <h2 id="assign-title" className="dialog-title">
+          {t.title}
+        </h2>
+        <p id="assign-body" className="muted small">
+          {t.body(quote.number, quote.title, quote.responsibleName)}
+        </p>
+        {failure && (
+          <div role="alert" className="alert alert-error">
+            {failure}
+          </div>
+        )}
+        {assignees.isError && (
+          <div role="alert" className="alert alert-error">
+            <p className="alert-text">{t.loadFailed}</p>
+            <button
+              type="button"
+              className="button-secondary button-tall"
+              onClick={() => void assignees.refetch()}
+            >
+              {strings.quotes.retry}
+            </button>
+          </div>
+        )}
+        <div className="field">
+          <label htmlFor="assignee">{t.label}</label>
+          <select
+            ref={select}
+            id="assignee"
+            value={userId}
+            onChange={(e) => setUserId(e.target.value)}
+            aria-invalid={fieldError ? true : undefined}
+            aria-describedby={fieldError ? 'assignee-error assignee-hint' : 'assignee-hint'}
+          >
+            <option value="">{assignees.isPending ? t.loading : t.placeholder}</option>
+            {others.map((a) => (
+              <option key={a.id} value={a.id}>
+                {t.option(a.name, strings.roles[a.role])}
+              </option>
+            ))}
+          </select>
+          {fieldError && (
+            <span id="assignee-error" className="field-error">
+              {fieldError}
+            </span>
+          )}
+          <span id="assignee-hint" className="field-hint">
+            {t.hint}
+          </span>
+        </div>
+        <div className="actions">
+          <button type="submit" className="button-primary" disabled={busy}>
+            {t.submit}
+          </button>
+          <button type="button" className="button-secondary button-tall" onClick={dismiss}>
+            {t.cancel}
+          </button>
+        </div>
+      </form>
+    </dialog>
+  )
+}
