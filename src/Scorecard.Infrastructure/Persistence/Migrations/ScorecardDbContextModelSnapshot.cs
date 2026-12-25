@@ -422,6 +422,19 @@ namespace Scorecard.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("amount");
 
+                    b.Property<Guid?>("CollectedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("collected_by");
+
+                    b.Property<DateOnly?>("CollectedOn")
+                        .HasColumnType("date")
+                        .HasColumnName("collected_on");
+
+                    b.Property<string>("CollectionNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("collection_note");
+
                     b.Property<Guid>("JobId")
                         .HasColumnType("uuid")
                         .HasColumnName("job_id");
@@ -429,6 +442,10 @@ namespace Scorecard.Infrastructure.Persistence.Migrations
                     b.Property<DateOnly>("Period")
                         .HasColumnType("date")
                         .HasColumnName("period");
+
+                    b.Property<Guid?>("SplitFromId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("split_from_id");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -446,12 +463,17 @@ namespace Scorecard.Infrastructure.Persistence.Migrations
                     b.HasIndex("JobId")
                         .HasDatabaseName("ix_revenue_lines_job_id");
 
+                    b.HasIndex("SplitFromId")
+                        .HasDatabaseName("ix_revenue_lines_split_from_id");
+
                     b.HasIndex("TenantId", "Status", "Period")
                         .HasDatabaseName("ix_revenue_lines_tenant_id_status_period");
 
                     b.ToTable("revenue_lines", null, t =>
                         {
                             t.HasCheckConstraint("ck_revenue_lines_amount_positive", "amount > 0");
+
+                            t.HasCheckConstraint("ck_revenue_lines_collected", "(status = 'Collected' AND collected_on IS NOT NULL AND collected_by IS NOT NULL) OR (status <> 'Collected' AND collected_on IS NULL AND collected_by IS NULL AND collection_note IS NULL)");
                         });
                 });
 
@@ -956,6 +978,12 @@ namespace Scorecard.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_revenue_lines_jobs_job_id");
+
+                    b.HasOne("Scorecard.Domain.Jobs.RevenueLine", null)
+                        .WithMany()
+                        .HasForeignKey("SplitFromId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_revenue_lines_revenue_lines_split_from_id");
                 });
 
             modelBuilder.Entity("Scorecard.Domain.Quotes.Quote", b =>

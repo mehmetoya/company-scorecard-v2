@@ -4,11 +4,12 @@ using Scorecard.Application.Jobs;
 using Scorecard.Domain.Common;
 using Scorecard.Domain.Jobs;
 using Scorecard.Domain.Quotes;
+using Scorecard.Infrastructure.Identity;
 
 namespace Scorecard.Infrastructure.Persistence;
 
 /// <summary>Jobs and their plans through the tenant filter only.</summary>
-internal sealed class JobStore(ScorecardDbContext db) : IJobStore
+internal sealed class JobStore(ScorecardDbContext db, UserDirectory users) : IJobStore
 {
     /// <summary>One job per quote (spec 0005, R-2); named so its violation is told from any other.</summary>
     internal const string OneJobPerQuoteIndex = "ix_jobs_tenant_id_quote_id";
@@ -63,7 +64,7 @@ internal sealed class JobStore(ScorecardDbContext db) : IJobStore
     public Task<Job?> FindAsync(Guid id, CancellationToken cancellationToken) =>
         db.Jobs.Include(j => j.Lines).FirstOrDefaultAsync(j => j.Id == id, cancellationToken);
 
-    public async Task<JobDetail?> DetailAsync(Guid id, CancellationToken cancellationToken)
+    public async Task<JobDetail?> DetailAsync(Guid id, DateOnly today, CancellationToken cancellationToken)
     {
         var job = await db.Jobs.AsNoTracking().Include(j => j.Lines).FirstOrDefaultAsync(j => j.Id == id, cancellationToken).ConfigureAwait(false);
         if (job is null)
@@ -75,6 +76,7 @@ internal sealed class JobStore(ScorecardDbContext db) : IJobStore
         var quote = job.QuoteId is { } quoteId
             ? await db.Quotes.Where(q => q.Id == quoteId).Select(q => q.Number).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false)
             : null;
+        var names = await users.NamesAsync([.. job.Lines.Select(l => l.CollectedBy).OfType<Guid>().Distinct()], cancellationToken).ConfigureAwait(false);
         return new JobDetail(
             job.Id,
             job.Number,
@@ -93,7 +95,17 @@ internal sealed class JobStore(ScorecardDbContext db) : IJobStore
             job.Status,
             job.PlanTotal,
             job.Version,
-            [.. job.Lines.OrderBy(l => l.Period).ThenBy(l => l.Id).Select(l => new JobLineView(l.Id, l.Period.ToString(), l.Amount, l.Status))]);
+            today,
+            [.. job.Lines.OrderBy(l => l.Period).ThenBy(l => l.Id).Select(l => new JobLineView(
+                l.Id,
+                l.Period.ToString(),
+                l.Amount,
+                l.Status,
+                RevenueLine.DaysOverdue(job.Status, l.Status, l.Period, today),
+                l.CollectedOn,
+                l.CollectedBy is { } by ? names.GetValueOrDefault(by) : null,
+                l.CollectionNote,
+                l.SplitFromId is not null))]);
     }
 
     public void Add(Job job) => db.Jobs.Add(job);

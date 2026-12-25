@@ -102,13 +102,15 @@ internal static class JobCalls
         new(api.Services.CreateScope().ServiceProvider.GetRequiredService<DbContextOptions<ScorecardDbContext>>(), new TestTenant(tenantId));
 
     /// <summary>
-    /// Marks a line collected in the database. Recording a collection is spec 0006; until then only
-    /// this set-up can show that a collected line is left alone.
+    /// Marks a line collected in the database, with the date and person every collected line carries
+    /// (spec 0006), so a spec 0005 test can show that a collected line is left alone.
     /// </summary>
     public static async Task MarkCollectedAsync(this ApiFactory api, Guid tenantId, Guid lineId)
     {
         await using var db = api.Db(tenantId);
-        var updated = await db.RevenueLines.Where(l => l.Id == lineId).ExecuteUpdateAsync(u => u.SetProperty(l => l.Status, RevenueLineStatus.Collected), Ct);
+        var updated = await db.RevenueLines.Where(l => l.Id == lineId).ExecuteUpdateAsync(
+            u => u.SetProperty(l => l.Status, RevenueLineStatus.Collected).SetProperty(l => l.CollectedOn, api.Today()).SetProperty(l => l.CollectedBy, Guid.NewGuid()),
+            Ct);
         Assert.Equal(1, updated);
     }
 

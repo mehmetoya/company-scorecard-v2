@@ -45,8 +45,8 @@ public interface IJobStore
     /// <summary>Tracked with its lines, for a change.</summary>
     Task<Job?> FindAsync(Guid id, CancellationToken cancellationToken);
 
-    /// <summary>As stored now, with its lines and the titles a reader sees; null when the organization has no such job.</summary>
-    Task<JobDetail?> DetailAsync(Guid id, CancellationToken cancellationToken);
+    /// <summary>As stored now, with its lines and the titles a reader sees, overdue counted for today; null when the organization has no such job.</summary>
+    Task<JobDetail?> DetailAsync(Guid id, DateOnly today, CancellationToken cancellationToken);
 
     void Add(Job job);
 
