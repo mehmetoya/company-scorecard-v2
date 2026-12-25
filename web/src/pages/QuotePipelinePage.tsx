@@ -15,11 +15,12 @@ import { strings } from '../strings.tr'
 
 const t = strings.quotes
 
+// Every error the API writes carries a traceId; without one the server was not reached (spec 0011, S-1).
 function Failed({ traceId, onRetry }: { traceId: string | undefined; onRetry: () => void }) {
   return (
     <div role="alert" className="panel panel-center panel-error">
-      <h2 className="panel-title-sm">{t.errorTitle}</h2>
-      <p className="panel-body">{t.errorBody}</p>
+      <h2 className="panel-title-sm">{traceId ? t.errorTitle : strings.unreachable.title}</h2>
+      <p className="panel-body">{traceId ? t.errorBody : strings.unreachable.body}</p>
       {traceId && (
         <p className="panel-body">
           {t.supportCode} <code className="trace-id">{traceId}</code>

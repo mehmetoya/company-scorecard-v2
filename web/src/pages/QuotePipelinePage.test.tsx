@@ -252,3 +252,14 @@ test('R-5: the pipeline is read again on every visit, never served from a cache'
   expect(await screen.findByRole('button', { name: 'Depo Otomasyon (güncel)' })).toBeInTheDocument()
   expect(backend.calls.filter((c) => c === 'quotes')).toHaveLength(2)
 })
+
+test('spec 0011 AC-1: an answer without a body says the server was not reached, without a code', async () => {
+  server.use(http.get('*/api/quotes', () => new HttpResponse(null, { status: 502 })))
+  signedInAs('Owner')
+  renderApp('/teklifler')
+
+  const alert = await screen.findByRole('alert')
+  expect(within(alert).getByRole('heading', { name: 'Sunucuya ulaşılamadı' })).toBeInTheDocument()
+  expect(alert).not.toHaveTextContent(/kod/i)
+  expect(within(alert).getByRole('button', { name: 'Tekrar dene' })).toBeInTheDocument()
+})
