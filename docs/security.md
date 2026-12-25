@@ -10,16 +10,16 @@
 
 ## Input & output
 - Her komut ve sorgu FluentValidation'dan geçer (pipeline'ın ilk adımı). Sorgular parametreli (EF Core); ham SQL yalnız izin listesinde.
-- Güvenlik başlıkları: HSTS, sıkı CSP, `frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`, public uçlarda `Referrer-Policy: no-referrer`. Her yerde TLS.
+- Güvenlik başlıkları: HSTS, sıkı CSP, `frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`, public uçlarda `Referrer-Policy: no-referrer`, API yanıtlarında `Cache-Control: no-store`. Her yerde TLS. Başlıklar yanıt başlarken yazılır; hata işleyicinin ürettiği 500'de de bulunur (spec 0009).
 - CORS yalnız SPA origin'ine izin verir.
 - Hatalar ProblemDetails; production'da hata detayı, stack trace, SQL dönmez (`docs/conventions.md`).
 - Başka kiracının kaynağı her uçta **404** döner (403 değil) — BOLA/IDOR.
 - Excel içe aktarımı: yalnız `.xlsx`, ≤5 MB, ≤5.000 satır; içerik doğrulanır; formül hücreleri metin olarak saklanır (formül enjeksiyonu).
-- Log'a ve izlere parola, token, tam e-posta yazılmaz; public token URL'de maskelenir.
+- Log'a ve izlere parola, token, tam e-posta yazılmaz; public bağlantının anahtarı URL'de hiç bulunmaz (aşağıda, spec 0009).
 
 ## AuthN / AuthZ
-- **Varsayılan: reddet.** Her uç kimlik doğrulama ister; tek istisna `Scorecard.PublicQuotes` (`/public/*`), token ile.
-- **Tenant çözümleme:** v1'de yalnız JWT claim'i. Kiracı bağlamı olmadan sorgu çalışmaz (EF global filtre).
+- **Varsayılan: reddet.** Her uç kimlik doğrulama ister; tek istisna `Scorecard.PublicQuotes` (`/public/*`), bağlantı anahtarı ile.
+- **Tenant çözümleme:** iç API'de yalnız JWT claim'i; `/public/*` uçlarında yalnız bağlantı anahtarı (istekte bir oturum olsa da oturumun kiracısı kullanılmaz). Kiracı bağlamı olmadan sorgu çalışmaz (EF global filtre).
 - **Parola:** Identity varsayılan hash'i (PBKDF2-SHA512); en az 10 karakter, karakter türü zorunluluğu yok (NIST 800-63B).
 - **Access token:** JWT, 15 dk, istemcide bellekte.
 - **Refresh token:** `HttpOnly; Secure; SameSite=Strict` cookie; DB'de yalnız SHA-256 hash. Her giriş bir zincir (aile) açar; zincirin ömrü girişten 14 gün, yenileme uzatmaz. Her yenilemede rotasyon. Kullanılmış token 30 sn içinde yeniden gelirse (aynı tarayıcıda iki sekme) zincire kardeş token verilir; sonra gelirse yeniden kullanımdır: zincirin bütün token'ları iptal, güvenlik olayı. Çıkış zinciri iptal eder (spec 0002).
@@ -39,14 +39,30 @@
 - **İş yazma yalnız Sahip'indir** (açma, plan, bitirme, tamamlama, iptal; spec 0005). Tek istisna: teklifi
   KAZANILDI ile kapatan Satış'ın işi, teklifi kapatma yetkisiyle açılır.
 - **Public teklif bağlantısı:** 256-bit rastgele token, DB'de yalnız SHA-256 hash'i; tek teklife bağlı; ömür 21 gün; onaydan sonra salt okunur; görüntüleme ve onay IP + zaman damgasıyla EventLog'a; onay kaydı değiştirilemez (BR-10, BR-16).
+  - **Anahtar nerede taşınır:** müşterinin adresi `/onay#<anahtar>`; tarayıcı `#` sonrasını hiçbir sunucuya göndermez. Sayfa
+    anahtarı API'ye yalnız `Authorization: QuoteKey <anahtar>` başlığıyla yollar; URL'de ya da gövdede gelen anahtar yok
+    sayılır. Anahtar log'a, ize, veritabanına, yönlendiren adrese yazılmaz; test bütün log, iz ve tablolarda arar.
+  - **Kurumda:** anahtar yalnız oluşturma yanıtında döner, ekranda pencere kapanınca silinir, yeniden gösterilemez. Bağlantıyı
+    teklifi yazabilen (Sahip, sorumlu Satış) oluşturur ve iptal eder. Teklif başına bir etkin bağlantı olur; yenisi eskisini
+    aynı transaction'da iptal eder.
+  - **Aynı yanıt:** eksik, biçimsiz, bilinmeyen, süresi dolmuş ve iptal edilmiş anahtar aynı 404 `link_invalid` gövdesini alır.
+  - **Yanıtta** kurum adı, teklif no, başlık, son gönderilen revizyon ve tutarı, kapsam notu, geçerlilik ve onay kaydı vardır;
+    müşteri kartı, sorumlu, açık revizyon ve iş bilgisi yoktur.
+  - **Production ön koşulu (B-13):** uygulama ters vekil arkasında çalışacaksa istemci IP'si çözülmeden bu yüzey açılmaz.
+    Yoksa hem IP sınırı bütün müşteriler için tek sayaç olur hem de değiştirilemeyen onay kaydına vekilin adresi yazılır.
+    Yönlendirme başlıklarına (`X-Forwarded-For`) bugün bilerek güvenilmez.
 - **Rate limit** (konfigürasyondan, pilotla kalibre edilir; aşımda 429 + `Retry-After`):
 
 | Uç | Limit |
 |---|---|
-| Public uç | IP başına 20 istek/dk; token başına 200 istek/gün |
-| Public onay POST'u | token başına 5 istek/saat |
+| Public uç | IP başına 20 istek/dk; bağlantı başına 200 istek/gün (görüntüleme ve onay birlikte) |
+| Public onay POST'u | bağlantı başına 5 istek/saat |
 | Login | IP başına 10 istek/dk + hesap kilidi |
 | İç API | kullanıcı başına 300 istek/dk |
+
+  Public sınırlar `PublicQuotes:` yapılandırmasındadır (B-7). Bağlantı sayaçları yalnız geçerli bir anahtardan sonra artar
+  (bilinmeyen anahtar bellek doldurmaz, onu IP sınırı durdurur); doğrulamadan dönen 400 onay denemesi sayılmaz. Sayaçlar
+  process belleğindedir: yeniden başlatınca sıfırlanır, birden çok örnek çalışırsa her örnek ayrı sayar.
 
 - **Güvenlik olayları** EventLog'a: başarısız girişler, yetki ihlali denemeleri, public uç anomalileri (A09).
 

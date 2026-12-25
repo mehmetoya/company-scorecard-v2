@@ -82,11 +82,17 @@ Kesin patch sürümleri walking skeleton'da pinlenir. UI bileşen kütüphanesi 
   bir komutta sayaç kendi kısa ömürlü DbContext'iyle çalışır (`JobNumbers`) — from spec 0005 plan (R-3).
 - "Eksik ayı ekle" kuralı kullanıcının bilerek çıkardığı satırı geri getirir — neyin var olduğuna değil,
   nereye kadar planlandığına bakılır (`Job.PlannedThrough`) — from spec 0005 plan (R-1).
+- `UseExceptionHandler` 500 yanıtını yazmadan önce başlıkları temizler; istek başında konan güvenlik başlığı tam hatada
+  kaybolur — güvenlik başlıkları `Response.OnStarting` içinde yazılır — from spec 0009 plan (R-15).
+- Aynı sekmede adresin yalnız `#` parçası değişirse tarayıcı sayfayı yeniden yüklemez; sayfa eski bağlantının verisini
+  göstermeye devam eder — parçadan okuyan sayfa `hashchange` dinler ve durumunu sıfırlar — from spec 0009 plan (R-14).
+- İstemcinin gönderdiği anahtara göre tutulan sayaç, uydurma anahtarlarla belleği doldurur — anahtar sayacı yalnız kayıt
+  bulunduktan sonra ve kaydın kimliğiyle artar, öncesini IP sınırı korur — from spec 0009 plan (R-8).
 - Excel'de `=`, `+`, `-`, `@` ile başlayan hücre formül enjeksiyonudur — içe aktarımda metin olarak saklanır, dışa verilirken etkisizleştirilir — from bootstrap.
 
 ## Enforced by tooling
 - Nullable reference types açık, `TreatWarningsAsErrors` açık, .NET analizörleri (`AnalysisLevel latest-recommended`), `dotnet build -warnaserror`, `dotnet format --verify-no-changes`; NuGet denetimi restore'da (bilinen açıklı paket build'i kırar).
 - `pnpm typecheck` (`tsc --noEmit`, strict + `noUncheckedIndexedAccess`), `pnpm lint` (ESLint, uyarı sıfır), `pnpm format:check` (Prettier).
-- Mimari testler (ArchUnitNET, `tests/Scorecard.Architecture.Tests`): `docs/architecture.md` "Forbidden dependencies" 1, 2, 4, 5, 6 (3, `PublicQuotes` projesiyle gelir).
+- Mimari testler (ArchUnitNET, `tests/Scorecard.Architecture.Tests`): `docs/architecture.md` "Forbidden dependencies" 1–6.
 - Bağımlılık taraması: `dotnet list package --vulnerable --include-transitive` ve `pnpm audit --prod` (`audit` step'i, full).
 - Hepsi `scripts/check` içinde koşar: fast profil build → format → test-unit → web-install → web-typecheck → web-lint → web-test; full profil bunlara `integration` (Testcontainers PostgreSQL) ve `audit` ekler. `load` (k6) karne verisi gelince açılır.

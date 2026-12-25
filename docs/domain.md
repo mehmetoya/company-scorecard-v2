@@ -37,7 +37,8 @@ aktivite, pazarlama yok) ve muhasebe programı değildir (fatura, KDV, resmi def
 | Hedef (Target) | Dönem (ay) × metrik; v1 metriği: tahsil edilen gelir | |
 | Gerçekleşme (Actual) | Tahsilatların dönem toplamı | Elle girilmez |
 | Dönem (Period) | `YYYY-MM` | |
-| Public teklif bağlantısı | Müşterinin girişsiz, token'lı, süreli teklif görüntüleme/onay sayfası | İnternete açık tek yüzey |
+| Public teklif bağlantısı | Müşterinin girişsiz, anahtarlı, süreli teklif görüntüleme/onay sayfası | İnternete açık tek yüzey; kurallar aşağıda (spec 0009) |
+| Müşteri onayı (QuoteApproval) | Müşterinin verdiği sipariş teyidinin değişmez kaydı: ad, zaman, IP, revizyon, tutar | E-imza değildir (BR-16) |
 | EventLog | Salt-ekleme olay kaydı: durum geçişi, revizyon, hedef değişikliği, güvenlik olayları | |
 
 ## Business rules
@@ -109,6 +110,18 @@ aktivite, pazarlama yok) ve muhasebe programı değildir (fatura, KDV, resmi def
 - **Görünürlük:** Satış ve Finans bütün işleri okur, yalnız Sahip yazar; Görüntüleyici görmez.
 - Açılış, plan düzenleme, bitirme, tamamlama ve iptal EventLog'a önce/sonra ve kimin yaptığıyla yazılır
   (BR-10). Süresiz planın kendiliğinden uzaması olay yazmaz.
+
+### Public teklif onayı kuralları (spec 0009)
+
+- **Bağlantı:** yalnız GÖNDERİLDİ durumundaki, süresi geçmemiş teklife oluşturulur; 21 gün geçerlidir. Teklif başına bir etkin
+  bağlantı olur: yenisi eskisini iptal eder. İptal her durumda yapılabilir. Bağlantı teklifin sürümünü değiştirmez.
+- **Müşteri ne görür:** son gönderilen revizyonu. Hazırlanan yeni revizyonun varlığı söylenir, içeriği gösterilmez.
+- **Onay:** yalnız GÖNDERİLDİ, süresi geçmemiş teklifte ve müşterinin gördüğü revizyon hâlâ geçerliyken alınır; REVİZYONDA,
+  süresi geçmiş ya da kapalı teklifte nedeni gösterilir. Ad soyad zorunludur (en çok 200 karakter).
+- **Sonuç:** teklif KAZANILDI olur ve işi varsayılan planla (tek seferlik, içinde bulunulan ay) aynı kayıtta açılır; biri
+  kaydolmazsa hiçbiri kaydolmaz. Sahip planı sonra düzenler. Bir teklifin en çok bir onayı olur.
+- **Sonrası:** bağlantı süresi dolana ya da iptal edilene kadar onay kaydını gösterir, bir daha onay almaz.
+- Oluşturma, iptal, her görüntüleme ve onay EventLog'a yazılır; görüntüleme ve onayda IP adresi de bulunur (BR-10).
 
 ## Key domain invariants
 

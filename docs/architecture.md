@@ -16,10 +16,10 @@ operasyon maliyeti hiçbir şey kazandırmaz (ADR 0001). Kiracı modeli: ADR 000
 | `Scorecard.Application` | CQRS komut ve sorguları, feature klasörleri halinde; pipeline: doğrulama → RBAC → tenant bağlamı → telemetri → (sorgularda) önbellek | Use case'ler, port arayüzleri (`ITenantContext`, `ICacheInvalidator`, `TimeProvider` kullanımı) |
 | `Scorecard.Infrastructure` | EF Core/PostgreSQL, Redis, e-posta, Excel okuma (ClosedXML), OpenTelemetry | Şema, migration'lar, önbellek anahtar fabrikası (`CacheKeys`) |
 | `Scorecard.Api` | İç API: JWT kimlik doğrulama, uçlar, ProblemDetails, rate limit, composition root | HTTP sözleşmesi |
-| `Scorecard.PublicQuotes` | Token'lı anonim teklif görüntüleme ve onay; aynı process'te `/public/*`, kendi rate limit politikası, JWT şeması yok | Public uç sözleşmesi |
-| `web/` | React SPA (6 ekran); yalnız iç API'yi çağırır | Arayüz durumu |
+| `Scorecard.PublicQuotes` | Bağlantı anahtarıyla girişsiz teklif görüntüleme ve onay (spec 0009); aynı process'te `/public/*`, kendi rate limit politikası, JWT şeması yok | Public uç sözleşmesi |
+| `web/` | React SPA (6 ekran) iç API'yi çağırır; ayrı kökteki müşteri sayfası (`/onay`) yalnız `/public/*` uçlarını | Arayüz durumu |
 
-Application feature klasörleri: `Customers`, `Quotes`, `Jobs` (RevenueLine dahil), `Expenses`,
+Application feature klasörleri: `Customers`, `Quotes`, `PublicQuotes` (girişsiz görüntüleme ve onay), `Jobs` (RevenueLine dahil), `Expenses`,
 `Targets`, `Scorecard` (yalnız okuma), `Import`, `Identity`/`Tenancy`, `EventLog`, `Digest` (haftalık e-posta).
 
 Komutlar: `OpenQuote`, `AddRevision`, `CloseQuote`, `RecordCollection`, `UpdateTarget`, …
@@ -33,6 +33,9 @@ Sahip ve Satış; iş yazan ekranlar — `/isler/yeni`, `/isler/:id/plan` — ya
 `/hedefler` ve `/ayarlar` (Sahip); `/giris` anonim. Rolün göremediği bölüm "erişiminiz yok" sayfası
 gösterir, görebildiği ama henüz yapılmamış bölüm karneye yönlendirir.
 
+`/onay` (spec 0009) bu tablonun dışındadır: `web/src/Root.tsx` yola bakar ve yalnız `web/src/public` uygulamasını yükler. Orada
+oturum, iç API çağrısı ve iç ekran kodu yoktur; anahtar adresin `#` parçasından okunur (`docs/security.md`).
+
 ## Communication rules
 
 - Feature'lar arası çağrı yalnız Application'ın public komut ve sorgularıyla yapılır.
@@ -41,10 +44,18 @@ gösterir, görebildiği ama henüz yapılmamış bölüm karneye yönlendirir.
   işi, satırları ve olayı ortak DbContext'e ekler; teklifle tek `SaveChanges`'ta yazılırlar. Aktörü
   parametre alır, böylece girişsiz onay da (BR-16) aynı yoldan geçer.
 - Tahsilat, gider ve hedef yazan her komut ilgili dönemin önbellek anahtarlarını `ICacheInvalidator` ile düşürür. Teklif hattı ve karnedeki açık hat toplamı önbelleğe alınmaz (tazelik > hız); ikisi aynı sorgu tanımını (`OpenQuotes`) okur.
-- `web/` yalnız iç API'yi HTTP ile çağırır; tutarla hesap yapmaz.
+- `web/` API'yi yalnız HTTP ile çağırır; tutarla hesap yapmaz. İç ekranlar `/api/*`, müşteri sayfası yalnız `/public/*` kullanır.
+- **Kiracının bağlantıdan çözülmesi (spec 0009):** public istekte JWT yoktur. `PublicLinkLookup` anahtarın özetini kiracı
+  filtresi olmadan arar (kural 4'ün tek izinli kaydı), bulduğu kiracıyı isteğe ait `LinkTenant`'a yazar; `ITenantContext`
+  oturumu değil onu kullanır ve rol taşımaz. Sonraki her sorgu olağan kiracı filtresinden geçer. Bağlantı bulunmazsa 404
+  döner, başka sorgu çalışmaz.
+- **Girişsiz onay:** `ApprovePublicQuote` kazanılan teklifi, onay kaydını, işi (`IWonQuoteJobs`, varsayılan plan) ve olayları
+  tek `SaveChanges`'ta yazar. Bağlantı satırı da güncellenir (`xmin`): onay sürerken iptal edilen bağlantının onayı kaydolmaz.
+  Aktör `Guid.Empty`'dir; IP adresi olayda ve onay kaydındadır.
 - **EventLog salt-eklemedir:** uygulama yalnız ekler; veritabanında `event_log` tablosundaki
   `UPDATE`, `DELETE` ve `TRUNCATE` bir trigger ile reddedilir ("event_log is append-only"), yani
-  uygulama hatası ya da elle yazılan SQL de kaydı değiştiremez. Olay, değişikliği yapan komutla aynı
+  uygulama hatası ya da elle yazılan SQL de kaydı değiştiremez. Aynı koruma `quote_approvals` (müşteri onayı)
+  tablosunda da vardır (spec 0009). Olay, değişikliği yapan komutla aynı
   `SaveChanges`'ta yazılır: biri kaydolmazsa ikisi de kaydolmaz.
 - **Eşzamanlılık (teklif):** `Quote` PostgreSQL `xmin` sütununu sürüm (`Version`) olarak taşır.
   Teklifi değiştiren her komut istemcinin okuduğu sürümü gönderir; sürüm tutmazsa ya da iki istek
@@ -72,7 +83,7 @@ Mimari testler (ArchUnitNET) bunları `scripts/check` içinde doğrular:
 1. `Scorecard.Domain` başka hiçbir projeye ve EF Core, ASP.NET Core, Redis paketlerine referans vermez.
 2. `Scorecard.Application` yalnız `Scorecard.Domain`'e referans verir; `Scorecard.Infrastructure`'a vermez.
 3. `Scorecard.PublicQuotes`, `Scorecard.Api`'nin kimlik ve kullanıcı tiplerine referans vermez; yalnız public teklif görüntüleme ve onay komutlarını çağırır.
-4. Kiracıya ait her entity `ITenantOwned` uygular. `IgnoreQueryFilters`, `FromSqlRaw`, `ExecuteSqlRaw` yalnız isimli izin listesinde kullanılır; listede tek kayıt: public token araması (tenant token'dan çözülür). İstisna: kimlik deposu
+4. Kiracıya ait her entity `ITenantOwned` uygular. `IgnoreQueryFilters`, `FromSqlRaw`, `ExecuteSqlRaw` yalnız isimli izin listesinde kullanılır; listede tek kayıt: public bağlantı araması (`PublicLinkLookup`; tenant bağlantıdan çözülür, spec 0009). İstisna: kimlik deposu
    (`AppUser`, `RefreshToken`, `LoginThrottleEntry`) filtresizdir — giriş, kiracı bilinmeden e-postayla
    aranır. Yalnız `Infrastructure/Identity` okur; okuma yalnız e-posta, kullanıcı kimliği (kiracıyla
    birlikte), token hash'i, token zinciri (aynı token'dan) ya da e-posta hash'i ile yapılır.
@@ -88,5 +99,5 @@ Mimari testler (ArchUnitNET) bunları `scripts/check` içinde doğrular:
 
 v1 dışı: muhasebe entegrasyonu (Paraşüt/Logo — v2), çoklu para birimi (v3), teklif PDF'i (v2),
 aktivite/görev takibi, dış API (v2), SSO (v2), bildirimler (v2), alt alan adıyla tenant çözümleme (v2),
-tahakkuk esası, mesaj kuyruğu, mikroservisler, on-prem. Mobilde yalnız karne ekranı responsive;
+tahakkuk esası, mesaj kuyruğu, mikroservisler, on-prem. Mobilde yalnız karne ekranı ve müşterinin onay sayfası (`/onay`) responsive;
 giriş ekranları masaüstü.
