@@ -1153,6 +1153,9 @@ body {
 .plan-table .button-secondary {
   padding: 0 10px;
 }
+.button-line {
+  white-space: nowrap;
+}
 .line-note {
   overflow-wrap: anywhere;
 }

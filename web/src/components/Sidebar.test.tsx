@@ -64,3 +64,25 @@ test.each([
     expect(within(nav).getByRole('link', { name: 'Müşteriler' })).toBeInTheDocument()
   },
 )
+
+test.each([
+  ['/', 'Karne'],
+  ['/teklifler', 'Teklif Hattı'],
+  ['/teklifler/yeni', 'Teklif Hattı'],
+  ['/musteriler', 'Müşteriler'],
+  ['/isler', 'İşler ve Gelir'],
+  ['/isler/yeni', 'İşler ve Gelir'],
+  ['/isler/tahsilat', 'İşler ve Gelir'],
+  ['/isler/j-4/plan', 'İşler ve Gelir'],
+])('on %s the menu marks %s, and only it', async (path, name) => {
+  signedInAs('Owner')
+  renderApp(path)
+
+  const nav = await screen.findByRole('navigation', { name: 'Ana menü' })
+  expect(
+    within(nav)
+      .getAllByRole('link')
+      .filter((link) => link.getAttribute('aria-current') === 'page')
+      .map((link) => link.textContent),
+  ).toEqual([name])
+})

@@ -63,7 +63,7 @@ function PlanTable({
                 <td>
                   <button
                     type="button"
-                    className="button-secondary button-tall"
+                    className={`button-secondary button-tall${line.status === 'Waiting' ? '' : ' button-line'}`}
                     aria-label={(line.status === 'Waiting' ? c.collectLabel : c.undoLabel)(
                       lineName(line),
                     )}

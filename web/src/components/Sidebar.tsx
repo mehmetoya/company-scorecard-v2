@@ -48,7 +48,13 @@ export function Sidebar({
         {sectionsFor(role).map((section) =>
           section.built ? (
             <li key={section.key}>
-              <NavLink to={section.path} end className="sidebar-link" onClick={onNavigate}>
+              {/* A section stays marked on its sub-pages; every path starts with the scorecard's "/". */}
+              <NavLink
+                to={section.path}
+                end={section.path === '/'}
+                className="sidebar-link"
+                onClick={onNavigate}
+              >
                 <GridIcon />
                 {strings.sections[section.key]}
               </NavLink>
