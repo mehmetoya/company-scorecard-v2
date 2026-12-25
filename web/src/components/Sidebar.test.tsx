@@ -78,6 +78,9 @@ test.each([
   ['/isler/yeni', 'İşler ve Gelir'],
   ['/isler/tahsilat', 'İşler ve Gelir'],
   ['/isler/j-4/plan', 'İşler ve Gelir'],
+  ['/giderler', 'Giderler'],
+  ['/giderler/yeni', 'Giderler'],
+  ['/giderler/e-1/duzenle', 'Giderler'],
 ])('on %s the menu marks %s, and only it', async (path, name) => {
   signedInAs('Owner')
   renderApp(path)
