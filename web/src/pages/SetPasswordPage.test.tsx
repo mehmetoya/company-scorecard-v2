@@ -131,3 +131,29 @@ test('S-4: a server failure keeps the form and the link', async () => {
   )
   expect(screen.getByLabelText('Yeni parola')).toHaveValue('1234567890')
 })
+
+test.each([
+  ['/davet#davet-anahtari', 'Hesabı etkinleştir'],
+  ['/parola-sifirla#sifre-anahtari', 'Parolayı değiştir'],
+])('B-37: %s — the sign-in page says that the password was saved', async (path, submit) => {
+  const { user } = renderApp(path)
+  await user.type(await screen.findByLabelText('Yeni parola'), 'yeni-parola-1')
+  await user.type(screen.getByLabelText('Yeni parola, tekrar'), 'yeni-parola-1')
+  await user.click(screen.getByRole('button', { name: submit }))
+
+  const saved = await screen.findByText('Parolanız kaydedildi, giriş yapın.')
+  expect(saved).toHaveAttribute('role', 'status')
+
+  // The answer to the next attempt takes its place.
+  await user.type(screen.getByLabelText('E-posta'), 'mert@boreas.test')
+  await user.type(screen.getByLabelText('Parola'), 'yanlış-parola')
+  await user.click(screen.getByRole('button', { name: 'Giriş yap' }))
+  expect(await screen.findByRole('alert')).toBeInTheDocument()
+  expect(saved).not.toBeInTheDocument()
+})
+
+test('B-37: the sign-in page says nothing about a password by itself', async () => {
+  renderApp('/giris')
+  expect(await screen.findByRole('button', { name: 'Giriş yap' })).toBeInTheDocument()
+  expect(screen.queryByText('Parolanız kaydedildi, giriş yapın.')).not.toBeInTheDocument()
+})

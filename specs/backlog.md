@@ -29,8 +29,6 @@ fix-2 lands here with `Deferred by: auto`). Nothing lands here without that deci
   — Recommendation: v1'de BR-16 metni; pilot öncesi hukuk görüşü al — Deferred by: human, 2026-12-20, hukuk + satış kararı
 - **B-7** — Rate limit eşikleri ve token ömrünün kalibrasyonu (`docs/security.md` başlangıç değerleri) — Source: bootstrap 2026-12-20 — Severity: Info
   — Recommendation: pilotta 429 oranını izle, meşru müşteri kesiliyorsa gevşet — Deferred by: human, 2026-12-20, pilot verisi gerekli
-- **B-37** — Bağlantıyla parola kaydedilince giriş sayfası açılır ama işlemin başarılı olduğunu söyleyen bir şey görünmez — Source: spec 0010, VERIFY round 1, I-1 (web/src/pages/SetPasswordPage.tsx, LoginPage.tsx) — Severity: Info
-  — Recommendation: giriş sayfasında durum satırı göster: "Parolanız kaydedildi, giriş yapın." — Deferred by: Mehmet Oya, 2026-12-26, kalıcı talimatla; kişi yeni parolasıyla girebiliyor
 - **B-46** — TLS'i ters vekil sonlandırırsa uygulama isteği http sanır (`X-Forwarded-Proto` okunmuyor) ve `Strict-Transport-Security` başlığını yazmaz — Source: B-13 düzeltmesi, 2026-12-26 (src/Scorecard.Api/Program.cs `UseHsts`, src/Scorecard.Api/Http/ReverseProxy.cs) — Severity: Low
   — Recommendation: dağıtım seçilince HSTS'yi vekilde yaz ya da aynı güvenilir listeyle `XForwardedProto`'yu da aç — Deferred by: Mehmet Oya, 2026-12-26, kalıcı talimatla; B-13'ün kapsamı yalnız istemci adresiydi, yenileme çerezi `Secure` kalıyor
 - **B-47** — Tam sayfa formlarda ve giriş sayfasında kaydetme sürerken düğme `disabled` olur; istek başarısız olursa klavye odağı `body`'ye düşer (pencerelerdeki hali B-25 ile kapandı) — Source: B-25 düzeltmesi, 2026-12-26 (web/src/pages/QuoteFormPage.tsx, RevisionPage.tsx, JobFormPage.tsx, PlanEditPage.tsx, ExpenseFormPage.tsx, CustomersPage.tsx, TargetsPage.tsx, SetPasswordPage.tsx, LoginPage.tsx; web/src/components/CollectDialog.tsx odağı kendisi geri verir) — Severity: Low
@@ -60,3 +58,4 @@ fix-2 lands here with `Deferred by: auto`). Nothing lands here without that deci
 - B-27 — kapandı, 2026-12-26: Karne'nin hata başlığı `h2`
 - B-41 — kapandı, 2026-12-26: 768–1100 px arasında projeksiyon tablosunun iç hücre boşluğu 8 px; 1024 px'te aylık 99.999.999 ₺ ile de bütün sütunlar kutuya sığar (Chromium ölçümü), daha geniş tutar kutuda kayar
 - B-29 — kapandı, 2026-12-26: ay süzgeci kurumun ilk ve son giderinin ayına kadar uzar; aralığı gider listesi yanıtı verir (`firstMonth`, `lastMonth`)
+- B-37 — kapandı, 2026-12-26: bağlantıyla parola kaydedilince giriş sayfası "Parolanız kaydedildi, giriş yapın." der

@@ -30,6 +30,7 @@ export const strings = {
     noAccount: 'Hesabınız yoksa kurum yöneticinize başvurun.',
     invalidCredentials: 'E-posta veya parola hatalı. Tekrar deneyin.',
     passwordKept: 'Parola alanı temizlenmedi; düzeltip tekrar gönderebilirsiniz.',
+    passwordSaved: 'Parolanız kaydedildi, giriş yapın.',
     sessionExpired: 'Oturumunuzun süresi doldu, tekrar giriş yapın.',
     unexpected: 'Giriş şu an yapılamadı. Biraz sonra tekrar deneyin.',
     locked: 'Çok fazla hatalı deneme. 15 dakika sonra tekrar deneyin.',

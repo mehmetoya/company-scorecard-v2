@@ -4,6 +4,7 @@ import { ApiError, RateLimitedError } from '../api/client'
 import type { LinkView } from '../api/types'
 import { openLink, setPassword } from '../api/users'
 import { useAuth } from '../auth/AuthProvider'
+import type { LoginRedirectState } from '../auth/RequireAuth'
 import { Brand } from '../components/Brand'
 import { strings } from '../strings.tr'
 
@@ -101,7 +102,8 @@ function PasswordForm({
     }
     // Whoever was signed in on this browser leaves: the next sign-in is the link's owner's.
     if (state.status !== 'anonymous') await signOut()
-    await navigate('/giris', { replace: true })
+    const saved: LoginRedirectState = { passwordSaved: true }
+    await navigate('/giris', { replace: true, state: saved })
   }
 
   return (
