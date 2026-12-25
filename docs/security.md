@@ -42,6 +42,7 @@
   - **Anahtar nerede taşınır:** müşterinin adresi `/onay#<anahtar>`; tarayıcı `#` sonrasını hiçbir sunucuya göndermez. Sayfa
     anahtarı API'ye yalnız `Authorization: QuoteKey <anahtar>` başlığıyla yollar; URL'de ya da gövdede gelen anahtar yok
     sayılır. Anahtar log'a, ize, veritabanına, yönlendiren adrese yazılmaz; test bütün log, iz ve tablolarda arar.
+    Anahtar adres çubuğunda ve tarayıcı geçmişinde bilerek kalır: sayfayı yenilemek ve yer imine eklemek çalışmalıdır.
   - **Kurumda:** anahtar yalnız oluşturma yanıtında döner, ekranda pencere kapanınca silinir, yeniden gösterilemez. Bağlantıyı
     teklifi yazabilen (Sahip, sorumlu Satış) oluşturur ve iptal eder. Teklif başına bir etkin bağlantı olur; yenisi eskisini
     aynı transaction'da iptal eder.
