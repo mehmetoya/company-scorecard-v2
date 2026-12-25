@@ -249,6 +249,7 @@ export const strings = {
     linkNote: (by: string) =>
       `${by} kullanıcısının oluşturduğu müşteri bağlantısı devirden sonra da çalışır. Durdurmak için teklifin panelinden iptal edin.`,
     required: 'Yeni sorumluyu seçin.',
+    nobody: 'Devredilebilecek başka kullanıcı yok.',
     submit: 'Kaydet',
     cancel: 'Vazgeç',
     loadFailed: 'Kullanıcı listesi yüklenemedi.',

@@ -35,6 +35,8 @@ export function AssignQuoteDialog({
   const queryClient = useQueryClient()
   const others = (assignees.data ?? []).filter((a) => a.id !== quote.responsibleUserId)
 
+  const nobody = assignees.data !== undefined && others.length === 0
+
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     if (busy) return
@@ -106,7 +108,13 @@ export function AssignQuoteDialog({
             value={userId}
             onChange={(e) => setUserId(e.target.value)}
             aria-invalid={fieldError ? true : undefined}
-            aria-describedby={fieldError ? 'assignee-error assignee-hint' : 'assignee-hint'}
+            aria-describedby={
+              fieldError
+                ? 'assignee-error assignee-hint'
+                : nobody
+                  ? 'assignee-nobody assignee-hint'
+                  : 'assignee-hint'
+            }
           >
             <option value="">{assignees.isPending ? t.loading : t.placeholder}</option>
             {others.map((a) => (
@@ -120,12 +128,21 @@ export function AssignQuoteDialog({
               {fieldError}
             </span>
           )}
+          <span id="assignee-nobody" role="status" className="field-hint strong">
+            {nobody && t.nobody}
+          </span>
           <span id="assignee-hint" className="field-hint">
             {t.hint}
           </span>
         </div>
         <div className="actions">
-          <button type="submit" className="button-primary" aria-disabled={busy ? true : undefined}>
+          <button
+            type="submit"
+            className="button-primary"
+            // Nothing to save, for as long as the dialog is open.
+            disabled={nobody}
+            aria-disabled={busy ? true : undefined}
+          >
             {t.submit}
           </button>
           <button type="button" className="button-secondary button-tall" onClick={dismiss}>

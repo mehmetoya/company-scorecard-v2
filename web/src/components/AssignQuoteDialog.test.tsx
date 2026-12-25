@@ -211,3 +211,17 @@ test('spec 0005 AC-9: a quote read again while the dialog is open is not handed 
   expect(backend.calls).toContain('assign {"version":1,"userId":"u-5"}')
   expect(quote.responsibleName).toBe('Aslı Demir')
 })
+
+test('B-24: with nobody to hand the quote to, the dialog says so and does not offer Kaydet', async () => {
+  server.use(
+    http.get('*/api/quotes/assignees', () =>
+      HttpResponse.json([{ id: 'u-2', name: 'Aslı Demir', role: 'Sales' }]),
+    ),
+  )
+  const { dialog, select } = await openDialog()
+
+  expect(await dialog.findByText('Devredilebilecek başka kullanıcı yok.')).toBeInTheDocument()
+  expect(dialog.getByRole('button', { name: 'Kaydet' })).toBeDisabled()
+  expect(select).toHaveAccessibleDescription(/^Devredilebilecek başka kullanıcı yok\./)
+  expect(dialog.queryByText('Yeni sorumluyu seçin.')).not.toBeInTheDocument()
+})

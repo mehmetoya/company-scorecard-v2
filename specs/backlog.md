@@ -29,8 +29,6 @@ fix-2 lands here with `Deferred by: auto`). Nothing lands here without that deci
   — Recommendation: v1'de BR-16 metni; pilot öncesi hukuk görüşü al — Deferred by: human, 2026-12-20, hukuk + satış kararı
 - **B-7** — Rate limit eşikleri ve token ömrünün kalibrasyonu (`docs/security.md` başlangıç değerleri) — Source: bootstrap 2026-12-20 — Severity: Info
   — Recommendation: pilotta 429 oranını izle, meşru müşteri kesiliyorsa gevşet — Deferred by: human, 2026-12-20, pilot verisi gerekli
-- **B-24** — Kurumda başka Sahip ya da Satış yoksa "Sorumluyu değiştir" penceresinde seçilecek kimse yoktur; Kaydet yine "Yeni sorumluyu seçin." der — Source: spec 0004, review round 1, I-1 (web/src/components/AssignQuoteDialog.tsx) — Severity: Info
-  — Recommendation: liste boşsa "Devredilebilecek başka kullanıcı yok." metnini göster, Kaydet'i kapat — Deferred by: Mehmet Oya, 2026-12-25, kalıcı talimatla; veri etkilenmiyor
 - **B-26** — Karne serisinde ay adları büyük harf ve kalın ("TEMMUZ"), mockup'ta "Temmuz"; üst çubuktaki Çıkış düğmesi 36 px (hedef 44 px) — Source: spec 0007, VERIFY round 1, I-1 ve I-3 (web/src/pages/ScorecardPage.tsx, web/src/components/AppShell.tsx) — Severity: Info
   — Recommendation: ikisini tek görünüm düzeltmesinde topla — Deferred by: Mehmet Oya, 2026-12-25, kalıcı talimatla; bu spec'ten önce de böyleydi
 - **B-27** — Karne'nin hata başlığı ("Sunucuya ulaşılamadı") `div`; Teklif Hattı ve mockup `h2` kullanıyor, ekran okuyucu başlık listesinde görmez — Source: spec 0011, VERIFY round 1, I-4 (web/src/pages/ScorecardPage.tsx, `Failed`) — Severity: Info
@@ -65,3 +63,4 @@ fix-2 lands here with `Deferred by: auto`). Nothing lands here without that deci
 - B-31 — kapandı, 2026-12-26: liste ekranları tek ortak hata panelini kullanır (web/src/components/LoadFailed.tsx): destek kodu yoksa "Sunucuya ulaşılamadı"; gelir planı paneli, plan ve gider formu da bunu söyler
 - B-25 — kapandı, 2026-12-26: kayıt sürerken düğme `disabled` yerine `aria-disabled` olur, odak düşmez ve ikinci basış istek göndermez; 409 ve 404 sonrası teklif yeniden okunur; açan düğme yoksa ya da kapalıysa odak panel başlığına gider
 - B-32 — kapandı, 2026-12-26: bütün serbest metin alanları ve teklif/iş araması tek ortak kuralı kullanır (src/Scorecard.Application/Common/TypedText.cs): denetim karakteri 400 ve alan hatasıdır, çok satırlı alanlarda satır sonu ve sekme kalır
+- B-24 — kapandı, 2026-12-26: devredilecek kimse yoksa pencere "Devredilebilecek başka kullanıcı yok." der ve Kaydet kapalıdır
