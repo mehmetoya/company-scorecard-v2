@@ -1,6 +1,6 @@
 # Spec 0005 — İş ve gelir planı
 
-- Status: In progress
+- Status: Shipped
 - Mode: lite
 - Plan: `specs/plans/0005-plan.md`
 - Self-critique: done
@@ -53,31 +53,31 @@ dışı: tahsilat işaretleme (0006), projeksiyon (0008).
 - Out of scope: tahsilat, projeksiyon, sözleşme tutarını sonradan değiştirme, işi yeniden açma, iş silme.
 
 ## Acceptance criteria
-- [ ] AC-1 — Kurumun ilk işi `İŞ-001`, sonraki `İŞ-002` olur; aynı anda açılan işler farklı numara alır;
+- [x] AC-1 — Kurumun ilk işi `İŞ-001`, sonraki `İŞ-002` olur; aynı anda açılan işler farklı numara alır;
   başka kurum sırayı etkilemez; yıl değişince sıra sıfırlanmaz.
-- [ ] AC-2 — 720.000'lik son revizyonlu teklif Kazanıldı ile kapanınca tek işlemde 720.000'lik iş ve
+- [x] AC-2 — 720.000'lik son revizyonlu teklif Kazanıldı ile kapanınca tek işlemde 720.000'lik iş ve
   içinde bulunulan ayda tek satır açılır; dağıtım seçilirse ona göre açılır (S-4); iş kaydı başarısızsa
   teklif açık kalır; aynı teklife ikinci iş açılamaz, paralel denemede biri kazanır.
-- [ ] AC-3 — 100.000 üç taksitte 33.333,33 + 33.333,33 + 33.333,34 olur; her şablonda satır toplamı
+- [x] AC-3 — 100.000 üç taksitte 33.333,33 + 33.333,33 + 33.333,34 olur; her şablonda satır toplamı
   sözleşme tutarına eşittir; taksit 1 ve 61, son ayı ilk aydan önce olan plan reddedilir; 2 ve 60 kabul edilir.
-- [ ] AC-4 — Süresiz işte 12 ay ilerisine kadar satır vardır; ay dönünce tek yeni satır eklenir, iki
+- [x] AC-4 — Süresiz işte 12 ay ilerisine kadar satır vardır; ay dönünce tek yeni satır eklenir, iki
   paralel okuma çift satır üretmez; iş bitirilince son aydan sonraki bekleyen satırlar kalkar, tahsil edilenler kalır.
-- [ ] AC-5 — Plan düzenlemede toplam 0,01 eksik ya da fazla ise kaydedilmez ve fark görünür (S-5), eşitse
+- [x] AC-5 — Plan düzenlemede toplam 0,01 eksik ya da fazla ise kaydedilmez ve fark görünür (S-5), eşitse
   kaydedilir; 0 ya da negatif satır reddedilir.
-- [ ] AC-6 — Bekleyen satırı olan iş TAMAMLANDI yapılamaz; İPTAL edilir; kapalı iş değiştirilemez.
-- [ ] AC-7 — Sahip iş açar ve düzenler; Satış ve Finans listeyi görür, düğme görmez (S-6), yazma isteği
+- [x] AC-6 — Bekleyen satırı olan iş TAMAMLANDI yapılamaz; İPTAL edilir; kapalı iş değiştirilemez.
+- [x] AC-7 — Sahip iş açar ve düzenler; Satış ve Finans listeyi görür, düğme görmez (S-6), yazma isteği
   yetkisizdir; Görüntüleyici için okuma da yetkisizdir; Satış'ın kazandırdığı teklif iş açar.
-- [ ] AC-8 — Başka kurumun işine, müşterisine ya da teklifine dayalı her istek "bulunamadı" alır ve o
+- [x] AC-8 — Başka kurumun işine, müşterisine ya da teklifine dayalı her istek "bulunamadı" alır ve o
   kurumun verisi değişmez.
-- [ ] AC-9 — R-9'daki her olay EventLog'dadır; eski sürümle ya da paralel gelen değişiklikten yalnız biri kaydolur.
-- [ ] AC-10 — S-1…S-7 durumları görünür; tutarlar kuruşluysa kuruşuyla okunur.
+- [x] AC-9 — R-9'daki her olay EventLog'dadır; eski sürümle ya da paralel gelen değişiklikten yalnız biri kaydolur.
+- [x] AC-10 — S-1…S-7 durumları görünür; tutarlar kuruşluysa kuruşuyla okunur.
 
 ## Definition of Done
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
-- [ ] Docs / ADRs updated if behavior or architecture changed
-- [ ] Spec moved to `specs/done/` (it becomes immutable there)
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
+- [x] Docs / ADRs updated if behavior or architecture changed
+- [x] Spec moved to `specs/done/` (it becomes immutable there)
 
 ## Scorecard (fill at ship — honest numbers make the process improvable)
 | Metric | Value |
