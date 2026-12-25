@@ -203,3 +203,32 @@ test('AC-8/S-6: deleting an expense someone deleted meanwhile says so', async ()
     'Gider bulunamadı; bu arada silinmiş olabilir.',
   )
 })
+
+test('S-1: while another month is on its way, nothing of the old month stands under the new one', async () => {
+  const { user } = await openList()
+  let answer = () => {}
+  const held = new Promise<void>((resolve) => {
+    answer = resolve
+  })
+  server.use(
+    http.get('*/api/expenses', async () => {
+      await held
+      return HttpResponse.json({
+        month: '2027-01',
+        monthTotal: '0.00',
+        listTotal: '0.00',
+        items: [],
+      })
+    }),
+  )
+
+  await user.selectOptions(screen.getByLabelText('Ay'), 'Ocak 2027')
+
+  expect(screen.getByText('Giderler yükleniyor…')).toBeInTheDocument()
+  expect(screen.getByRole('heading', { level: 1, name: 'Giderler' })).toBeInTheDocument()
+  expect(screen.queryByRole('table')).not.toBeInTheDocument()
+  answer()
+  expect(
+    await screen.findByRole('heading', { name: 'Giderler — Ocak 2027, ₺0' }),
+  ).toBeInTheDocument()
+})

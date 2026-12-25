@@ -134,15 +134,18 @@ export function ExpensesPage() {
     gcTime: 0,
     placeholderData: (previous) => previous,
   })
+  // Another category keeps the old rows until its own arrive; another month must not (its name,
+  // total and dates would describe the wrong one).
+  const data = query.data?.month === month ? query.data : undefined
 
   let body
-  if (query.isPending) {
+  if (!data && !query.isError) {
     body = (
       <p role="status" className="small muted">
         {t.loading}
       </p>
     )
-  } else if (query.isError) {
+  } else if (!data || query.isError) {
     body =
       query.error instanceof SessionExpiredError ? null : (
         <Failed
@@ -150,19 +153,19 @@ export function ExpensesPage() {
           onRetry={() => void query.refetch()}
         />
       )
-  } else if (query.data.items.length === 0) {
+  } else if (data.items.length === 0) {
     body = (
       <div className="panel panel-center">
         <h2 className="panel-title-sm">{categoryId ? t.emptyFilterTitle : t.emptyTitle}</h2>
         <p className="panel-body">
-          {categoryId ? t.emptyFilterBody : t.emptyBody(formatPeriod(query.data.month))}
+          {categoryId ? t.emptyFilterBody : t.emptyBody(formatPeriod(data.month))}
         </p>
       </div>
     )
   } else {
     body = (
       <ExpenseTable
-        data={query.data}
+        data={data}
         onDelete={(row, button) => {
           opener.current = button
           setNotice('')
@@ -176,8 +179,8 @@ export function ExpensesPage() {
     <AppShell title={strings.sections.giderler}>
       <div className="page-head">
         <h1 className="page-title">
-          {query.data
-            ? t.headSummary(formatPeriod(query.data.month), formatMoney(query.data.monthTotal))
+          {data
+            ? t.headSummary(formatPeriod(data.month), formatMoney(data.monthTotal))
             : strings.sections.giderler}
         </h1>
         <p className="small muted">{t.headNote}</p>
