@@ -26,7 +26,9 @@ Komutlar: `OpenQuote`, `AddRevision`, `CloseQuote`, `RecordCollection`, `UpdateT
 Sorgular: `GetScorecard`, `GetPipeline`, `GetRevenuePlan`, …
 
 Web rotaları ve rol tablosu (`web/src/sections.ts`, rol matrisi `docs/security.md`): `/` Karne
-(dört rol), `/teklifler` ve `/isler` (Sahip, Satış, Finans), `/giderler` (Sahip, Finans),
+(dört rol), `/teklifler`, `/musteriler` ve `/isler` (Sahip, Satış, Finans; teklif ve müşteri
+yazan ekranlar — `/teklifler/yeni`, `/teklifler/:id/duzenle`, `/teklifler/:id/revizyon` — yalnız
+Sahip ve Satış), `/giderler` (Sahip, Finans),
 `/hedefler` ve `/ayarlar` (Sahip); `/giris` anonim. Rolün göremediği bölüm "erişiminiz yok" sayfası
 gösterir, görebildiği ama henüz yapılmamış bölüm karneye yönlendirir.
 
@@ -36,6 +38,20 @@ gösterir, görebildiği ama henüz yapılmamış bölüm karneye yönlendirir.
 - `CloseQuote` (KAZANILDI) işi ve gelir planı satırlarını aynı transaction içinde açar. v1'de mesaj kuyruğu yoktur.
 - Tahsilat, gider ve hedef yazan her komut ilgili dönemin önbellek anahtarlarını `ICacheInvalidator` ile düşürür. Teklif hattı önbelleğe alınmaz (tazelik > hız).
 - `web/` yalnız iç API'yi HTTP ile çağırır; tutarla hesap yapmaz.
+- **EventLog salt-eklemedir:** uygulama yalnız ekler; veritabanında `event_log` tablosundaki
+  `UPDATE`, `DELETE` ve `TRUNCATE` bir trigger ile reddedilir ("event_log is append-only"), yani
+  uygulama hatası ya da elle yazılan SQL de kaydı değiştiremez. Olay, değişikliği yapan komutla aynı
+  `SaveChanges`'ta yazılır: biri kaydolmazsa ikisi de kaydolmaz.
+- **Eşzamanlılık (teklif):** `Quote` PostgreSQL `xmin` sütununu sürüm (`Version`) olarak taşır.
+  Teklifi değiştiren her komut istemcinin okuduğu sürümü gönderir; sürüm tutmazsa ya da iki istek
+  yarışırsa kaybeden 409 `quote_changed` ("Teklif bu arada değişti; …") alır, hiçbir şey yazılmaz.
+  Revizyon eklemek de teklifin satırını günceller; bu yüzden iki paralel revizyondan yalnız biri
+  kaydolur.
+- **Teklif numarası sayacı:** `quote_sequences` (kiracı, yıl) satırı tek koşullu
+  `ExecuteUpdate(Last + 1)` ile artar ve yeni değer aynı kısa transaction'da okunur; yılın ilk
+  satırı benzersiz indeksle eklenir, çakışan ekleme artırmaya döner. Paralel açılışlar ayrı numara
+  alır. Teklif sayaçtan sonra ayrı kaydedilir: kayıt başarısız olursa o numara boş kalır, bir daha
+  verilmez.
 
 ## Forbidden dependencies (make them testable)
 

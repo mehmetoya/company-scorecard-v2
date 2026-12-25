@@ -66,6 +66,14 @@ Kesin patch sürümleri walking skeleton'da pinlenir. UI bileşen kütüphanesi 
 - EF ile oku-artır-kaydet sayacı eşzamanlı isteklerde artış kaybeder (kilit, kota, limit delinir) — sayaç tek koşullu `ExecuteUpdate(x => x + 1)` ile değişir, sınır aynı `WHERE`'de — from spec 0002 review (H-1).
 - Identity e-postayı `Normalize().ToUpperInvariant()` ile eşler; kendi anahtarını `ToLowerInvariant` ile üreten kod farklı bir eşdeğerlik kurar (`ſ`→`S` hesabı bulur, anahtar farklı) — e-posta anahtarı yalnız `ILookupNormalizer.NormalizeEmail` ile — from spec 0002 review (H-2).
 - Rezervasyon/sayaç deseninde kapanış adımı istek iptal token'ıyla çalışırsa, istemci bağlantıyı kesince yarım kalır (sayaç süresiz dolu) — rezervasyondan sonrası `CancellationToken.None` ile kapanır, kapanmayan rezervasyonun süre sınırı olur — from spec 0002 review round 2 (H-1).
+- `ToLowerInvariant` Türkçe `I`/`İ`'yi yanlış katlar (`"İ"` olduğu gibi kalır, `"I"` → `i`):
+  "ILGAZ" ile "ılgaz" farklı, "İZMİR" ile "izmir" farklı anahtar olur — Türkçe
+  metin anahtarı (müşteri unvanı, arama) yalnız `TurkishText.Fold` ile (tr-TR kültürü, `Trim`),
+  `LIKE` desenine giden kullanıcı metni `TurkishText.ContainsPattern` ile kaçışlanır (`%`, `_`, `\`)
+  — from spec 0003 build.
+- EF Core, izlenen bir üst varlığın koleksiyonuna eklenen ve anahtarı önceden atanmış (UUID v7)
+  çocuğu yeni değil var olan sayar ve `UPDATE` üretir (0 satır → `DbUpdateConcurrencyException`) —
+  uygulamanın atadığı anahtarlar `ValueGeneratedNever()` ile eşlenir — from spec 0003 build.
 - Excel'de `=`, `+`, `-`, `@` ile başlayan hücre formül enjeksiyonudur — içe aktarımda metin olarak saklanır, dışa verilirken etkisizleştirilir — from bootstrap.
 
 ## Enforced by tooling

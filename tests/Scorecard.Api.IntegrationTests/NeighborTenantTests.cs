@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authorization.Infrastructure;
 using Microsoft.AspNetCore.Routing;
@@ -58,10 +59,55 @@ public sealed class NeighborTenantTests(ApiFactory api) : IClassFixture<ApiFacto
     }
 
     [Fact]
+    public async Task Search_FindsOnlyOwnTenantsRecords()
+    {
+        // Spec 0003 AC-8 (review round 1, L-1): the search path stays inside the tenant. First prove
+        // the neighbor's record is really found by its own search (B-12 pattern), then that the same
+        // words find nothing of it from the other tenant.
+        var boreas = await api.SignedInClientAsync(Seed.BoreasOwner);
+        var kuzey = await api.SignedInClientAsync(Seed.KuzeyOwner);
+        string[] searches = ["?q=meridyen", "?q=y%C4%B1ll%C4%B1k%20bak%C4%B1m", "?q=TKF-2026-001"];
+
+        foreach (var search in searches)
+        {
+            var own = (await kuzey.PipelineAsync(search)).Items;
+            Assert.Contains(own, q => q.Title == "Yıllık Bakım Sözleşmesi");
+            var kuzeyIds = own.Select(q => q.Id).ToHashSet();
+
+            var neighbor = (await boreas.PipelineAsync(search)).Items;
+            Assert.DoesNotContain(neighbor, q => kuzeyIds.Contains(q.Id));
+        }
+    }
+
+    [Fact]
     public async Task EveryEndpoint_IsClassifiedAndIsolated()
     {
         var boreas = await api.SignedInClientAsync(Seed.BoreasOwner);
         var kuzey = await api.SignedInClientAsync(Seed.KuzeyOwner);
+
+        // Spec 0003 (AC-8): an id route is called with a real record of the neighbor, with every
+        // method it serves and a body that passes validation, so only the tenant check can stop it.
+        var kuzeyCustomer = (await kuzey.CustomersAsync())[0];
+        var kuzeyQuote = (await kuzey.PipelineAsync()).Items[0];
+        var kuzeyBefore = (await kuzey.GetStringAsync("/api/customers", TestContext.Current.CancellationToken), await kuzey.GetStringAsync($"/api/quotes/{kuzeyQuote.Id}", TestContext.Current.CancellationToken));
+        var neighborIds = new Dictionary<string, Guid>(StringComparer.Ordinal)
+        {
+            ["/api/customers/"] = kuzeyCustomer.Id,
+            ["/api/quotes/"] = kuzeyQuote.Id,
+        };
+        var body = new
+        {
+            version = kuzeyQuote.Version,
+            customerId = (await boreas.CustomersAsync())[0].Id,
+            title = "Komşu",
+            amount = "1000",
+            validUntil = new DateOnly(2027, 6, 30),
+            scopeNote = (string?)null,
+            outcome = "Abandoned",
+            lossReason = (string?)null,
+            userId = await boreas.UserIdAsync(),
+        };
+        var idRoutes = 0;
 
         foreach (var endpoint in Endpoints())
         {
@@ -75,14 +121,31 @@ public sealed class NeighborTenantTests(ApiFactory api) : IClassFixture<ApiFacto
                 var asKuzey = await kuzey.GetStringAsync(path, TestContext.Current.CancellationToken);
                 Assert.DoesNotContain(Seed.KuzeyName, asBoreas, StringComparison.Ordinal);
                 Assert.DoesNotContain(Seed.BoreasName, asKuzey, StringComparison.Ordinal);
+                Assert.DoesNotContain(kuzeyQuote.Id.ToString(), asBoreas, StringComparison.Ordinal);
+                Assert.DoesNotContain(kuzeyCustomer.Id.ToString(), asBoreas, StringComparison.Ordinal);
             }
             else if (tenancy == Tenancy.TenantIdRoute)
             {
-                // Spec 0001 has no id routes; the first one is checked here with Kuzey's id → 404.
-                var route = path.Replace("{id}", DevSeed.KuzeyId.ToString(), StringComparison.Ordinal);
-                var response = await boreas.GetAsync(route, TestContext.Current.CancellationToken);
-                Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+                var prefix = neighborIds.Keys.SingleOrDefault(p => path.StartsWith(p, StringComparison.Ordinal));
+                Assert.True(prefix is not null, $"No neighbor record for the id route {path}: add one to this suite.");
+                var route = path.Replace("{id}", neighborIds[prefix].ToString(), StringComparison.Ordinal);
+                foreach (var method in methods)
+                {
+                    using var request = new HttpRequestMessage(new HttpMethod(method), route);
+                    if (method != "GET")
+                    {
+                        request.Content = JsonContent.Create(body);
+                    }
+
+                    var response = await boreas.SendAsync(request, TestContext.Current.CancellationToken);
+                    Assert.True(response.StatusCode == HttpStatusCode.NotFound, $"{method} {path} answered {(int)response.StatusCode} for another tenant's id");
+                    idRoutes++;
+                }
             }
         }
+
+        // Nothing the calls above sent reached Kuzey's records.
+        Assert.True(idRoutes > 0);
+        Assert.Equal(kuzeyBefore, (await kuzey.GetStringAsync("/api/customers", TestContext.Current.CancellationToken), await kuzey.GetStringAsync($"/api/quotes/{kuzeyQuote.Id}", TestContext.Current.CancellationToken)));
     }
 }

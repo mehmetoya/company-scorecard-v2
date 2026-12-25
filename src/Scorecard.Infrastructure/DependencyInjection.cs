@@ -4,7 +4,9 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Scorecard.Application.Common;
+using Scorecard.Application.Customers;
 using Scorecard.Application.Identity;
+using Scorecard.Application.Quotes;
 using Scorecard.Application.Scorecard;
 using Scorecard.Infrastructure.Identity;
 using Scorecard.Infrastructure.Persistence;
@@ -31,7 +33,9 @@ public static class DependencyInjection
             .AddEntityFrameworkStores<ScorecardDbContext>();
         services.AddOptions<JwtOptions>().Bind(configuration.GetSection(JwtOptions.Section));
         services.AddScoped<IIdentityService, IdentityService>();
-        services.AddScoped<IUserDirectory, UserDirectory>();
+        services.AddScoped<UserDirectory>();
+        services.AddScoped<IUserDirectory>(sp => sp.GetRequiredService<UserDirectory>());
+        services.AddScoped<IQuoteUsers>(sp => sp.GetRequiredService<UserDirectory>());
         services.AddOptions<LoginProtectionOptions>().Bind(configuration.GetSection(LoginProtectionOptions.Section));
         services.AddSingleton(sp => sp.GetRequiredService<IOptions<LoginProtectionOptions>>().Value);
         services.AddScoped<IRefreshTokenStore, RefreshTokenStore>();
@@ -40,6 +44,9 @@ public static class DependencyInjection
         services.AddSingleton<IAccessTokenIssuer, AccessTokenIssuer>();
         services.AddScoped<ICurrentOrganization, CurrentOrganization>();
         services.AddScoped<IScorecardReadModel, ScorecardReadModel>();
+        services.AddScoped<IQuoteNumbers, QuoteNumbers>();
+        services.AddScoped<ICustomerStore, CustomerStore>();
+        services.AddScoped<IQuoteStore, QuoteStore>();
         return services;
     }
 }

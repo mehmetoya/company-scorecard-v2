@@ -59,6 +59,29 @@ aktivite, pazarlama yok) ve muhasebe programı değildir (fatura, KDV, resmi def
 - **BR-15:** Projeksiyon ufku: bitişli işlerde sözleşme sonu, süresiz aylık işlerde 12 ay ileri. Tekrarlı giderler aynı ufukla projekte edilir.
 - **BR-16:** Public onay sayfası "sipariş teyididir, e-imza değildir" metnini gösterir; onay, tutar ve revizyon özetini yeniden gösterdikten sonra alınır ve işin açılışını tetikler.
 
+### Teklif kuralları (spec 0003)
+
+- **Numara:** `TKF-YYYY-NNN`; yıl, teklifin açıldığı anın kurum saat dilimindeki yılıdır; sıra her
+  kiracı ve yıl için ayrıdır, yıl dönünce 001'den başlar. Numara teklif açılırken (TASLAK) verilir ve
+  değişmez.
+- **R0 ve taslak:** Taslak müşteriye gitmediği için R0 yerinde düzenlenir; gönderilen sürüm bir daha
+  değişmez. Gönderilmiş teklife revizyon eklenince teklif REVİZYONDA olur; aynı anda yalnız bir açık
+  (gönderilmemiş) revizyon olur, o gönderilene kadar düzenlenebilir.
+- **Geçerli tutar:** son revizyonun tutarıdır; Teklif Hattı ve kazanılan tutar bunu kullanır.
+- **Yaş:** ilk gönderimden bu yana (taslakta açılıştan bu yana) geçen gün, kurum saat diliminde
+  takvim günü olarak sayılır; kapalı teklifin yaşı yoktur ("—").
+- **Süresi geçti:** geçerli revizyonun geçerlilik tarihi kurum saat dilimindeki bugünden önceyse açık
+  teklif "Süresi geçti" diye işaretlenir; durum değişmez. Süresi geçmiş taslak gönderilemez.
+- **Kapanış:** taslak yalnız VAZGEÇİLDİ ile kapanır; KAZANILDI ve KAYBEDİLDİ yalnız gönderilmiş
+  (GÖNDERİLDİ / REVİZYONDA) teklife olur. KAZANILDI'da kazanılan tutar son revizyonun tutarıdır;
+  KAYBEDİLDİ neden kodu ister (BR-3). Kapalı teklif değişmez, devredilmez.
+- **Görünürlük ve devir:** Satış yalnız sorumlusu olduğu teklifleri görür; Sahip ve Finans hepsini
+  (Finans yalnız okur). Sorumluyu yalnız Sahip değiştirir, hedef aynı kurumda Sahip ya da Satış olur.
+- **Müşteri unvanı:** kurum içinde benzersizdir; karşılaştırma baştaki/sondaki boşluk atılmış,
+  Türkçe kurala göre küçük harfe çevrilmiş anahtarla yapılır (`İ`→`i`, `I`→`ı`).
+- Her teklif geçişi (açılış, gönderim, revizyon, kapanış, devir) EventLog'a önce/sonra ve kimin
+  yaptığıyla yazılır (BR-10).
+
 ## Key domain invariants
 
 - Bir kiracının verisi başka bir kiracıya hiçbir yoldan (sorgu, önbellek, public uç, içe aktarım) görünmez.

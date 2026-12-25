@@ -23,7 +23,10 @@
 - Her iş kuralı (`docs/domain.md` BR-1…BR-16) en az bir domain unit testiyle.
 - Her yasak bağımlılık (`docs/architecture.md` 1–6) bir mimari testle.
 - **Komşu kiracı paketi:** iç API'deki her uç başka kiracının kimliğiyle çağrıldığında **404** döner.
-  Yeni bir uç bu pakete girmeden spec kapanmaz.
+  Yeni bir uç bu pakete girmeden spec kapanmaz. Paket (`NeighborTenantTests`) her uca sınıf atar
+  (kiracısız / örtük kiracı / rotada kimlik); rotada kimlik taşıyan her uç, gerçek bir komşu kiracı
+  kaydının kimliğiyle ve kendi HTTP fiiliyle — yazma uçları (`POST`, `PUT`) geçerli bir gövdeyle —
+  çağrılır; 404 beklenir ve komşu kiracının verisinin değişmediği ayrıca doğrulanır.
 - **RBAC matrisi:** `docs/security.md` matrisinin her hücresi bir entegrasyon testiyle.
 - Önbellek geçersiz kılma: tahsilat, gider ve hedef yazan her komut ilgili dönemin anahtarını düşürür.
 - Public uç: token süresi, onay sonrası salt okunurluk, rate limit aşımında 429.
