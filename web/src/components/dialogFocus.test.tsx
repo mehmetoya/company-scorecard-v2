@@ -213,3 +213,67 @@ test('B-25: when the opener is disabled meanwhile, closing the dialog puts the f
   await user.keyboard('{Escape}')
   expect(screen.getByRole('heading', { name: `${job.number} — gelir planı` })).toHaveFocus()
 })
+
+const changeQuote = (change: Partial<(typeof backend.quotes)[number]>) => {
+  const quote = backend.quotes.find((q) => q.id === 'q-1')
+  if (!quote) throw new Error('no quote')
+  Object.assign(quote, change, { version: quote.version + 1 })
+}
+
+// The re-read after a refusal can take the focused button away, and the focus would fall to the body.
+test('B-25: someone else sent the quote first — the focus goes to the title', async () => {
+  signedInAs('Owner')
+  const { user } = renderApp('/teklifler?teklif=q-1')
+  const send = await screen.findByRole('button', { name: 'Gönder' })
+  changeQuote({ status: 'Sent' })
+  await user.click(send)
+  await waitFor(() => expect(send).not.toBeInTheDocument())
+  await waitFor(() =>
+    expect(screen.getByRole('heading', { name: 'TKF-2026-001 — revizyon zinciri' })).toHaveFocus(),
+  )
+  expect(screen.getByRole('alert')).toBeInTheDocument()
+})
+
+test('B-25: the quote was handed over meanwhile — the panel says so and keeps the focus', async () => {
+  signedInAs('Owner')
+  const { user } = renderApp('/teklifler?teklif=q-1')
+  await user.click(await screen.findByRole('button', { name: 'Sonuçlandır' }))
+  await user.click(screen.getByRole('radio', { name: 'Vazgeçildi' }))
+  backend.quotes = backend.quotes.filter((q) => q.id !== 'q-1')
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Sonuçlandır' }))
+  const gone = await screen.findByText('Teklif bulunamadı.')
+  expect(gone).toHaveAttribute('role', 'alert')
+  await waitFor(() => expect(gone).toHaveFocus())
+})
+
+test('B-25: the job is gone after a refused cancellation — the panel keeps the focus', async () => {
+  signedInAs('Owner')
+  const { user } = renderApp('/isler?is=j-2')
+  await user.click(await screen.findByRole('button', { name: 'İptal et' }))
+  backend.jobs = backend.jobs.filter((j) => j.id !== 'j-2')
+  await user.click(screen.getByRole('button', { name: 'İşi iptal et' }))
+  const gone = await screen.findByText('İş bulunamadı.')
+  await waitFor(() => expect(gone).toHaveFocus())
+})
+
+test('B-25: someone else reopened the user first — the focus goes to the name', async () => {
+  signedInAs('Owner')
+  const user1 = backend.users.find((u) => u.displayName === 'Aslı Demir')
+  if (!user1) throw new Error('no user')
+  user1.status = 'Closed'
+  const { user } = renderApp('/ayarlar')
+  await user.click(await screen.findByRole('button', { name: 'Aslı Demir' }))
+  const reopen = screen.getByRole('button', { name: 'Yeniden aç' })
+  server.use(
+    http.post('*/api/users/:id/reopen', () => {
+      user1.status = 'Active'
+      return HttpResponse.json(
+        { status: 409, code: 'user_state', detail: 'Bu işlem yapılamaz.', traceId: 'iz-1' },
+        { status: 409 },
+      )
+    }),
+  )
+  await user.click(reopen)
+  await waitFor(() => expect(reopen).not.toBeInTheDocument())
+  await waitFor(() => expect(screen.getByRole('heading', { name: 'Aslı Demir' })).toHaveFocus())
+})

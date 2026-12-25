@@ -17,10 +17,11 @@ import { AppShell } from '../components/AppShell'
 import { ApprovalLinkPanel } from '../components/ApprovalLinkPanel'
 import { AssignQuoteDialog } from '../components/AssignQuoteDialog'
 import { CloseQuoteDialog } from '../components/CloseQuoteDialog'
-import { LoadFailed } from '../components/LoadFailed'
+import { LoadFailed, quoteFailedText } from '../components/LoadFailed'
 import { RevisionChain } from '../components/RevisionChain'
 import { StaleNotice } from '../components/StaleNotice'
 import { StatusBadge } from '../components/StatusBadge'
+import { useKeptFocus } from '../components/useKeptFocus'
 import { WinRatePanel } from '../components/WinRatePanel'
 import { formatDate, formatMoney } from '../lib/format'
 import { canAssignQuotes, canWriteQuotes } from '../sections'
@@ -116,6 +117,7 @@ function ChainPanel({
   const queryClient = useQueryClient()
   const query = useQuery({ queryKey: quoteKeys.detail(id), queryFn: () => getQuote(id) })
   const title = useRef<HTMLHeadingElement>(null)
+  useKeptFocus(title)
   const closeButton = useRef<HTMLButtonElement>(null)
   const [closing, setClosing] = useState(false)
   const assignButton = useRef<HTMLButtonElement>(null)
@@ -141,7 +143,11 @@ function ChainPanel({
     // The dialogs were about a quote that is gone; the next read must not bring them back (B-40).
     if (closing) setClosing(false)
     if (assigning) setAssigning(false)
-    return <p className="panel-text">{strings.quoteForm.notFound}</p>
+    return (
+      <p id="chain-title" ref={title} role="alert" tabIndex={-1} className="panel-text">
+        {quoteFailedText(query.error)}
+      </p>
+    )
   }
   const current = quote.revisions.at(-1)
   const open = quote.status === 'Draft' || quote.status === 'Sent' || quote.status === 'InRevision'
@@ -389,6 +395,7 @@ export function QuotePipelinePage() {
                 id="filter-search"
                 type="search"
                 placeholder={t.searchPlaceholder}
+                maxLength={200}
                 value={filters.search}
                 onChange={(e) => setFilters({ ...filters, search: e.target.value })}
               />

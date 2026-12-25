@@ -32,7 +32,11 @@ internal sealed partial class PublicQuoteAnomalies : IDisposable
         this.logger = logger;
         this.clock = clock;
         var length = options.Value.IpWindow;
-        window = clock.CreateTimer(_ => CloseWindow(), null, length, length);
+        // The first public request creates this; without the suppression every later event would carry its trace and scopes.
+        using (ExecutionContext.SuppressFlow())
+        {
+            window = clock.CreateTimer(_ => CloseWindow(), null, length, length);
+        }
     }
 
     public void Dispose() => window.Dispose();

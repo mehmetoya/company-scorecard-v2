@@ -21,6 +21,7 @@ import { LinkDialog } from '../components/LinkDialog'
 import { LoadFailed } from '../components/LoadFailed'
 import { StaleNotice } from '../components/StaleNotice'
 import { UserApprovalLinks } from '../components/UserApprovalLinks'
+import { useKeptFocus } from '../components/useKeptFocus'
 import { formatInstantDate } from '../lib/format'
 import { strings } from '../strings.tr'
 
@@ -271,6 +272,7 @@ function UserPanel({
     queryFn: () => getUserApprovalLinks(user.id),
     staleTime: 0,
   })
+  useKeptFocus(heading)
   const linkCount = shownData(approvalLinks)?.length ?? 0
 
   // The list may have been read again meanwhile, and the button gone with the user's old state.
@@ -334,6 +336,8 @@ function UserPanel({
       <div className="actions">
         {user.status === 'Closed' ? (
           <button
+            // Without a key React turns this very button, focus included, into "Rolü değiştir".
+            key="reopen"
             type="button"
             className="button-secondary button-tall"
             aria-disabled={busy ? true : undefined}

@@ -13,6 +13,7 @@ test.each([
   { page: 'expenses', path: '/giderler', endpoint: '*/api/expenses' },
   { page: 'targets', path: '/hedefler', endpoint: '*/api/targets' },
   { page: 'users', path: '/ayarlar', endpoint: '*/api/users' },
+  { page: 'customers', path: '/musteriler', endpoint: '*/api/customers' },
 ])('B-31: $page — an unreachable server is named, without a support code', async (c) => {
   server.use(http.get(c.endpoint, () => new HttpResponse(null, { status: 502 }), { once: true }))
   signedInAs('Owner')
@@ -48,6 +49,24 @@ test.each([
     endpoint: '*/api/expenses/:id',
     text: 'Gider formu yüklenemedi.',
   },
+  {
+    page: 'quote panel',
+    path: '/teklifler?teklif=q-1',
+    endpoint: '*/api/quotes/:id',
+    text: 'Teklif yüklenemedi.',
+  },
+  {
+    page: 'draft form',
+    path: '/teklifler/q-1/duzenle',
+    endpoint: '*/api/quotes/:id',
+    text: 'Teklif yüklenemedi.',
+  },
+  {
+    page: 'revision form',
+    path: '/teklifler/q-1/revizyon',
+    endpoint: '*/api/quotes/:id',
+    text: 'Teklif yüklenemedi.',
+  },
 ])('B-31: $page — says what is missing and why', async (c) => {
   let answer = () => new HttpResponse(null, { status: 502 })
   server.use(http.get(c.endpoint, () => answer()))
@@ -65,4 +84,43 @@ test.each([
   const second = await screen.findByRole('alert')
   expect(second).toHaveTextContent(c.text)
   expect(second).not.toHaveTextContent(NOT_REACHED)
+})
+
+test('B-31: the projection names an unreachable server too', async () => {
+  server.use(
+    http.get('*/api/scorecard/projection', () => new HttpResponse(null, { status: 502 }), {
+      once: true,
+    }),
+  )
+  signedInAs('Owner')
+  const { user } = renderApp('/')
+  const alert = await screen.findByRole('alert')
+  expect(within(alert).getByRole('heading', { name: NOT_REACHED })).toBeInTheDocument()
+  await user.click(within(alert).getByRole('button', { name: 'Projeksiyonu yeniden yükle' }))
+  await vi.waitFor(() => {
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+})
+
+// A tab in what was pasted (two Excel cells) is refused by the API, and the box would go with the list.
+test.each([
+  { page: 'pipeline', path: '/teklifler', call: 'quotes?q=TKF+Vega' },
+  { page: 'jobs', path: '/isler', call: 'jobs?q=TKF+Vega' },
+])('B-32: $page — a pasted tab is searched as a space', async (c) => {
+  signedInAs('Owner')
+  const { user } = renderApp(c.path)
+  await user.click(await screen.findByLabelText('Ara'))
+  await user.paste(' TKF\t\u0000 Vega\t')
+  await vi.waitFor(() => {
+    expect(backend.calls).toContain(c.call)
+  })
+})
+
+test('B-32: the quote search takes no more than the API does', async () => {
+  signedInAs('Owner')
+  const { user } = renderApp('/teklifler')
+  const box = await screen.findByLabelText('Ara')
+  await user.click(box)
+  await user.paste('a'.repeat(201))
+  expect(box).toHaveValue('a'.repeat(200))
 })

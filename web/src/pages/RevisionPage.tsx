@@ -6,6 +6,7 @@ import { addRevision, getQuote, quoteKeys, updateRevision } from '../api/quotes'
 import type { QuoteDetail } from '../api/types'
 import { useFormSource } from '../api/useFormSource'
 import { AppShell } from '../components/AppShell'
+import { quoteFailedText } from '../components/LoadFailed'
 import { RevisionChain } from '../components/RevisionChain'
 import { StatusBadge } from '../components/StatusBadge'
 import { moneyToInput, parseWholeLira } from '../lib/format'
@@ -184,7 +185,7 @@ export function RevisionPage() {
         </p>
       ) : !quote ? (
         <div role="alert" className="alert alert-error">
-          {f.notFound}
+          {quoteFailedText(query.error)}
         </div>
       ) : allowed ? (
         <RevisionForm key={quote.id} quote={quote} />

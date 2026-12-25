@@ -47,6 +47,13 @@ test.each([
     text: LIST,
   },
   { page: 'users', path: '/ayarlar', endpoint: '*/api/users', shown: 'Davet et', text: LIST },
+  {
+    page: 'customers',
+    path: '/musteriler',
+    endpoint: '*/api/customers',
+    shown: 'Vega Lojistik',
+    text: LIST,
+  },
 ])('B-35: $page — a failed re-read says so, and the next good one takes it back', async (c) => {
   signedInAs('Owner')
   backend.jobs = overdueJobs()

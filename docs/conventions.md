@@ -103,7 +103,8 @@ Kesin patch sürümleri walking skeleton'da pinlenir. UI bileşen kütüphanesi 
 - PostgreSQL U+0000 karakterini reddeder, istek 500 ile biter. Her yeni serbest metin alanı (arama dahil) doğrulayıcısında
   `TypedText.OneLine` ya da çok satırlıysa `TypedText.Lines` alır (`src/Scorecard.Application/Common/TypedText.cs`) — from B-32.
 - Kaydeden düğme istek sürerken `disabled` olursa tarayıcı klavye odağını `body`'ye düşürür (jsdom düşürmez, test
-  görmez): `aria-disabled` verilir ve gönderimin başında `if (busy) return` ile durulur — from B-25.
+  görmez): `aria-disabled` verilir ve gönderimin başında `if (busy) return` ile durulur. Yeniden okuma odaktaki
+  düğmeyi kaldırabiliyorsa panel `useKeptFocus` kullanır (`web/src/components/useKeptFocus.ts`) — from B-25.
 - Form, kaydederken sorgunun o anki sürümünü gönderirse iyimser kilit delinir: TanStack Query arka planda
   yeni sürümü getirir, form eski değerleri yeni sürümle yollar ve başkasının değişikliğini sessizce
   ezer — sürüm, değerlerle birlikte ilk düzenlemede taslağa alınır ve o gönderilir — from spec 0007 build.

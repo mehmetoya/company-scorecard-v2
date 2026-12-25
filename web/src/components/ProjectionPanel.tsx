@@ -1,5 +1,4 @@
 import { useQuery } from '@tanstack/react-query'
-import { SessionExpiredError } from '../api/client'
 import { getProjection, projectionKey } from '../api/expenses'
 import type { ProjectionBeyond, ProjectionSummary } from '../api/types'
 import { formatMoney, isZero, monthName } from '../lib/format'
@@ -7,6 +6,7 @@ import { formatExact } from '../lib/money'
 import { formatPeriod } from '../lib/period'
 import { strings } from '../strings.tr'
 import { HeroCard } from './HeroCard'
+import { LoadFailed } from './LoadFailed'
 
 const t = strings.projection
 
@@ -89,17 +89,15 @@ export function ProjectionPanel() {
         {t.loading}
       </p>
     )
-  if (query.isError) {
-    if (query.error instanceof SessionExpiredError) return null
+  if (query.isError)
     return (
-      <div role="alert" className="panel panel-center panel-error">
-        <h2 className="panel-title-sm">{t.errorTitle}</h2>
-        <button type="button" className="button-primary" onClick={() => void query.refetch()}>
-          {t.retry}
-        </button>
-      </div>
+      <LoadFailed
+        title={t.errorTitle}
+        error={query.error}
+        onRetry={() => void query.refetch()}
+        retryLabel={t.retry}
+      />
     )
-  }
   const data = query.data
   return (
     <>

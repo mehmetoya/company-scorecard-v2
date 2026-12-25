@@ -6,6 +6,7 @@ import { createQuote, getCustomers, getQuote, quoteKeys, updateDraft } from '../
 import type { QuoteDetail } from '../api/types'
 import { useFormSource } from '../api/useFormSource'
 import { AppShell } from '../components/AppShell'
+import { quoteFailedText } from '../components/LoadFailed'
 import { moneyToInput, parseWholeLira } from '../lib/format'
 import { strings } from '../strings.tr'
 import { CustomerForm } from './CustomersPage'
@@ -273,7 +274,7 @@ export function QuoteFormPage() {
   else if (quote?.status !== 'Draft')
     body = (
       <div role="alert" className="alert alert-error">
-        {t.notFound}
+        {quote ? t.notFound : quoteFailedText(query.error)}
       </div>
     )
   else body = <QuoteForm key={quote.id} quote={quote} />

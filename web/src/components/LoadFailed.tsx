@@ -1,4 +1,5 @@
 import { ApiError, SessionExpiredError } from '../api/client'
+import { isRefusal } from '../api/shownData'
 import { strings } from '../strings.tr'
 
 const t = strings.loadFailed
@@ -10,15 +11,24 @@ const traceIdOf = (error: Error | null) => (error instanceof ApiError ? error.tr
 export const loadFailedText = (text: string, error: Error | null) =>
   traceIdOf(error) || error === null ? text : `${text} ${strings.unreachable.title}.`
 
+/** For a quote that is not there: only the API's own answer means that it was not found. */
+export const quoteFailedText = (error: Error | null) =>
+  error === null || isRefusal(error)
+    ? strings.quoteForm.notFound
+    : loadFailedText(strings.quoteForm.loadFailed, error)
+
 /** What a page shows instead of data it could not read; nothing when the session ended. */
 export function LoadFailed({
   title,
   error,
   onRetry,
+  retryLabel = t.retry,
 }: {
   title: string
   error: Error | null
   onRetry: () => void
+  /** For a part of a page that has another retry button. */
+  retryLabel?: string
 }) {
   if (error instanceof SessionExpiredError) return null
   const traceId = traceIdOf(error)
@@ -32,7 +42,7 @@ export function LoadFailed({
         </p>
       )}
       <button type="button" className="button-primary" onClick={onRetry}>
-        {t.retry}
+        {retryLabel}
       </button>
     </div>
   )

@@ -1,5 +1,6 @@
 // Spec 0003: the customer and quote calls. Amounts travel as strings, never as numbers.
 import type { QueryClient } from '@tanstack/react-query'
+import { searchText } from '../lib/search'
 import { ApiError, apiGet, apiSend } from './client'
 import type {
   Assignee,
@@ -26,7 +27,8 @@ export function getPipeline(filters: PipelineFilters): Promise<Pipeline> {
   const params = new URLSearchParams()
   if (filters.status !== 'all') params.set('status', filters.status)
   if (filters.responsible) params.set('responsible', filters.responsible)
-  if (filters.search.trim()) params.set('q', filters.search.trim())
+  const search = searchText(filters.search)
+  if (search) params.set('q', search)
   const query = params.toString()
   return apiGet<Pipeline>(`/api/quotes${query ? `?${query}` : ''}`)
 }

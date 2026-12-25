@@ -104,6 +104,20 @@ public sealed class PublicAnomalyTests
         Assert.Equal(("InvalidLink", "2001:db8:ffff::/64", 1), Events(api)[^1]);
     }
 
+    [Fact]
+    public async Task HeldBackEvents_AreNotTiedToTheRequestThatStartedTheWindow()
+    {
+        await using var api = await StartAsync(new LoggingApi());
+        await api.OpenAsync("yok");
+        await api.OpenAsync("yok", "198.51.100.9");
+        await api.OpenAsync("yok", "198.51.100.9");
+        api.Clock.Advance(TimeSpan.FromMinutes(1));
+
+        Assert.Equal(("InvalidLink", "198.51.100.9", 1), Events(api)[^1]);
+        Assert.NotEmpty(Records(api)[0].Scopes);
+        Assert.Empty(Records(api)[^1].Scopes);
+    }
+
     private static List<FakeLogRecord> Records(ApiFactory api) =>
         [.. api.Services.GetFakeLogCollector().GetSnapshot().Where(r => r.Id.Name == "SecurityEvent")];
 
@@ -130,6 +144,23 @@ public sealed class PublicAnomalyTests
         {
             base.ConfigureTestServices(services);
             services.AddLogging(b => b.AddFakeLogging());
+            services.AddSingleton<TimeProvider>(new ContextClock(Clock));
+        }
+    }
+
+    /// <summary>The fake clock, but its timers run in the context they were created in, as the system's do.</summary>
+    private sealed class ContextClock(TimeProvider clock) : TimeProvider
+    {
+        public override long TimestampFrequency => clock.TimestampFrequency;
+
+        public override DateTimeOffset GetUtcNow() => clock.GetUtcNow();
+
+        public override long GetTimestamp() => clock.GetTimestamp();
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            var context = ExecutionContext.Capture();
+            return clock.CreateTimer(context is null ? callback : s => ExecutionContext.Run(context, x => callback(x), s), state, dueTime, period);
         }
     }
 }

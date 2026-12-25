@@ -18,6 +18,7 @@ import { EndJobDialog } from './EndJobDialog'
 import { LineStatus } from './LineStatus'
 import { loadFailedText } from './LoadFailed'
 import { StaleNotice } from './StaleNotice'
+import { useKeptFocus } from './useKeptFocus'
 
 const t = strings.jobs
 const d = strings.jobDialogs
@@ -113,6 +114,7 @@ export function JobPlanPanel({ id, canWrite }: { id: string; canWrite: boolean }
   const mayCollect = canCollect(useMe().role)
   const query = useQuery({ queryKey: jobKeys.detail(id), queryFn: () => getJob(id), staleTime: 0 })
   const title = useRef<HTMLHeadingElement>(null)
+  useKeptFocus(title)
   const [dialog, setDialog] = useState<OpenDialog | null>(null)
 
   if (query.isPending)
@@ -127,7 +129,7 @@ export function JobPlanPanel({ id, canWrite }: { id: string; canWrite: boolean }
     // The dialog was about a job that is gone; the next read must not bring it back (B-40).
     if (dialog) setDialog(null)
     return (
-      <p id="plan-title" role="alert" className="panel-text">
+      <p id="plan-title" ref={title} role="alert" tabIndex={-1} className="panel-text">
         {query.error instanceof ApiError && query.error.status === 404
           ? t.notFound
           : loadFailedText(t.planFailed, query.error)}
