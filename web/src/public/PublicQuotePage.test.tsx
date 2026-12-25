@@ -19,7 +19,7 @@ afterEach(() => {
   window.history.replaceState(null, '', '/')
 })
 
-test('AC-4/S-3: the customer sees the last sent revision and nothing internal', async () => {
+test('AC-3/S-3: the customer sees the last sent revision and nothing internal', async () => {
   openLink()
 
   expect(
@@ -35,7 +35,7 @@ test('AC-4/S-3: the customer sees the last sent revision and nothing internal', 
   expect(document.title).toBe('Teklif TKF-2026-044')
 })
 
-test('AC-6/S-4/S-5: the customer confirms with a name and gets the record', async () => {
+test('AC-4/S-4/S-5: the customer confirms with a name and gets the record', async () => {
   const { user } = openLink()
   await user.click(await approveButton())
 
@@ -65,7 +65,7 @@ test('AC-6/S-4/S-5: the customer confirms with a name and gets the record', asyn
   ])
 })
 
-test('AC-6/S-4: a missing name is refused next to its field; going back keeps the typed name', async () => {
+test('AC-4/S-4: a missing name is refused next to its field; going back keeps the typed name', async () => {
   const { user } = openLink()
   await user.click(await approveButton())
   await user.click(screen.getByRole('button', { name: 'Onaylıyorum' }))
@@ -82,7 +82,7 @@ test('AC-6/S-4: a missing name is refused next to its field; going back keeps th
   expect(screen.getByRole('textbox', { name: 'Ad soyad' })).toHaveValue('Deniz')
 })
 
-test('AC-7: when a new revision was sent meanwhile, the page shows it and asks again', async () => {
+test('AC-5: when a new revision was sent meanwhile, the page shows it and asks again', async () => {
   const { user } = openLink()
   await user.click(await approveButton())
   backend.publicQuote = { ...samplePublicQuote(), revision: 1, amount: '455000.00' }
@@ -117,7 +117,7 @@ test.each([
   expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
 })
 
-test('AC-8/S-5: the link shows the record on a later visit', async () => {
+test('AC-4/S-5: the link shows the record on a later visit', async () => {
   openLink({
     state: 'Approved',
     approval: { name: 'Deniz Örnek', approvedAt: '2026-12-25T13:05:00Z' },
@@ -126,7 +126,7 @@ test('AC-8/S-5: the link shows the record on a later visit', async () => {
   expect(screen.queryByRole('button')).not.toBeInTheDocument()
 })
 
-test('AC-3/S-6: an unknown key and a missing key get the same answer', async () => {
+test('AC-2/S-6: an unknown key and a missing key get the same answer', async () => {
   const unknown = openLink({}, 'x'.repeat(43))
   expect(
     await screen.findByRole('heading', { name: 'Bağlantı geçersiz ya da süresi dolmuş' }),
@@ -153,7 +153,7 @@ test('S-6: opening another link in the same tab leaves the first quote', async (
   expect(screen.queryByText('₺480.000')).not.toBeInTheDocument()
 })
 
-test('AC-9/S-8: too many requests counts down on the button, then lets the customer retry', async () => {
+test('AC-7/S-8: too many requests counts down on the button, then lets the customer retry', async () => {
   vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
   backend.publicRetryAfter = 42
   const { user } = openLink()
@@ -175,7 +175,7 @@ test('AC-9/S-8: too many requests counts down on the button, then lets the custo
   expect(await approveButton()).toBeInTheDocument()
 })
 
-test('AC-9/S-8: a limit hit while approving keeps the typed name', async () => {
+test('AC-7/S-8: a limit hit while approving keeps the typed name', async () => {
   vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
   const { user } = openLink()
   await user.click(await approveButton())
@@ -204,7 +204,7 @@ test('a failed load offers a retry; a failed approval says so and changes nothin
   )
 })
 
-test('AC-10: the key goes to the API in the header only', async () => {
+test('AC-8: the key goes to the API in the header only', async () => {
   const seen: { url: string; authorization: string | null; body: string }[] = []
   server.events.on('request:start', ({ request }) => {
     void request

@@ -22,7 +22,7 @@ function sentQuote(changes: Partial<QuoteDetail> = {}) {
 
 const panel = () => screen.findByRole('region', { name: 'TKF-2026-001 — revizyon zinciri' })
 
-test('S-1: a new link is shown once, can be copied, and is forgotten when the dialog closes', async () => {
+test('AC-1/S-1: a new link is shown once, can be copied, and is forgotten when the dialog closes', async () => {
   sentQuote()
   signedInAs('Sales')
   const { user } = renderApp('/teklifler?teklif=q-1')
@@ -54,7 +54,7 @@ test('S-1: a new link is shown once, can be copied, and is forgotten when the di
   expect(renew).toHaveFocus()
 })
 
-test('S-1: when the browser refuses to copy, the link is selected to copy by hand', async () => {
+test('AC-1/S-1: when the browser refuses to copy, the link is selected to copy by hand', async () => {
   sentQuote()
   signedInAs('Sales')
   const { user } = renderApp('/teklifler?teklif=q-1')
@@ -71,7 +71,7 @@ test('S-1: when the browser refuses to copy, the link is selected to copy by han
   expect(input.selectionStart).toBe(0)
 })
 
-test('AC-3/S-2: the active link shows its dates and creator; it can be renewed and revoked', async () => {
+test('AC-2/S-2: the active link shows its dates and creator; it can be renewed and revoked', async () => {
   sentQuote({ approvalLink: activeLink })
   signedInAs('Sales')
   const { user } = renderApp('/teklifler?teklif=q-1')
@@ -96,7 +96,7 @@ test('AC-3/S-2: the active link shows its dates and creator; it can be renewed a
   expect(backend.calls).toContain('link-revoke q-1')
 })
 
-test('AC-2: a link is offered only for a sent quote that is still valid; an old one can still be revoked', async () => {
+test('AC-1: a link is offered only for a sent quote that is still valid; an old one can still be revoked', async () => {
   sentQuote({ status: 'InRevision', approvalLink: activeLink })
   signedInAs('Owner')
   const { user } = renderApp('/teklifler?teklif=q-1')
@@ -116,7 +116,7 @@ test('AC-2: a link is offered only for a sent quote that is still valid; an old 
   }
 })
 
-test('AC-2: Finance sees that a link is active but cannot change it', async () => {
+test('AC-1: Finance sees that a link is active but cannot change it', async () => {
   sentQuote({ approvalLink: activeLink })
   signedInAs('Finance')
   renderApp('/teklifler?teklif=q-1')
@@ -127,7 +127,7 @@ test('AC-2: Finance sees that a link is active but cannot change it', async () =
   expect(screen.queryByRole('button', { name: /bağlantı/i })).not.toBeInTheDocument()
 })
 
-test('AC-2: a refusal is shown with the server’s own reason', async () => {
+test('AC-1: a refusal is shown with the server’s own reason', async () => {
   sentQuote()
   server.use(
     http.post('*/api/quotes/:id/approval-link', () =>
