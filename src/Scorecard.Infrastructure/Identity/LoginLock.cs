@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Scorecard.Infrastructure.Persistence;
@@ -8,15 +6,15 @@ namespace Scorecard.Infrastructure.Identity;
 
 /// <summary>
 /// Lifts the sign-in lock when a user proves the account is theirs with a one-time link (spec 0010,
-/// R-5). The row stays, only its failures and lock are cleared: a parallel attempt still finds it.
+/// R-5). Only the failures and the lock are cleared: the row and its pending count stay,
+/// so the attempts in flight are still counted (spec 0011, R-3).
 /// </summary>
 internal sealed class LoginLock(ScorecardDbContext db, ILookupNormalizer normalizer)
 {
     /// <summary>True when a lock was still running.</summary>
     public async Task<bool> ReleaseAsync(string email, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        // The same key as LoginThrottle.Key (Known trap, H-2); PasswordResetTests fails if they drift apart.
-        var key = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(normalizer.NormalizeEmail(email) ?? string.Empty)));
+        var key = LoginThrottle.Key(normalizer, email);
         var lifted = await db.LoginThrottle.Where(e => e.EmailHash == key && e.LockedUntil > now)
             .ExecuteUpdateAsync(s => s.SetProperty(e => e.FailedCount, 0).SetProperty(e => e.LockedUntil, (DateTimeOffset?)null).SetProperty(e => e.UpdatedAt, now), cancellationToken)
             .ConfigureAwait(false);

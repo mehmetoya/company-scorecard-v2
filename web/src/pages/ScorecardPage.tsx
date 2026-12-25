@@ -27,6 +27,7 @@ function Loading() {
   )
 }
 
+// Every error the API writes carries a traceId; without one the server was not reached (spec 0011, S-1).
 function Failed({ traceId, onRetry }: { traceId: string | undefined; onRetry: () => void }) {
   return (
     <div role="alert" className="panel panel-center panel-error">
@@ -43,9 +44,15 @@ function Failed({ traceId, onRetry }: { traceId: string | undefined; onRetry: ()
         <path d="M20 12v10" />
         <path d="M20 27v1" />
       </svg>
-      <div className="panel-title-sm">{t.errorTitle}</div>
+      <div className="panel-title-sm">{traceId ? t.errorTitle : strings.unreachable.title}</div>
       <p className="panel-body">
-        {t.errorBody} {traceId && <code className="trace-id">{traceId}</code>}
+        {traceId ? (
+          <>
+            {t.errorBody} <code className="trace-id">{traceId}</code>
+          </>
+        ) : (
+          strings.unreachable.body
+        )}
       </p>
       <button type="button" className="button-primary" onClick={onRetry}>
         {t.retry}

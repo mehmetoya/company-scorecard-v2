@@ -1,10 +1,13 @@
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Scorecard.Api.IntegrationTests.Infrastructure;
+using Scorecard.Application.Identity;
 using Scorecard.Infrastructure.Identity;
+using Scorecard.Infrastructure.Persistence;
 
 namespace Scorecard.Api.IntegrationTests;
 
@@ -96,6 +99,23 @@ public sealed class PasswordResetTests : IAsyncLifetime
         }
 
         Assert.Equal(HttpStatusCode.OK, (await api.LoginAsync(Seed.BoreasSales, UserCalls.NewPassword)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Reset_KeepsCountingAttemptsInFlight()
+    {
+        var link = await ResetLinkAsync();
+        await api.LoginAsync(Seed.BoreasSales, "yanlis-parola-1");
+        await using var scope = api.Services.CreateAsyncScope();
+        var state = await scope.ServiceProvider.GetRequiredService<ILoginThrottle>().BeginAttemptAsync(Seed.BoreasSales, TestContext.Current.CancellationToken);
+
+        (await api.SetPasswordAsync(link.Key)).EnsureSuccessStatusCode();
+
+        // Spec 0011, R-3: the failure is forgotten, the open attempt still holds its slot.
+        var db = scope.ServiceProvider.GetRequiredService<ScorecardDbContext>();
+        var row = await db.LoginThrottle.AsNoTracking().SingleAsync(e => e.FailedCount > 0 || e.PendingCount > 0 || e.LockedUntil != null, TestContext.Current.CancellationToken);
+        Assert.Equal(LockState.Open, state);
+        Assert.Equal((0, 1, null), (row.FailedCount, row.PendingCount, row.LockedUntil));
     }
 
     private async Task<UserLinkDto> ResetLinkAsync()

@@ -16,11 +16,11 @@ public sealed class InviteUserCommandValidator : AbstractValidator<InviteUserCom
         RuleFor(c => c.DisplayName).Cascade(CascadeMode.Stop)
             .Must(n => !string.IsNullOrWhiteSpace(n)).WithMessage("Ad soyad girin.")
             .Must(n => n!.Trim().Length <= UserRules.NameMaxLength).WithMessage("Ad soyad en çok 200 karakter olabilir.")
-            .Must(n => UserRules.IsPlainText(n!)).WithMessage("Ad soyad geçersiz bir karakter içeriyor.")
+            .Must(n => LoginCommandValidator.IsUsable(n)).WithMessage("Ad soyad geçersiz bir karakter içeriyor.")
             .OverridePropertyName("displayName");
         RuleFor(c => c.Email).Cascade(CascadeMode.Stop)
             .Must(e => !string.IsNullOrWhiteSpace(e)).WithMessage("E-posta girin.")
-            .Must(e => e!.Trim().Length <= UserRules.EmailMaxLength && UserRules.LooksLikeEmail(e) && UserRules.IsPlainText(e)).WithMessage("Geçerli bir e-posta girin.")
+            .Must(e => e!.Trim().Length <= UserRules.EmailMaxLength && UserRules.LooksLikeEmail(e) && LoginCommandValidator.IsUsable(e)).WithMessage("Geçerli bir e-posta girin.")
             .OverridePropertyName("email");
         UserRules.RoleField(this, c => c.NewRole);
     }

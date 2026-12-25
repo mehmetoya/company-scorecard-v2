@@ -12,7 +12,7 @@ using Scorecard.Infrastructure.Persistence;
 namespace Scorecard.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(ScorecardDbContext))]
-    [Migration("20261225202521_UserManagement")]
+    [Migration("20261225205144_UserManagement")]
     partial class UserManagement
     {
         /// <inheritdoc />
@@ -628,6 +628,10 @@ namespace Scorecard.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset?>("LockedUntil")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("locked_until");
+
+                    b.Property<int>("PendingCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("pending_count");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")

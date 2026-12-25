@@ -66,9 +66,17 @@ Kesin patch sürümleri walking skeleton'da pinlenir. UI bileşen kütüphanesi 
 - EF ile oku-artır-kaydet sayacı eşzamanlı isteklerde artış kaybeder (kilit, kota, limit delinir) — sayaç tek koşullu `ExecuteUpdate(x => x + 1)` ile değişir, sınır aynı `WHERE`'de — from spec 0002 review (H-1).
 - Identity e-postayı `Normalize().ToUpperInvariant()` ile eşler; kendi anahtarını `ToLowerInvariant` ile üreten kod farklı bir eşdeğerlik kurar (`ſ`→`S` hesabı bulur, anahtar farklı) — e-posta anahtarı yalnız `ILookupNormalizer.NormalizeEmail` ile — from spec 0002 review (H-2).
 - Rezervasyon/sayaç deseninde kapanış adımı istek iptal token'ıyla çalışırsa, istemci bağlantıyı kesince yarım kalır (sayaç süresiz dolu) — rezervasyondan sonrası `CancellationToken.None` ile kapanır, kapanmayan rezervasyonun süre sınırı olur — from spec 0002 review round 2 (H-1).
-- Başarılı kapanış sayaç satırını siliyorsa, o anda süren paralel istek satırı bulamaz; "satır yok"u
-  "sınır dolu" saymak yanlış ret üretir — ret yalnız dolu/kilitli satır okunarak verilir, satır yoksa
-  yeniden denenir — from B-22.
+- Sayaç satırını silen başarılı kapanış, o anda süren paralel denemeleri de unutur: "satır yok"u "sınır
+  dolu" saymak yanlış ret üretir, yok saymak sınırı deler — başarı satırı silmez, hataları sıfırlar ve
+  yalnız kendi yerini bırakır; "kilitli" yanıtı yalnız kilitli satırdan verilir — from B-22, B-15.
+- Süren denemeyi hata sayan tek sayaç yanlış kilit üretir; bir durumu bitirip (kilit açma) yeri ayrı
+  ifadeyle ayırmak araya giren isteğe olayı kaybettirir — hata ve süren deneme ayrı kolonda, durum
+  geçişi ile ayırma tek `UPDATE`'te — from B-15.
+- Minimal API bozuk gövde ya da kimlikte Development'ta istisna atar (500), başka ortamlarda gövdesiz 400
+  döner — `RouteHandlerOptions.ThrowOnBadRequest` her ortamda kapalı, `code` `Program.cs`'te eklenir —
+  from B-21.
+- Tutardaki noktaları koşulsuz silmek "1.5"i 15, "120000.50"yi 12000050 yapar — nokta ancak
+  üçlü grup ayırıcısı yerindeyse kabul edilir, başka her nokta alan hatasıdır (`parseWholeLira`) — from B-23.
 - `ToLowerInvariant` Türkçe `I`/`İ`'yi yanlış katlar (`"İ"` olduğu gibi kalır, `"I"` → `i`):
   "ILGAZ" ile "ılgaz" farklı, "İZMİR" ile "izmir" farklı anahtar olur — Türkçe
   metin anahtarı (müşteri unvanı, arama) yalnız `TurkishText.Fold` ile (tr-TR kültürü, `Trim`),

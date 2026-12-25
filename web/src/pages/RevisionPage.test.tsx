@@ -109,3 +109,42 @@ test('AC-4: a closed quote takes no revision', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent('Bu teklife şu an revizyon eklenemez.')
   expect(screen.queryByRole('form')).not.toBeInTheDocument()
 })
+
+test.each([
+  ['1.5', 'Tutar kuruşsuz, tam lira olmalı.'],
+  ['120000.50', 'Tutar kuruşsuz, tam lira olmalı.'],
+  ['1.00.000', 'Tutar sayı olmalı.'],
+])('spec 0011 AC-7: "%s" is refused on the field and nothing is sent', async (typed, message) => {
+  signedInAs('Owner')
+  const { user } = renderApp('/teklifler/q-2/revizyon')
+  const form = await screen.findByRole('form', { name: 'Yeni revizyon: R1' })
+  const amount = within(form).getByLabelText('Tutar (₺, KDV hariç)')
+
+  await user.clear(amount)
+  await user.type(amount, typed)
+  fireEvent.change(within(form).getByLabelText('Geçerlilik tarihi'), {
+    target: { value: '2027-01-31' },
+  })
+  await user.click(within(form).getByRole('button', { name: 'Revizyonu kaydet' }))
+
+  expect(amount).toHaveAttribute('aria-invalid', 'true')
+  expect(amount).toHaveAccessibleDescription(message)
+  expect(backend.calls.some((c) => c.startsWith('revision'))).toBe(false)
+})
+
+test.each(['120.000', '120000'])('spec 0011 AC-7: "%s" is sent as 120000', async (typed) => {
+  signedInAs('Owner')
+  const { user } = renderApp('/teklifler/q-2/revizyon')
+  const form = await screen.findByRole('form', { name: 'Yeni revizyon: R1' })
+  const amount = within(form).getByLabelText('Tutar (₺, KDV hariç)')
+
+  await user.clear(amount)
+  await user.type(amount, typed)
+  fireEvent.change(within(form).getByLabelText('Geçerlilik tarihi'), {
+    target: { value: '2027-01-31' },
+  })
+  await user.click(within(form).getByRole('button', { name: 'Revizyonu kaydet' }))
+
+  await screen.findByRole('region', { name: 'TKF-2026-002 — revizyon zinciri' })
+  expect(backend.calls.find((c) => c.startsWith('revision'))).toContain('"amount":"120000"')
+})
