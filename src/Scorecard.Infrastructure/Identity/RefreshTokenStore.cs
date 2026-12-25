@@ -15,12 +15,12 @@ namespace Scorecard.Infrastructure.Identity;
 internal sealed class RefreshTokenStore(ScorecardDbContext db, IOptions<JwtOptions> options, LoginProtectionOptions protection, TimeProvider clock)
     : IRefreshTokenStore
 {
-    public async Task<IssuedToken?> CreateAsync(AuthenticatedUser user, CancellationToken cancellationToken)
+    public async Task<RefreshGrant?> CreateAsync(AuthenticatedUser user, CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow();
         var family = Guid.CreateVersion7(now);
         var added = await AddAsync(user, family, now.Add(options.Value.RefreshTokenLifetime), now, cancellationToken).ConfigureAwait(false);
-        return added?.Issued;
+        return added is { } first ? new RefreshGrant(first.Issued, family) : null;
     }
 
     public async Task<RotationResult> RotateAsync(string token, CancellationToken cancellationToken)
@@ -57,7 +57,7 @@ internal sealed class RefreshTokenStore(ScorecardDbContext db, IOptions<JwtOptio
                 await db.RefreshTokens.Where(t => t.Id == current.Id)
                     .ExecuteUpdateAsync(u => u.SetProperty(t => t.ReplacedById, nextId), cancellationToken).ConfigureAwait(false);
                 return await StillAliveAsync(current.FamilyId, now, cancellationToken).ConfigureAwait(false)
-                    ? new RotationResult(RotationStatus.Rotated, user, next)
+                    ? new RotationResult(RotationStatus.Rotated, user, new RefreshGrant(next, current.FamilyId))
                     : RotationResult.Expired;
             }
 
@@ -76,7 +76,7 @@ internal sealed class RefreshTokenStore(ScorecardDbContext db, IOptions<JwtOptio
 
             var sibling = added.Issued;
             return await StillAliveAsync(current.FamilyId, now, cancellationToken).ConfigureAwait(false)
-                ? new RotationResult(RotationStatus.Rotated, user, sibling)
+                ? new RotationResult(RotationStatus.Rotated, user, new RefreshGrant(sibling, current.FamilyId))
                 : RotationResult.Expired;
         }
 
@@ -114,6 +114,10 @@ internal sealed class RefreshTokenStore(ScorecardDbContext db, IOptions<JwtOptio
     private Task<int> RevokeFamilyByIdAsync(Guid family, DateTimeOffset now, CancellationToken cancellationToken) =>
         db.RefreshTokens.Where(t => t.FamilyId == family && t.RevokedAt == null)
             .ExecuteUpdateAsync(u => u.SetProperty(t => t.RevokedAt, now), cancellationToken);
+
+    /// <summary>Whether the sign-in still lives: not signed out, no reuse detected, not past its 14 days.</summary>
+    internal static Task<bool> IsAliveAsync(ScorecardDbContext db, Guid family, Guid userId, DateTimeOffset now, CancellationToken cancellationToken) =>
+        db.RefreshTokens.AnyAsync(t => t.FamilyId == family && t.UserId == userId && t.RevokedAt == null && t.ExpiresAt > now, cancellationToken);
 
     /// <summary>
     /// Ends every session of a user. Call it in the transaction that changed the user's

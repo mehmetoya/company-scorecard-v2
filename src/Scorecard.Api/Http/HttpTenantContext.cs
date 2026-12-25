@@ -25,6 +25,9 @@ internal sealed class HttpTenantContext(IHttpContextAccessor accessor, LinkTenan
     /// <summary>Null for a link's request: a key is no session (spec 0010, R-20).</summary>
     public string? SessionHash => SignedIn ? accessor.HttpContext!.User.FindFirst(ScorecardClaims.Session)?.Value : null;
 
+    /// <summary>Null for a link's request, as above.</summary>
+    public Guid? FamilyId => ReadGuid(ScorecardClaims.Family) is var family && family != Guid.Empty ? family : null;
+
     private Guid ReadGuid(string claim) =>
         SignedIn && Guid.TryParse(accessor.HttpContext!.User.FindFirst(claim)?.Value, out var id) ? id : Guid.Empty;
 }

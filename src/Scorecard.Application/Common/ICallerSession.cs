@@ -1,14 +1,18 @@
 namespace Scorecard.Application.Common;
 
 /// <summary>
-/// Whether the caller's access token is older than the moment all sessions of the user last ended
-/// together: a role change, closing the account or a new password. The token outlives that by up to
-/// 15 minutes; a write that must not be made after it compares this with the database (spec 0010,
-/// plan R-20). The value is the same for every session of the user: signing out of one session, or
-/// a detected refresh reuse, does not change it (B-39).
+/// The session the caller's access token came from. The token outlives the session's end by up to 15
+/// minutes; a write that must not be made after it compares both values with the database (spec 0010,
+/// plan R-20).
 /// </summary>
 public interface ICallerSession
 {
-    /// <summary>Null when the token does not say; that never matches.</summary>
+    /// <summary>
+    /// Changes when all sessions of the user end together: a role change, closing the account or a new
+    /// password. Null when the token does not say; that never matches.
+    /// </summary>
     string? SessionHash { get; }
+
+    /// <summary>The one sign-in: it ends alone with a sign-out or a detected refresh reuse (B-39). Null as above.</summary>
+    Guid? FamilyId { get; }
 }

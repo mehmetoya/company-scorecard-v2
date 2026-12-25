@@ -7,6 +7,9 @@ public sealed record AuthenticatedUser(Guid UserId, Guid TenantId, Role Role, st
 
 public sealed record IssuedToken(string Value, DateTimeOffset ExpiresAt);
 
+/// <summary>A refresh token and the family (one sign-in) it belongs to; the access token names the same family (B-39).</summary>
+public sealed record RefreshGrant(IssuedToken Token, Guid FamilyId);
+
 /// <summary>Credential check. Unknown e-mail and wrong password are indistinguishable (R-3).</summary>
 public interface IIdentityService
 {
@@ -18,7 +21,7 @@ public interface IIdentityService
 
 public interface IAccessTokenIssuer
 {
-    IssuedToken Issue(AuthenticatedUser user);
+    IssuedToken Issue(AuthenticatedUser user, Guid familyId);
 }
 
 /// <summary>
@@ -29,7 +32,7 @@ public interface IAccessTokenIssuer
 public interface IRefreshTokenStore
 {
     /// <summary>Null when the user was closed or changed role or password since the credentials were checked.</summary>
-    Task<IssuedToken?> CreateAsync(AuthenticatedUser user, CancellationToken cancellationToken);
+    Task<RefreshGrant?> CreateAsync(AuthenticatedUser user, CancellationToken cancellationToken);
 
     Task<RotationResult> RotateAsync(string token, CancellationToken cancellationToken);
 
@@ -43,8 +46,8 @@ public enum RotationStatus
     ReuseDetected,
 }
 
-/// <summary><see cref="User"/> is set for Rotated and ReuseDetected; <see cref="Token"/> only for Rotated.</summary>
-public sealed record RotationResult(RotationStatus Status, AuthenticatedUser? User, IssuedToken? Token)
+/// <summary><see cref="User"/> is set for Rotated and ReuseDetected; <see cref="Grant"/> only for Rotated.</summary>
+public sealed record RotationResult(RotationStatus Status, AuthenticatedUser? User, RefreshGrant? Grant)
 {
     public static readonly RotationResult Expired = new(RotationStatus.Expired, null, null);
 }

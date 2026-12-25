@@ -23,8 +23,8 @@ public sealed class RefreshCommandHandler(IRefreshTokenStore refreshTokens, IAcc
         var rotation = await refreshTokens.RotateAsync(command.RefreshToken, cancellationToken).ConfigureAwait(false);
         switch (rotation.Status)
         {
-            case RotationStatus.Rotated when rotation.User is not null && rotation.Token is not null:
-                return Result<RefreshResult>.Ok(new RefreshResult(accessTokens.Issue(rotation.User), rotation.Token));
+            case RotationStatus.Rotated when rotation.User is not null && rotation.Grant is not null:
+                return Result<RefreshResult>.Ok(new RefreshResult(accessTokens.Issue(rotation.User, rotation.Grant.FamilyId), rotation.Grant.Token));
             case RotationStatus.ReuseDetected:
                 events.Record(SecurityEventKind.RefreshReuseDetected, rotation.User?.TenantId, rotation.User?.UserId);
                 return Result<RefreshResult>.Fail(SessionExpired);

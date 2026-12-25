@@ -16,11 +16,14 @@ public static class ScorecardClaims
 
     /// <summary>A hash of the user's security stamp when the token was issued: it changes when the sessions end (spec 0010).</summary>
     public const string Session = "ses";
+
+    /// <summary>The refresh token family, one sign-in, the token came from (B-39). An id, not a key: it opens nothing.</summary>
+    public const string Family = "fam";
 }
 
 public sealed class AccessTokenIssuer(IOptions<JwtOptions> options, TimeProvider clock) : IAccessTokenIssuer
 {
-    public IssuedToken Issue(AuthenticatedUser user)
+    public IssuedToken Issue(AuthenticatedUser user, Guid familyId)
     {
         var o = options.Value;
         var now = clock.GetUtcNow();
@@ -38,6 +41,7 @@ public sealed class AccessTokenIssuer(IOptions<JwtOptions> options, TimeProvider
                 new Claim(ScorecardClaims.Tenant, user.TenantId.ToString()),
                 new Claim(ScorecardClaims.Role, user.Role.ToString()),
                 new Claim(ScorecardClaims.Session, SessionHash(user.SessionStamp)),
+                new Claim(ScorecardClaims.Family, familyId.ToString()),
             ]),
             SigningCredentials = new SigningCredentials(SigningKey(o), SecurityAlgorithms.HmacSha256),
         });
