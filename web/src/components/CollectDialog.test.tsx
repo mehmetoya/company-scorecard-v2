@@ -147,4 +147,16 @@ test('AC-6: a job changed meanwhile is not collected; the dialog says why', asyn
     await screen.findByText('İş bu arada değişti; sayfayı yenileyip tekrar deneyin.'),
   ).toBeInTheDocument()
   expect(backend.jobs[1]?.lines.every((line) => line.status === 'Waiting')).toBe(true)
+  expect(date()).toHaveFocus()
+
+  // The lines were read again behind the dialog, so opening it anew needs no page reload.
+  await user.click(screen.getByRole('button', { name: 'Vazgeç' }))
+  await user.click(
+    screen.getByRole('button', { name: 'Tahsil edildi: İŞ-005, Kasım 2026, ₺10.000' }),
+  )
+  await user.click(save())
+  await waitFor(() => {
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+  expect(collectCalls().at(-1)).toContain('"version":2')
 })

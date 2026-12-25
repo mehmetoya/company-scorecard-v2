@@ -1,6 +1,8 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useRef, useState, type FormEvent } from 'react'
 import { ApiError } from '../api/client'
 import { collectLine } from '../api/collections'
+import { jobKeys } from '../api/jobs'
 import type { JobDetail, Money } from '../api/types'
 import { formatMoney } from '../lib/format'
 import { amountToInput, fromKurus, parseKurus, toKurus } from '../lib/money'
@@ -45,6 +47,9 @@ export function CollectDialog({
   const amountInput = useRef<HTMLInputElement>(null)
   const noteInput = useRef<HTMLTextAreaElement>(null)
   const { dialogProps, dismiss, leave } = useModalDialog(date, onClose)
+  const queryClient = useQueryClient()
+  // The version the person saw: lines read again behind the dialog do not slip a newer one in.
+  const [version] = useState(line.jobVersion)
   const [collectedOn, setCollectedOn] = useState(today)
   const [amount, setAmount] = useState(amountToInput(line.amount))
   const [note, setNote] = useState('')
@@ -81,7 +86,7 @@ export function CollectDialog({
     setBusy(true)
     try {
       const job = await collectLine(line.jobId, line.lineId, {
-        version: line.jobVersion,
+        version,
         collectedOn,
         amount: parsed.wire,
         note: note.trim() || null,
@@ -95,9 +100,12 @@ export function CollectDialog({
         const message = refused?.fields[field]?.[0]
         if (message) found[field] = message
       }
-      if (!show(found))
-        setFailure(refused?.status === 409 ? (refused.detail ?? t.failed) : t.failed)
       setBusy(false)
+      if (show(found)) return
+      setFailure(refused?.status === 409 ? (refused.detail ?? t.failed) : t.failed)
+      // The disabled button lost the focus; after a conflict the lines behind the dialog are old.
+      date.current?.focus()
+      if (refused?.status === 409) void queryClient.invalidateQueries({ queryKey: jobKeys.all })
     }
   }
 

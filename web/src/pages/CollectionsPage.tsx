@@ -207,7 +207,8 @@ export function CollectionsPage() {
           }}
           onClose={() => {
             setOpen(null)
-            open.trigger.focus()
+            // The line may have left the list meanwhile, and its button with it.
+            ;(open.trigger.isConnected ? open.trigger : title.current)?.focus()
           }}
         />
       )}
