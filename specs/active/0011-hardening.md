@@ -1,6 +1,6 @@
 # Spec 0011 — Sertleştirme paketi (B-11, B-14…B-19, B-21, B-23)
 
-- Status: Approved
+- Status: In progress
 - Mode: lite
 - Plan: `specs/plans/0011-plan.md`
 - Self-critique: done
