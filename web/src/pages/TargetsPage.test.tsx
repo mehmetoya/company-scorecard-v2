@@ -308,6 +308,36 @@ test('saving keeps the focus on Kaydet and cannot be sent twice', async () => {
   expect(saves).toHaveLength(1)
 })
 
+test('AC-1: Kaydet sends nothing while the chosen year is still loading', async () => {
+  let answer = () => {}
+  const held = new Promise<void>((resolve) => (answer = resolve))
+  let started = 0
+  server.use(
+    http.get('*/api/targets', async ({ request }) => {
+      if (new URL(request.url).searchParams.get('year') !== '2027') return undefined
+      started += 1
+      await held
+      return HttpResponse.json(targetYear(2027))
+    }),
+  )
+  const { user } = await open()
+
+  await user.selectOptions(screen.getByLabelText('Mali yıl'), '2027')
+  await waitFor(() => expect(started).toBe(1))
+  // The table still shows 2026; saving now would store the year the Owner has just left.
+  await user.click(save())
+  await delay(50)
+  expect(sent()).toHaveLength(0)
+  expect(save()).toHaveAttribute('aria-disabled', 'true')
+
+  answer()
+  await waitFor(() => expect(save()).not.toHaveAttribute('aria-disabled'))
+  await user.click(save())
+  expect(await screen.findByText('Hedefler kaydedildi.')).toBeInTheDocument()
+  expect(sent()).toHaveLength(1)
+  expect(sent()[0]).toContain('"year":2027')
+})
+
 test('AC-2: a fiscal year from April names the calendar year of each month', async () => {
   server.use(
     http.get('*/api/targets', () =>
