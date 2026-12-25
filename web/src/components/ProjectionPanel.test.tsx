@@ -122,3 +122,31 @@ test('a failed projection leaves the scorecard readable and can be asked again',
   expect(await screen.findByRole('table')).toBeInTheDocument()
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })
+
+test('coming back to the scorecard never shows the projection of the last visit', async () => {
+  let visits = 0
+  let answerAgain = () => {}
+  const held = new Promise<void>((resolve) => {
+    answerAgain = resolve
+  })
+  server.use(
+    http.get('*/api/scorecard/projection', async () => {
+      visits += 1
+      if (visits === 1) return HttpResponse.json({ ...emptyProjection, overdue: '111.00' })
+      await held
+      return HttpResponse.json({ ...emptyProjection, overdue: '222.00' })
+    }),
+  )
+  signedInAs('Owner')
+  const { user } = renderApp('/')
+  expect(await screen.findByText('₺111,00')).toBeInTheDocument()
+
+  await user.click(screen.getByRole('link', { name: 'Giderler' }))
+  await screen.findByRole('table', { name: 'Aralık 2026 giderleri' })
+  await user.click(screen.getByRole('link', { name: 'Karne' }))
+
+  expect(await screen.findByText('Projeksiyon yükleniyor…')).toBeInTheDocument()
+  expect(screen.queryByText('₺111,00')).not.toBeInTheDocument()
+  answerAgain()
+  expect(await screen.findByText('₺222,00')).toBeInTheDocument()
+})

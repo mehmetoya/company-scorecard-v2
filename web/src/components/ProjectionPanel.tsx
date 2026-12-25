@@ -76,7 +76,13 @@ function ProjectionTable({ data }: { data: ProjectionSummary }) {
 
 /** S-8 (spec 0008, R-5): the 12 months ahead. Its own query: a failure here leaves the scorecard readable. */
 export function ProjectionPanel() {
-  const query = useQuery({ queryKey: projectionKey, queryFn: getProjection })
+  const query = useQuery({
+    queryKey: projectionKey,
+    queryFn: getProjection,
+    // Jobs and expenses change it: like the scorecard's own figures, every visit reads it again.
+    staleTime: 0,
+    gcTime: 0,
+  })
   if (query.isPending)
     return (
       <p role="status" className="small muted">
