@@ -45,7 +45,7 @@ public sealed class PublicApprovalTests(PublicApi api) : IClassFixture<PublicApi
         var quote = await sales.SentAsync(api);
         var link = await sales.NewLinkAsync(quote.Id);
 
-        foreach (var name in new[] { null, "", "   ", new string('a', 201) })
+        foreach (var name in new[] { null, "", "   ", new string('a', 201), "Deniz\0Örnek", "Deniz\nÖrnek", "Deniz\u001b[2JÖrnek", "Deniz\u0085Örnek", "Deniz\uFFFEÖrnek" })
         {
             var refused = await api.ApproveAsync(link.Key, 0, name);
             Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);

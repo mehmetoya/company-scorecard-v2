@@ -22,8 +22,15 @@ public sealed class ApprovePublicQuoteCommandValidator : AbstractValidator<Appro
         RuleFor(c => c.Name).Cascade(CascadeMode.Stop)
             .Must(n => !string.IsNullOrWhiteSpace(n)).WithMessage("Ad soyad girin.")
             .Must(n => n!.Trim().Length <= QuoteApproval.NameMaxLength).WithMessage("Ad soyad en çok 200 karakter olabilir.")
+            .Must(n => IsPrintable(n!.Trim())).WithMessage("Ad soyad geçersiz karakter içeriyor.")
             .OverridePropertyName("name");
     }
+
+    /// <summary>
+    /// The approval record can never be corrected, so a name that breaks a line, a screen or the database
+    /// is refused first. The same characters as in the sign-in's e-mail (spec 0011).
+    /// </summary>
+    private static bool IsPrintable(string name) => !name.Any(c => char.IsControl(c) || c == '\uFFFE');
 }
 
 public sealed class ApprovePublicQuoteCommandHandler(IPublicQuoteStore store, IPublicQuoteLimits limits, ICurrentOrganization organization, IWonQuoteJobs jobs, TimeProvider clock)
