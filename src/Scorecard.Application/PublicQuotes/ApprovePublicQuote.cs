@@ -23,7 +23,8 @@ public sealed class ApprovePublicQuoteCommandValidator : AbstractValidator<Appro
         RuleFor(c => c.Name).Cascade(CascadeMode.Stop)
             .Must(n => !string.IsNullOrWhiteSpace(n)).WithMessage("Ad soyad girin.")
             .Must(n => n!.Trim().Length <= QuoteApproval.NameMaxLength).WithMessage("Ad soyad en çok 200 karakter olabilir.")
-            .Must(n => InputText.IsPrintable(n!.Trim())).WithMessage("Ad soyad geçersiz karakter içeriyor.")
+            .Must(n => InputText.IsPrintable(n!.Trim()) && !InputText.TurnsText(n)).WithMessage("Ad soyad geçersiz karakter içeriyor.")
+            .Must(n => InputText.ShowsALetter(n!)).WithMessage("Ad soyad en az bir harf içermeli.")
             .OverridePropertyName("name");
     }
 }

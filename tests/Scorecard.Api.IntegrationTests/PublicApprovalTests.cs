@@ -57,6 +57,51 @@ public sealed class PublicApprovalTests(PublicApi api) : IClassFixture<PublicApi
         Assert.Equal(200, (await (await api.ApproveAsync(link.Key, 0, new string('a', 200))).ReadPublicAsync()).Approval!.Name.Length);
     }
 
+    /// <summary>The record is permanent: it must show who approved, and show it in the order it was typed.</summary>
+    [Theory]
+    [InlineData("\u200B")]
+    [InlineData("\u200B \u2060\uFEFF")]
+    [InlineData("\u3164")]
+    [InlineData("\uFFA0\u115F\u1160")]
+    [InlineData("12345")]
+    [InlineData("-.'")]
+    [InlineData("\u0301")]
+    [InlineData("Deniz\u202EkenrÖ")]
+    [InlineData("Deniz\u202A\u202C Örnek")]
+    [InlineData("\u2066Deniz\u2069 Örnek")]
+    [InlineData("Deniz\u200E Örnek")]
+    [InlineData("Deniz\u200F Örnek")]
+    [InlineData("Deniz\u061C Örnek")]
+    public async Task NameThatShowsNobody_OrTurnsTheText_IsRefused(string name)
+    {
+        var sales = await api.SignedInClientAsync(Seed.BoreasSales);
+        var quote = await sales.SentAsync(api);
+
+        var refused = await api.ApproveAsync((await sales.NewLinkAsync(quote.Id)).Key, 0, name);
+
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        Assert.Equal(["name"], (await refused.FieldErrorsAsync()).Keys);
+        Assert.Equal((0, 0), await CountsAsync(quote.Id));
+    }
+
+    [Theory]
+    [InlineData("Seán O'Brien")]
+    [InlineData("D’Angelo Ş. Öztürk-Işık")]
+    [InlineData("M. A. Çağrı Jr.")]
+    [InlineData("Zoe\u0308 I\u0307pek")]
+    [InlineData("李小龍")]
+    [InlineData("محمد علی\u200Cپور")]
+    [InlineData("\U00020BB7野 家")]
+    public async Task RealName_IsRecordedAsTyped(string name)
+    {
+        var sales = await api.SignedInClientAsync(Seed.BoreasSales);
+        var quote = await sales.SentAsync(api);
+
+        var approved = await (await api.ApproveAsync((await sales.NewLinkAsync(quote.Id)).Key, 0, name)).ReadPublicAsync();
+
+        Assert.Equal(name, approved.Approval!.Name);
+    }
+
     [Fact]
     public async Task SecondApproval_IsRefused_OneJob()
     {

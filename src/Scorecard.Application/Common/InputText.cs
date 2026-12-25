@@ -1,6 +1,8 @@
+using System.Text;
+
 namespace Scorecard.Application.Common;
 
-/// <summary>What every text typed by an anonymous visitor has to pass: the sign-in's e-mail and the approver's name.</summary>
+/// <summary>Rules for text an anonymous visitor types: the sign-in's e-mail and the approver's name.</summary>
 public static class InputText
 {
     /// <summary>
@@ -8,4 +10,15 @@ public static class InputText
     /// screen that shows it. U+FFFE cannot be normalized. Spaces around the text are the caller's to trim.
     /// </summary>
     public static bool IsPrintable(string text) => !text.Any(c => char.IsControl(c) || c == '\uFFFE');
+
+    /// <summary>
+    /// Characters that turn the direction of the text around them, so that it reads as something else than
+    /// was typed: Unicode's Bidi_Control set.
+    /// </summary>
+    public static bool TurnsText(string text) =>
+        text.Any(c => c is '\u061C' or '\u200E' or '\u200F' or (>= '\u202A' and <= '\u202E') or (>= '\u2066' and <= '\u2069'));
+
+    /// <summary>At least one letter of any script that can be seen; the four Hangul fillers are letters without a shape.</summary>
+    public static bool ShowsALetter(string text) =>
+        text.EnumerateRunes().Any(r => Rune.IsLetter(r) && r.Value is not (0x115F or 0x1160 or 0x3164 or 0xFFA0));
 }

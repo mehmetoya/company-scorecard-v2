@@ -131,7 +131,8 @@ aktivite, pazarlama yok) ve muhasebe programı değildir (fatura, KDV, resmi def
   bağlantı olur: yenisi eskisini iptal eder. İptal her durumda yapılabilir. Bağlantı teklifin sürümünü değiştirmez.
 - **Müşteri ne görür:** son gönderilen revizyonu. Hazırlanan yeni revizyonun varlığı söylenir, içeriği gösterilmez.
 - **Onay:** yalnız GÖNDERİLDİ, süresi geçmemiş teklifte ve müşterinin gördüğü revizyon hâlâ geçerliyken alınır; REVİZYONDA,
-  süresi geçmiş ya da kapalı teklifte nedeni gösterilir. Ad soyad zorunludur (en çok 200 karakter, denetim karakteri içeremez).
+  süresi geçmiş ya da kapalı teklifte nedeni gösterilir. Ad soyad zorunludur (en çok 200 karakter, en az bir harf; denetim karakteri ve yazı yönünü
+  değiştiren karakter içeremez).
 - **Sonuç:** teklif KAZANILDI olur ve işi varsayılan planla (tek seferlik, içinde bulunulan ay) aynı kayıtta açılır; biri
   kaydolmazsa hiçbiri kaydolmaz. Sahip planı sonra düzenler. Bir teklifin en çok bir onayı olur.
 - **Sonrası:** bağlantı süresi dolana ya da iptal edilene kadar onay kaydını gösterir, bir daha onay almaz.
