@@ -4,11 +4,15 @@ using Scorecard.Application.Jobs;
 using Scorecard.Domain.Common;
 using Scorecard.Domain.Jobs;
 using Scorecard.Domain.Quotes;
+using Scorecard.Infrastructure.Identity;
 
 namespace Scorecard.Infrastructure.Persistence;
 
-/// <summary>Jobs and their plans through the tenant filter only.</summary>
-internal sealed class JobStore(ScorecardDbContext db) : IJobStore
+/// <summary>
+/// Jobs and their plans through the tenant filter only. Lines of one month list the remainder of a split
+/// after the line it was split from (BR-13).
+/// </summary>
+internal sealed class JobStore(ScorecardDbContext db, UserDirectory users) : IJobStore
 {
     /// <summary>One job per quote (spec 0005, R-2); named so its violation is told from any other.</summary>
     internal const string OneJobPerQuoteIndex = "ix_jobs_tenant_id_quote_id";
@@ -63,7 +67,7 @@ internal sealed class JobStore(ScorecardDbContext db) : IJobStore
     public Task<Job?> FindAsync(Guid id, CancellationToken cancellationToken) =>
         db.Jobs.Include(j => j.Lines).FirstOrDefaultAsync(j => j.Id == id, cancellationToken);
 
-    public async Task<JobDetail?> DetailAsync(Guid id, CancellationToken cancellationToken)
+    public async Task<JobDetail?> DetailAsync(Guid id, DateOnly today, CancellationToken cancellationToken)
     {
         var job = await db.Jobs.AsNoTracking().Include(j => j.Lines).FirstOrDefaultAsync(j => j.Id == id, cancellationToken).ConfigureAwait(false);
         if (job is null)
@@ -75,6 +79,7 @@ internal sealed class JobStore(ScorecardDbContext db) : IJobStore
         var quote = job.QuoteId is { } quoteId
             ? await db.Quotes.Where(q => q.Id == quoteId).Select(q => q.Number).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false)
             : null;
+        var names = await users.NamesAsync([.. job.Lines.Select(l => l.CollectedBy).OfType<Guid>().Distinct()], cancellationToken).ConfigureAwait(false);
         return new JobDetail(
             job.Id,
             job.Number,
@@ -93,7 +98,54 @@ internal sealed class JobStore(ScorecardDbContext db) : IJobStore
             job.Status,
             job.PlanTotal,
             job.Version,
-            [.. job.Lines.OrderBy(l => l.Period).ThenBy(l => l.Id).Select(l => new JobLineView(l.Id, l.Period.ToString(), l.Amount, l.Status))]);
+            today,
+            [.. job.Lines.OrderBy(l => l.Period).ThenBy(l => l.SplitFromId is not null).ThenBy(l => l.Id).Select(l => new JobLineView(
+                l.Id,
+                l.Period.ToString(),
+                l.Amount,
+                l.Status,
+                RevenueLine.DaysOverdue(job.Status, l.Status, l.Period, today),
+                l.CollectedOn,
+                l.CollectedBy is { } by ? names.GetValueOrDefault(by) : null,
+                l.CollectionNote,
+                l.SplitFromId is not null))]);
+    }
+
+    public async Task<IReadOnlyList<CollectionItem>> CollectionsAsync(CollectionView view, DateOnly today, CancellationToken cancellationToken)
+    {
+        var month = new Period(today.Year, today.Month);
+        var rows = from l in db.RevenueLines.AsNoTracking()
+                   join j in db.Jobs on l.JobId equals j.Id
+                   join c in db.Customers on j.CustomerId equals c.Id
+                   select new { Line = l, Job = j, Customer = c };
+        rows = view switch
+        {
+            CollectionView.Collected => rows.Where(r => r.Line.Status == RevenueLineStatus.Collected)
+                .OrderByDescending(r => r.Line.CollectedOn).ThenByDescending(r => r.Job.Sequence).ThenBy(r => r.Line.SplitFromId != null).ThenBy(r => r.Line.Id),
+            _ => rows.Where(r => r.Line.Status == RevenueLineStatus.Waiting && r.Job.Status == JobStatus.Active)
+                .Where(r => view == CollectionView.Overdue ? r.Line.Period < month : view == CollectionView.ThisMonth ? r.Line.Period == month : r.Line.Period > month)
+                .OrderBy(r => r.Line.Period).ThenBy(r => r.Job.Sequence).ThenBy(r => r.Line.SplitFromId != null).ThenBy(r => r.Line.Id),
+        };
+        var list = await rows
+            .Select(r => new { r.Line, JobId = r.Job.Id, r.Job.Number, r.Job.Title, r.Job.Status, r.Job.Version, Customer = r.Customer.Title })
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        var names = await users.NamesAsync([.. list.Select(r => r.Line.CollectedBy).OfType<Guid>().Distinct()], cancellationToken).ConfigureAwait(false);
+        return [.. list.Select(r => new CollectionItem(
+            r.JobId,
+            r.Number,
+            r.Title,
+            r.Customer,
+            r.Version,
+            r.Line.Id,
+            r.Line.Period.ToString(),
+            r.Line.Amount,
+            r.Line.Status,
+            RevenueLine.DaysOverdue(r.Status, r.Line.Status, r.Line.Period, today),
+            r.Line.CollectedOn,
+            r.Line.CollectedBy is { } by ? names.GetValueOrDefault(by) : null,
+            r.Line.CollectionNote,
+            r.Line.SplitFromId is not null))];
     }
 
     public void Add(Job job) => db.Jobs.Add(job);

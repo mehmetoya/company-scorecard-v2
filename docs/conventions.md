@@ -105,6 +105,11 @@ Kesin patch sürümleri walking skeleton'da pinlenir. UI bileşen kütüphanesi 
 - Yalnız alt satırları değişen bir kayıtta EF üst satırı `UPDATE` etmez ve `xmin` denetlenmez; saat ilerlemediyse
   `UpdatedAt` ataması da değişiklik sayılmaz — sürüm taşıyan satırda `IsModified = true` açıkça verilir — from
   spec 0007 build.
+- Aynı milisaniyede üretilen iki UUID v7'nin sırası rastgeledir; "kimliğe göre sırala" sabit saatli testte ara sıra
+  kırmızı olur — anlamlı bir alana göre sıralanır (bölünmede önce asıl satır, sonra kalanı), kimlik yalnız son
+  ayırıcıdır — from spec 0006 build.
+- `new DateOnly(yıl, ay, gün)` kısa ayda atar (31 Ocak başlangıçlı aylık gider, Şubat) — tekrarın günü
+  `Math.Min(gün, DaysInMonth)` ile bulunur, ay karşılaştırması `Period` ile yapılır — from spec 0008 build.
 - Birden çok satıra bakan kural ("en az bir etkin Sahip") iki paralel istekte delinir: her istek ayrı
   satırı yazar, ikisi de "bir tane daha var" sayar (yazma çarpıklığı) — önce ortak satır (kurum)
   kilitlenir, sayım kilidin içinde yapılır; kilit sırası `docs/architecture.md`'de — from spec 0010 build.

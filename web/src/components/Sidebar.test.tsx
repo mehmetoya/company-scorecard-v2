@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react'
 import { renderApp, signedInAs } from '../test/renderApp'
 
-test('AC-6/R-9, spec 0003 AC-7, spec 0005 AC-7, spec 0007 AC-5, spec 0010 AC-1: the owner sees seven items; all but Giderler are links', async () => {
+test('AC-6/R-9, spec 0003 AC-7, spec 0005 AC-7, spec 0007 AC-5, spec 0008 AC-6, spec 0010 AC-1: the owner sees seven items, all of them links', async () => {
   signedInAs('Owner')
   renderApp('/')
 
@@ -14,7 +14,7 @@ test('AC-6/R-9, spec 0003 AC-7, spec 0005 AC-7, spec 0007 AC-5, spec 0010 AC-1: 
     'Teklif Hattı',
     'Müşteriler',
     'İşler ve Gelir',
-    'Giderler yakında',
+    'Giderler',
     'Hedefler',
     'Ayarlar',
   ])
@@ -31,12 +31,10 @@ test('AC-6/R-9, spec 0003 AC-7, spec 0005 AC-7, spec 0007 AC-5, spec 0010 AC-1: 
     'href',
     '/isler',
   )
+  expect(within(nav).getByRole('link', { name: 'Giderler' })).toHaveAttribute('href', '/giderler')
   expect(within(nav).getByRole('link', { name: 'Hedefler' })).toHaveAttribute('href', '/hedefler')
   expect(within(nav).getByRole('link', { name: 'Ayarlar' })).toHaveAttribute('href', '/ayarlar')
-  for (const name of ['Giderler']) {
-    const item = within(nav).getByRole('button', { name: `${name} yakında` })
-    expect(item).toBeDisabled()
-  }
+  expect(within(nav).queryByRole('button')).not.toBeInTheDocument()
   expect(within(nav).getByText(/Boreas Mühendislik A\.Ş\./)).toBeInTheDocument()
 })
 
@@ -68,3 +66,28 @@ test.each([
     expect(within(nav).queryByText(/Hedefler/)).not.toBeInTheDocument()
   },
 )
+
+test.each([
+  ['/', 'Karne'],
+  ['/teklifler', 'Teklif Hattı'],
+  ['/teklifler/yeni', 'Teklif Hattı'],
+  ['/musteriler', 'Müşteriler'],
+  ['/isler', 'İşler ve Gelir'],
+  ['/isler/yeni', 'İşler ve Gelir'],
+  ['/isler/tahsilat', 'İşler ve Gelir'],
+  ['/isler/j-4/plan', 'İşler ve Gelir'],
+  ['/giderler', 'Giderler'],
+  ['/giderler/yeni', 'Giderler'],
+  ['/giderler/e-1/duzenle', 'Giderler'],
+])('on %s the menu marks %s, and only it', async (path, name) => {
+  signedInAs('Owner')
+  renderApp(path)
+
+  const nav = await screen.findByRole('navigation', { name: 'Ana menü' })
+  expect(
+    within(nav)
+      .getAllByRole('link')
+      .filter((link) => link.getAttribute('aria-current') === 'page')
+      .map((link) => link.textContent),
+  ).toEqual([name])
+})

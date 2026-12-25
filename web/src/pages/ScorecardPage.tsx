@@ -3,7 +3,9 @@ import { ApiError, SessionExpiredError, apiGet } from '../api/client'
 import type { ScorecardSummary } from '../api/types'
 import { AppShell } from '../components/AppShell'
 import { HeroCard } from '../components/HeroCard'
+import { ProjectionPanel } from '../components/ProjectionPanel'
 import { formatMoney, isZero, monthName, quarterShort } from '../lib/format'
+import { formatPeriod } from '../lib/period'
 import { strings } from '../strings.tr'
 
 const t = strings.scorecard
@@ -157,9 +159,18 @@ function Summary({ data }: { data: ScorecardSummary }) {
               <p className="panel-text">{t.overdueEmpty}</p>
             ) : (
               <ul className="plain-list">
-                {data.overdueItems.map((item) => (
-                  <li key={`${item.jobTitle}-${item.period}`}>
-                    <span>{item.jobTitle}</span>
+                {data.overdueItems.map((item, index) => (
+                  // A split line can leave two equal rows (spec 0006), so the place is part of the key.
+                  <li key={`${item.jobTitle}-${item.period}-${index}`}>
+                    <span>
+                      <span className="strong">{item.jobTitle}</span>
+                      <span className="row-sub block">
+                        {strings.collections.overdueItem(
+                          formatPeriod(item.period),
+                          item.daysOverdue,
+                        )}
+                      </span>
+                    </span>
                     <span>{formatMoney(item.amount)}</span>
                   </li>
                 ))}
@@ -180,11 +191,16 @@ function Summary({ data }: { data: ScorecardSummary }) {
                     <span>{formatMoney(share.amount)}</span>
                   </li>
                 ))}
+                <li className="list-total">
+                  <span>{t.expenseTotal}</span>
+                  <span>{formatMoney(data.monthExpense)}</span>
+                </li>
               </ul>
             )}
           </section>
         </div>
       </div>
+      <ProjectionPanel />
     </>
   )
 }

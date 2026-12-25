@@ -1,12 +1,18 @@
 import { HttpResponse, http } from 'msw'
 import type {
   Assignee,
+  CollectionItem,
   Customer,
+  ExpenseCategory,
+  ExpenseDetail,
+  ExpenseInput,
   JobDetail,
+  JobLine,
   JobRow,
   Me,
   OpenableQuote,
   PlanLine,
+  ProjectionSummary,
   QuoteDetail,
   QuoteRow,
   QuoteStatus,
@@ -77,6 +83,9 @@ export const backend = {
   openableQuotes: [] as OpenableQuote[],
   /** Spec 0007: stored targets per fiscal year (January start); a year without an entry has none. */
   targets: {} as Record<number, StoredTargets>,
+  /** Spec 0008: the organization's expenses and categories. */
+  expenses: [] as ExpenseDetail[],
+  categories: [] as ExpenseCategory[],
   /** Spec 0010: the organization's users, and the user each open link's key belongs to. */
   users: [] as UserAccount[],
   links: {} as Record<string, string>,
@@ -84,6 +93,8 @@ export const backend = {
     this.users = sampleUsers()
     this.links = {}
     this.targets = {}
+    this.expenses = sampleExpenses()
+    this.categories = sampleCategories()
     this.customers = sampleCustomers()
     this.quotes = sampleQuotes()
     this.jobs = sampleJobs()
@@ -112,6 +123,89 @@ const revision = (
   createdAt: sentAt ?? '2026-12-18T07:00:00Z',
   sentAt,
 })
+
+// Spec 0008: December 2026 of the design's S-1.
+export function sampleCategories(): ExpenseCategory[] {
+  return ['Personel', 'Kira', 'Pazarlama', 'Yazılım', 'Vergi ve SGK', 'Diğer'].map((name, i) => ({
+    id: `cat-${i + 1}`,
+    name,
+  }))
+}
+
+export function sampleExpenses(): ExpenseDetail[] {
+  const expense = (
+    id: string,
+    date: string,
+    category: number,
+    description: string | null,
+    amount: string,
+    monthly = false,
+    lastMonth: string | null = null,
+  ): ExpenseDetail => ({
+    id,
+    date,
+    categoryId: `cat-${category}`,
+    categoryName: sampleCategories()[category - 1]?.name ?? '',
+    amount,
+    description,
+    recurrence: monthly ? 'Monthly' : 'None',
+    lastMonth,
+    version: 1,
+  })
+  return [
+    expense('e-1', '2026-12-23', 5, 'Geçici vergi', '9500.00'),
+    expense('e-2', '2026-12-10', 3, 'Fuar standı', '12000.00'),
+    expense('e-3', '2026-01-01', 1, 'Maaşlar', '62000.00', true),
+    expense('e-4', '2026-01-01', 2, 'Ofis kirası', '18000.00', true),
+    expense('e-5', '2026-06-01', 4, null, '4500.50', true, '2027-06'),
+  ]
+}
+
+export const emptyProjection: ProjectionSummary = {
+  months: Array.from({ length: 12 }, (_, i) => ({
+    period: `2027-${String(i + 1).padStart(2, '0')}`,
+    income: '0.00',
+    expense: '0.00',
+    oneTimeExpense: '0.00',
+    net: '0.00',
+    cumulativeNet: '0.00',
+  })),
+  totalIncome: '0.00',
+  totalExpense: '0.00',
+  totalNet: '0.00',
+  beyond: { amount: '0.00', firstMonth: null, lastMonth: null },
+  overdue: '0.00',
+  overdueCount: 0,
+}
+
+/** Owner and Finance only, as the API has it. */
+const mayUseExpenses = () =>
+  backend.signedIn?.role === 'Owner' || backend.signedIn?.role === 'Finance'
+
+const countsIn = (e: ExpenseDetail, month: string) =>
+  e.recurrence === 'Monthly'
+    ? e.date.slice(0, 7) <= month && (e.lastMonth === null || month <= e.lastMonth)
+    : e.date.slice(0, 7) === month
+
+const expenseChanged = () =>
+  HttpResponse.json(
+    {
+      status: 409,
+      code: 'expense_changed',
+      detail: 'Gider bu arada değişti; sayfayı yenileyip tekrar deneyin.',
+      traceId: TRACE_ID,
+    },
+    { status: 409 },
+  )
+
+const filled = (input: ExpenseInput) => ({
+  ...input,
+  amount: input.amount.includes('.') ? input.amount : `${input.amount}.00`,
+  categoryName: backend.categories.find((c) => c.id === input.categoryId)?.name ?? '',
+})
+
+const total = (expenses: ExpenseDetail[]) =>
+  fromKurus(expenses.reduce((all, e) => all + toKurus(e.amount), 0n))
 
 /** Spec 0010: the people above, one waiting invitation and one closed user. */
 export function sampleUsers(): UserAccount[] {
@@ -232,6 +326,21 @@ export function sampleQuotes(): QuoteDetail[] {
 // Spec 0005: jobs and revenue plans.
 const MONTH = '2026-12'
 
+// Spec 0006: a line nothing has been collected of yet, on the server's fixed day.
+export const TODAY = '2026-12-25'
+const waiting = {
+  status: 'Waiting' as const,
+  daysOverdue: 0,
+  collectedOn: null,
+  collectedByName: null,
+  note: null,
+  isRemainder: false,
+}
+const daysOverdue = (period: string) => {
+  const [year = 0, month = 0] = period.split('-').map(Number)
+  return Math.max(0, (Date.parse(TODAY) - Date.UTC(year, month, 0)) / 86_400_000)
+}
+
 /** The plan the server would make; the default is the whole amount in the current month (R-2). */
 function planLines(plan: RevenuePlanInput | undefined, amount: string): JobDetail['lines'] {
   const first = plan?.firstMonth ?? MONTH
@@ -249,7 +358,7 @@ function planLines(plan: RevenuePlanInput | undefined, amount: string): JobDetai
     id: `line-${period}`,
     period,
     amount: fromKurus(amounts[i] ?? 0n),
-    status: 'Waiting',
+    ...waiting,
   }))
 }
 
@@ -285,6 +394,7 @@ function newJob(
     status: 'Active',
     planTotal: planTotal({ status: 'Active', lines }),
     version: 1,
+    today: TODAY,
     lines,
   }
 }
@@ -457,9 +567,10 @@ async function changeJob(
   id: unknown,
   name: string,
   change: (job: JobDetail, body: Record<string, unknown>) => Response | undefined,
+  roles: Role[] = ['Owner'],
 ) {
   if (!authorized(request)) return unauthorized()
-  if (backend.signedIn?.role !== 'Owner') return forbidden()
+  if (!backend.signedIn || !roles.includes(backend.signedIn.role)) return forbidden()
   const body = (await request.json()) as Record<string, unknown>
   backend.calls.push(`${name} ${JSON.stringify(body)}`)
   const job = backend.jobs.find((j) => j.id === id)
@@ -1070,9 +1181,9 @@ export const handlers = [
   http.put('*/api/jobs/:id/plan', ({ request, params }) =>
     changeJob(request, params.id, 'plan', (job, body) => {
       const added = (body.lines as PlanLine[]).map((line, i) => ({
+        ...waiting,
         ...line,
         id: line.id ?? `line-new-${i}`,
-        status: 'Waiting' as const,
       }))
       job.lines = [...job.lines.filter((l) => l.status === 'Collected'), ...added].sort((a, b) =>
         a.period.localeCompare(b.period),
@@ -1104,6 +1215,192 @@ export const handlers = [
       return undefined
     }),
   ),
+  // Spec 0006: collections.
+  http.get('*/api/collections', ({ request }) => {
+    if (!authorized(request)) return unauthorized()
+    const view = new URL(request.url).searchParams.get('view') ?? 'overdue'
+    backend.calls.push(`collections ${view}`)
+    const items = backend.jobs
+      .flatMap((job) => job.lines.map((line) => collectionItem(job, line)))
+      .filter((line) => {
+        if (view === 'collected') return line.status === 'Collected'
+        const job = backend.jobs.find((j) => j.id === line.jobId)
+        if (line.status !== 'Waiting' || job?.status !== 'Active') return false
+        if (view === 'overdue') return line.period < MONTH
+        return view === 'thisMonth' ? line.period === MONTH : line.period > MONTH
+      })
+      .sort((a, b) => a.period.localeCompare(b.period))
+    const total = fromKurus(items.reduce((sum, line) => sum + toKurus(line.amount), 0n))
+    return HttpResponse.json({ today: TODAY, view, total, count: items.length, items })
+  }),
+  http.post('*/api/jobs/:id/lines/:lineId/collect', ({ request, params }) =>
+    changeJob(
+      request,
+      params.id,
+      'collect',
+      (job, body) => {
+        const line = job.lines.find((l) => l.id === params.lineId)
+        if (!line) return notFound()
+        const rest = toKurus(line.amount) - toKurus(body.amount as string)
+        const at = job.lines.indexOf(line)
+        const collected = {
+          ...line,
+          amount: body.amount as string,
+          status: 'Collected' as const,
+          daysOverdue: 0,
+          collectedOn: body.collectedOn as string,
+          collectedByName: backend.signedIn?.displayName ?? null,
+          note: body.note as string | null,
+        }
+        const remainder = { ...line, id: `${line.id}-rest`, amount: fromKurus(rest) }
+        job.lines = job.lines.toSpliced(
+          at,
+          1,
+          collected,
+          ...(rest > 0n ? [{ ...remainder, isRemainder: true }] : []),
+        )
+        return undefined
+      },
+      ['Owner', 'Finance'],
+    ),
+  ),
+  http.post('*/api/jobs/:id/lines/:lineId/undo-collection', ({ request, params }) =>
+    changeJob(
+      request,
+      params.id,
+      'undo',
+      (job) => {
+        job.lines = job.lines.map((line) =>
+          line.id === params.lineId
+            ? {
+                ...line,
+                ...waiting,
+                isRemainder: line.isRemainder,
+                daysOverdue: daysOverdue(line.period),
+              }
+            : line,
+        )
+        return undefined
+      },
+      ['Owner', 'Finance'],
+    ),
+  ),
+  // Spec 0008: expenses, categories and the projection.
+  http.get('*/api/scorecard/projection', ({ request }) => {
+    if (!authorized(request)) return unauthorized()
+    return HttpResponse.json(emptyProjection)
+  }),
+  http.get('*/api/expense-categories', ({ request }) => {
+    if (!authorized(request)) return unauthorized()
+    return mayUseExpenses() ? HttpResponse.json(backend.categories) : forbidden()
+  }),
+  http.post('*/api/expense-categories', async ({ request }) => {
+    if (!authorized(request)) return unauthorized()
+    if (!mayUseExpenses()) return forbidden()
+    const { name } = (await request.json()) as { name: string }
+    backend.calls.push(`category ${name}`)
+    const taken = backend.categories.find((c) => fold(c.name) === fold(name))
+    if (taken)
+      return HttpResponse.json(
+        {
+          status: 409,
+          code: 'category_exists',
+          detail: `Bu adla bir kategori zaten var: ${taken.name}.`,
+          traceId: TRACE_ID,
+        },
+        { status: 409 },
+      )
+    const category = { id: `cat-${backend.categories.length + 1}`, name }
+    backend.categories.push(category)
+    return HttpResponse.json(category, { status: 201 })
+  }),
+  http.get('*/api/expenses', ({ request }) => {
+    if (!authorized(request)) return unauthorized()
+    if (!mayUseExpenses()) return forbidden()
+    const params = new URL(request.url).searchParams
+    backend.calls.push(`expenses${new URL(request.url).search}`)
+    const month = params.get('month') ?? '2026-12'
+    const all = backend.expenses.filter((e) => countsIn(e, month))
+    const items = all.filter(
+      (e) => !params.get('categoryId') || e.categoryId === params.get('categoryId'),
+    )
+    return HttpResponse.json({
+      month,
+      monthTotal: total(all),
+      listTotal: total(items),
+      items: items.map((e) => ({ ...e, occursOn: `${month}${e.date.slice(7)}` })),
+    })
+  }),
+  http.post('*/api/expenses', async ({ request }) => {
+    if (!authorized(request)) return unauthorized()
+    if (!mayUseExpenses()) return forbidden()
+    const body = (await request.json()) as ExpenseInput
+    backend.calls.push(`expense-create ${JSON.stringify(body)}`)
+    const expense = { ...filled(body), id: `e-${backend.expenses.length + 1}`, version: 1 }
+    backend.expenses.push(expense)
+    return HttpResponse.json(expense, { status: 201 })
+  }),
+  http.get('*/api/expenses/:id', ({ request, params }) => {
+    if (!authorized(request)) return unauthorized()
+    const expense = backend.expenses.find((e) => e.id === params.id)
+    return expense ? HttpResponse.json(expense) : notFound()
+  }),
+  http.put('*/api/expenses/:id', async ({ request, params }) => {
+    if (!authorized(request)) return unauthorized()
+    const body = (await request.json()) as ExpenseInput & { version: number }
+    backend.calls.push(`expense-edit ${JSON.stringify(body)}`)
+    const expense = backend.expenses.find((e) => e.id === params.id)
+    if (!expense) return notFound()
+    if (body.version !== expense.version) return expenseChanged()
+    Object.assign(expense, filled(body), { version: expense.version + 1 })
+    return HttpResponse.json(expense)
+  }),
+  http.post('*/api/expenses/:id/delete', async ({ request, params }) => {
+    if (!authorized(request)) return unauthorized()
+    const body = (await request.json()) as { version: number }
+    backend.calls.push(`expense-delete ${params.id as string} ${JSON.stringify(body)}`)
+    const expense = backend.expenses.find((e) => e.id === params.id)
+    if (!expense) return notFound()
+    if (body.version !== expense.version) return expenseChanged()
+    backend.expenses = backend.expenses.filter((e) => e !== expense)
+    return HttpResponse.json({ id: expense.id })
+  }),
 ]
+
+function collectionItem(job: JobDetail, { id, ...line }: JobLine): CollectionItem {
+  return {
+    ...line,
+    lineId: id,
+    jobId: job.id,
+    jobNumber: job.number,
+    jobTitle: job.title,
+    customerTitle: job.customerTitle,
+    jobVersion: job.version,
+  }
+}
+
+/** Spec 0006: jobs whose plans have overdue lines, as the S-1 and S-6 screens show them. */
+export function overdueJobs(): JobDetail[] {
+  const source = (title: string, customerTitle: string) => ({
+    title,
+    customerTitle,
+    customerId: 'c-1',
+    quoteId: null,
+    quoteNumber: null,
+  })
+  const plan = (firstMonth: string, installments: number) => ({
+    kind: 'Installments' as const,
+    firstMonth,
+    installments,
+    lastMonth: null,
+  })
+  return [
+    newJob(source('Barkod Entegrasyonu', 'Atlas Tekstil'), 6, '60000.00', plan('2026-10', 1)),
+    newJob(source('Saha Veri Toplama', 'Meridyen Tarım'), 5, '20000.00', plan('2026-11', 2)),
+  ].map((job) => ({
+    ...job,
+    lines: job.lines.map((line) => ({ ...line, daysOverdue: daysOverdue(line.period) })),
+  }))
+}
 
 backend.reset()

@@ -14,7 +14,9 @@ internal sealed record TargetsDto(
 
 internal sealed record MonthPointDto(string Period, string? Target, string Actual);
 
-internal sealed record ScorecardDto(string QuarterLabel, string? QuarterTarget, string QuarterActual, long? QuarterPercent, IReadOnlyList<MonthPointDto> LastSixMonths);
+internal sealed record ScorecardDto(
+    string QuarterLabel, string? QuarterTarget, string QuarterActual, long? QuarterPercent, string MonthIncome, string MonthNet,
+    string Overdue, int OverdueCount, IReadOnlyList<MonthPointDto> LastSixMonths, IReadOnlyList<OverdueItemDto> OverdueItems);
 
 /// <summary>Target API calls for the spec 0007 suites.</summary>
 internal static class TargetCalls
