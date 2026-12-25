@@ -111,6 +111,21 @@ public sealed class UserCloseTests : IAsyncLifetime
         Assert.Equal(quote.ResponsibleUserId, (await owner.QuoteAsync(quote.Id)).ResponsibleUserId);
     }
 
+    [Fact]
+    public async Task ClosedOrInvited_AreNotInTheAssigneeList()
+    {
+        var owner = await api.SignedInClientAsync(Seed.BoreasOwner);
+        var closed = await CloseAsync(owner, Seed.BoreasSales);
+        await owner.InviteAsync("davetli.liste@boreas.test", "Sales");
+
+        var whileClosed = await owner.AssigneesAsync();
+        (await owner.PostUserAsync(closed, "reopen")).EnsureSuccessStatusCode();
+        var reopened = await owner.AssigneesAsync();
+
+        Assert.Equal(["Ozan Çelik", "Selim Boreas"], whileClosed.Select(a => a.Name));
+        Assert.Equal(["Aslı Demir", "Ozan Çelik", "Selim Boreas"], reopened.Select(a => a.Name));
+    }
+
     private static async Task<Guid> CloseAsync(HttpClient owner, string email)
     {
         var user = await owner.UserAsync(email);

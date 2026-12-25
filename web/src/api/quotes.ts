@@ -1,6 +1,7 @@
 // Spec 0003: the customer and quote calls. Amounts travel as strings, never as numbers.
 import { apiGet, apiSend } from './client'
 import type {
+  Assignee,
   Customer,
   CustomerInput,
   LossReason,
@@ -50,6 +51,11 @@ export const closeQuote = (
   lossReason: LossReason | null,
 ) => apiSend<QuoteDetail>('POST', `/api/quotes/${id}/close`, { version, outcome, lossReason })
 
+export const getAssignees = () => apiGet<Assignee[]>('/api/quotes/assignees')
+
+export const assignQuote = (id: string, version: number, userId: string) =>
+  apiSend<QuoteDetail>('POST', `/api/quotes/${id}/assign`, { version, userId })
+
 export const getCustomers = () => apiGet<Customer[]>('/api/customers')
 
 export const createCustomer = (input: CustomerInput) =>
@@ -62,6 +68,7 @@ export const updateCustomer = (id: string, input: CustomerInput) =>
 export const quoteKeys = {
   pipeline: (filters: PipelineFilters) => ['quotes', 'pipeline', filters] as const,
   detail: (id: string) => ['quotes', 'detail', id] as const,
+  assignees: ['quotes', 'assignees'] as const,
   all: ['quotes'] as const,
   customers: ['customers'] as const,
 }

@@ -6,11 +6,13 @@ import { getPipeline, getQuote, quoteKeys, sendQuote, type PipelineFilters } fro
 import type { Pipeline, QuoteDetail, QuoteRow, StatusFilter } from '../api/types'
 import { useMe } from '../auth/AuthProvider'
 import { AppShell } from '../components/AppShell'
+import { AssignQuoteDialog } from '../components/AssignQuoteDialog'
 import { CloseQuoteDialog } from '../components/CloseQuoteDialog'
 import { RevisionChain } from '../components/RevisionChain'
 import { StatusBadge } from '../components/StatusBadge'
+import { WinRatePanel } from '../components/WinRatePanel'
 import { formatDate, formatMoney } from '../lib/format'
-import { canWriteQuotes } from '../sections'
+import { canAssignQuotes, canWriteQuotes } from '../sections'
 import { strings } from '../strings.tr'
 
 const t = strings.quotes
@@ -108,11 +110,21 @@ function QuoteTable({
   )
 }
 
-function ChainPanel({ id, canWrite }: { id: string; canWrite: boolean }) {
+function ChainPanel({
+  id,
+  canWrite,
+  canAssign,
+}: {
+  id: string
+  canWrite: boolean
+  canAssign: boolean
+}) {
   const queryClient = useQueryClient()
   const query = useQuery({ queryKey: quoteKeys.detail(id), queryFn: () => getQuote(id) })
   const closeButton = useRef<HTMLButtonElement>(null)
   const [closing, setClosing] = useState(false)
+  const assignButton = useRef<HTMLButtonElement>(null)
+  const [assigning, setAssigning] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -205,6 +217,16 @@ function ChainPanel({ id, canWrite }: { id: string; canWrite: boolean }) {
           >
             {t.close}
           </button>
+          {canAssign && (
+            <button
+              ref={assignButton}
+              type="button"
+              className="button-secondary button-tall"
+              onClick={() => setAssigning(true)}
+            >
+              {strings.assignDialog.open}
+            </button>
+          )}
         </div>
       )}
       <p className="chain-foot">{t.chainNote}</p>
@@ -218,6 +240,20 @@ function ChainPanel({ id, canWrite }: { id: string; canWrite: boolean }) {
           onClosed={(closed) => {
             setClosing(false)
             void refresh(closed)
+          }}
+        />
+      )}
+      {assigning && (
+        <AssignQuoteDialog
+          quote={quote}
+          onClose={() => {
+            setAssigning(false)
+            assignButton.current?.focus()
+          }}
+          onAssigned={(assigned) => {
+            setAssigning(false)
+            assignButton.current?.focus()
+            void refresh(assigned)
           }}
         />
       )}
@@ -342,7 +378,12 @@ export function QuotePipelinePage() {
           </div>
           <section className="panel pipeline-side" aria-labelledby="chain-title">
             {selectedId ? (
-              <ChainPanel key={selectedId} id={selectedId} canWrite={canWrite} />
+              <ChainPanel
+                key={selectedId}
+                id={selectedId}
+                canWrite={canWrite}
+                canAssign={canAssignQuotes(me.role)}
+              />
             ) : (
               <p id="chain-title" className="panel-text">
                 {t.selectHint}
@@ -357,6 +398,7 @@ export function QuotePipelinePage() {
   return (
     <AppShell title={strings.sections.teklifler}>
       <Head data={query.isSuccess ? query.data : undefined} />
+      {query.isSuccess && <WinRatePanel rate={query.data.winRate} />}
       {body}
     </AppShell>
   )

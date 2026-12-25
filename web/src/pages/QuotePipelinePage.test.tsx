@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { HttpResponse, http } from 'msw'
+import type { QuoteDetail } from '../api/types'
 import { TRACE_ID, backend } from '../test/handlers'
 import { renderApp, signedInAs } from '../test/renderApp'
 import { server } from '../test/server'
@@ -252,3 +253,105 @@ test('R-5: the pipeline is read again on every visit, never served from a cache'
   expect(await screen.findByRole('button', { name: 'Depo Otomasyon (güncel)' })).toBeInTheDocument()
   expect(backend.calls.filter((c) => c === 'quotes')).toHaveLength(2)
 })
+
+// Spec 0004: win rate, loss reasons and who may hand a quote over.
+const closed = (id: string, status: 'Won' | 'Lost' | 'Abandoned', sent = true): QuoteDetail => ({
+  id,
+  number: `TKF-2026-${id}`,
+  title: `Kapanan ${id}`,
+  customerId: 'c-1',
+  customerTitle: 'Vega Lojistik',
+  responsibleUserId: 'u-1',
+  responsibleName: 'Selim Boreas',
+  status,
+  lossReason: status === 'Lost' ? 'Timing' : null,
+  wonAmount: status === 'Won' ? '100000.00' : null,
+  ageDays: null,
+  expired: false,
+  version: 1,
+  revisions: [
+    {
+      number: 0,
+      amount: '100000.00',
+      validUntil: '2026-12-31',
+      scopeNote: null,
+      createdAt: '2026-11-01T08:00:00Z',
+      sentAt: sent ? '2026-11-02T08:00:00Z' : null,
+    },
+  ],
+})
+
+test('0004 AC-1, AC-2/S-1: the win rate, its counts and every loss reason stand beside the summary', async () => {
+  // With the sample's quote lost on price: 3 won, 2 lost, 1 abandoned after sending; a draft left out.
+  backend.quotes.push(
+    closed('101', 'Won'),
+    closed('102', 'Won'),
+    closed('103', 'Won'),
+    closed('104', 'Lost'),
+    closed('105', 'Abandoned'),
+    closed('106', 'Abandoned', false),
+  )
+  signedInAs('Owner')
+  renderApp('/teklifler')
+
+  const rate = within(await screen.findByRole('region', { name: 'KAZANMA ORANI — SON 12 AY' }))
+  expect(rate.getByText('%50')).toBeInTheDocument()
+  expect(rate.getByText('3 / 6')).toBeInTheDocument()
+  const reasons = within(screen.getByRole('region', { name: 'KAYIP NEDENLERİ — SON 12 AY' }))
+  expect(reasons.getAllByRole('term').map((term) => term.textContent)).toEqual([
+    'Fiyat',
+    'Rakip',
+    'Zamanlama',
+    'Diğer',
+  ])
+  expect(reasons.getAllByRole('definition').map((count) => count.textContent)).toEqual([
+    '1',
+    '0',
+    '1',
+    '0',
+  ])
+  expect(
+    reasons.getByText('Kaybedilen 2 teklif. Ayrıca gönderildikten sonra vazgeçilen 1 teklif var.'),
+  ).toBeInTheDocument()
+})
+
+test('0004 AC-1/S-2: with nothing decided the rate is — and no reason is listed', async () => {
+  backend.quotes = backend.quotes.filter((q) => q.status !== 'Lost')
+  signedInAs('Owner')
+  renderApp('/teklifler')
+
+  const rate = within(await screen.findByRole('region', { name: 'KAZANMA ORANI — SON 12 AY' }))
+  expect(rate.getByText('—')).toBeInTheDocument()
+  expect(rate.getByText('0 / 0')).toBeInTheDocument()
+  expect(
+    rate.getByText(
+      'Son 12 ayda sonuçlanan teklif yok. İlk teklif sonuçlanınca oran burada görünür.',
+    ),
+  ).toBeInTheDocument()
+  const reasons = within(screen.getByRole('region', { name: 'KAYIP NEDENLERİ — SON 12 AY' }))
+  expect(reasons.getByText('Kaybedilen teklif yok.')).toBeInTheDocument()
+  expect(reasons.queryAllByRole('term')).toHaveLength(0)
+})
+
+test('0004 AC-4: only the owner is offered Sorumluyu değiştir, and only on an open quote', async () => {
+  signedInAs('Owner')
+  const { user } = renderApp('/teklifler?teklif=q-1')
+  const open = await screen.findByRole('region', { name: 'TKF-2026-001 — revizyon zinciri' })
+  expect(within(open).getByRole('button', { name: 'Sorumluyu değiştir' })).toBeInTheDocument()
+
+  await user.click(screen.getByRole('button', { name: 'Enerji İzleme' }))
+  await screen.findByRole('region', { name: 'TKF-2026-003 — revizyon zinciri' })
+  expect(screen.queryByRole('button', { name: 'Sorumluyu değiştir' })).not.toBeInTheDocument()
+})
+
+test.each(['Sales', 'Finance'] as const)(
+  '0004 AC-4: %s does not see Sorumluyu değiştir and never asks for the list',
+  async (role) => {
+    signedInAs(role)
+    renderApp('/teklifler?teklif=q-1')
+
+    await screen.findByRole('region', { name: 'TKF-2026-001 — revizyon zinciri' })
+    expect(screen.queryByRole('button', { name: 'Sorumluyu değiştir' })).not.toBeInTheDocument()
+    expect(backend.calls).not.toContain('assignees')
+  },
+)

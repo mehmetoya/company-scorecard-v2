@@ -37,7 +37,7 @@ gösterir, görebildiği ama henüz yapılmamış bölüm karneye yönlendirir.
 
 - Feature'lar arası çağrı yalnız Application'ın public komut ve sorgularıyla yapılır.
 - `CloseQuote` (KAZANILDI) işi ve gelir planı satırlarını aynı transaction içinde açar. v1'de mesaj kuyruğu yoktur.
-- Tahsilat, gider ve hedef yazan her komut ilgili dönemin önbellek anahtarlarını `ICacheInvalidator` ile düşürür. Teklif hattı önbelleğe alınmaz (tazelik > hız).
+- Tahsilat, gider ve hedef yazan her komut ilgili dönemin önbellek anahtarlarını `ICacheInvalidator` ile düşürür. Teklif hattı ve karnedeki açık hat toplamı önbelleğe alınmaz (tazelik > hız); ikisi aynı sorgu tanımını (`OpenQuotes`) okur.
 - `web/` yalnız iç API'yi HTTP ile çağırır; tutarla hesap yapmaz.
 - **EventLog salt-eklemedir:** uygulama yalnız ekler; veritabanında `event_log` tablosundaki
   `UPDATE`, `DELETE` ve `TRUNCATE` bir trigger ile reddedilir ("event_log is append-only"), yani
@@ -70,9 +70,11 @@ Mimari testler (ArchUnitNET) bunları `scripts/check` içinde doğrular:
 4. Kiracıya ait her entity `ITenantOwned` uygular. `IgnoreQueryFilters`, `FromSqlRaw`, `ExecuteSqlRaw` yalnız isimli izin listesinde kullanılır; listede tek kayıt: public token araması (tenant token'dan çözülür). İstisna: kimlik deposu
    (`AppUser`, `RefreshToken`, `LoginThrottleEntry`) filtresizdir — giriş, kiracı bilinmeden e-postayla
    aranır. Yalnız `Infrastructure/Identity` okur; okuma yalnız e-posta, kullanıcı kimliği (kiracıyla
-   birlikte), token hash'i, token zinciri (aynı token'dan) ya da e-posta hash'i ile yapılır. Spec 0010
-   iki biçim ekler: kurumun kullanıcı listesi ve yönetimi (kiracı koşulu her sorguda açıkça yazılır) ve
-   tek kullanımlık bağlantının anahtar hash'i (anonim; kiracı bulunan kullanıcıdan gelir).
+   birlikte), token hash'i, token zinciri (aynı token'dan) ya da e-posta hash'i ile yapılır.
+   Teklif devri için (spec 0004) `UserDirectory.AssignableAsync` çağıranın kiracısındaki etkin Sahip ve
+   Satış kullanıcılarını, kiracı koşulu açıkça yazılarak okur; kimlik, ad ve rol döner, e-posta dönmez.
+   Spec 0010 iki biçim ekler: kurumun kullanıcı listesi ve yönetimi (kiracı koşulu her sorguda açıkça
+   yazılır) ve tek kullanımlık bağlantının anahtar hash'i (anonim; kiracı bulunan kullanıcıdan gelir).
    `LoginThrottleEntry` kiracı taşımaz (var olmayan e-postalar için de tutulur, spec 0002). Mimari
    test bu üç tipi adıyla ayırır.
 5. Bir feature başka bir feature'ın iç tiplerine (handler, entity yapılandırması) referans vermez.

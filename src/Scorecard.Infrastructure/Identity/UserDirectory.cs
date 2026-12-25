@@ -7,7 +7,10 @@ using Scorecard.Infrastructure.Persistence;
 
 namespace Scorecard.Infrastructure.Identity;
 
-/// <summary>Users are read by id and always together with the caller's tenant (docs/architecture.md, rule 4).</summary>
+/// <summary>
+/// Users are read by id, or by role for the assignee list, and always together with the caller's
+/// tenant: this table has no query filter (docs/architecture.md, rule 4).
+/// </summary>
 internal sealed class UserDirectory(ScorecardDbContext db, ITenantContext caller) : IUserDirectory, IQuoteUsers
 {
     public Task<string?> GetDisplayNameAsync(Guid userId, CancellationToken cancellationToken) =>
@@ -25,10 +28,19 @@ internal sealed class UserDirectory(ScorecardDbContext db, ITenantContext caller
 
     public async Task<Role?> RoleOfAsync(Guid userId, CancellationToken cancellationToken)
     {
-        var tenantId = caller.TenantId;
-
-        // Only an active user takes over a quote (spec 0010, R-12 of its plan): not a closed or invited one.
-        var roles = await db.Users.Where(u => u.Id == userId && u.TenantId == tenantId && u.ClosedAt == null && u.PasswordHash != null).Select(u => u.Role).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var roles = await ActiveUsers(caller.TenantId).Where(u => u.Id == userId).Select(u => u.Role).ToListAsync(cancellationToken).ConfigureAwait(false);
         return roles.Count == 1 ? roles[0] : null;
     }
+
+    public async Task<IReadOnlyList<Assignee>> AssignableAsync(CancellationToken cancellationToken)
+    {
+        return await ActiveUsers(caller.TenantId).Where(u => u.Role == Role.Owner || u.Role == Role.Sales)
+            .Select(u => new Assignee(u.Id, u.DisplayName, u.Role))
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    /// <summary>Only an active user takes over a quote, not a closed or invited one (spec 0010, R-12 of its plan).</summary>
+    private IQueryable<AppUser> ActiveUsers(Guid tenantId) =>
+        db.Users.Where(u => u.TenantId == tenantId && u.ClosedAt == null && u.PasswordHash != null);
 }

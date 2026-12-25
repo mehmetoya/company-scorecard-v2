@@ -18,6 +18,13 @@ public sealed class ScorecardTests : IAsyncLifetime
     {
         var client = await api.SignedInClientAsync(Seed.BoreasOwner);
 
+        // The seed has open quotes since spec 0003 and the scorecard counts them since spec 0004:
+        // close them first, so the tenant is as empty as this test's name says.
+        foreach (var quote in (await client.PipelineAsync("?status=open")).Items)
+        {
+            await (await client.CloseAsync(quote.Id, quote.Version, "Abandoned")).ReadQuoteAsync();
+        }
+
         using var doc = JsonDocument.Parse(await client.GetStringAsync("/api/scorecard", TestContext.Current.CancellationToken));
         var s = doc.RootElement;
 
@@ -49,6 +56,45 @@ public sealed class ScorecardTests : IAsyncLifetime
         Assert.Equal("2027-01", doc.RootElement.GetProperty("month").GetString());
         Assert.Equal("2027 Q1", doc.RootElement.GetProperty("quarterLabel").GetString());
     }
+
+    [Fact]
+    public async Task OpenPipeline_EqualsOwnersPipeline_ForEveryRole()
+    {
+        // Spec 0004 AC-3: a draft, a sent quote and one whose open revision changed the amount.
+        var owner = await api.SignedInClientAsync(Seed.BoreasOwner);
+        var before = await owner.OpenPipelineAsync();
+        await owner.DraftAsync(api, "100000");
+        await (await api.SignedInClientAsync(Seed.BoreasSales)).SentAsync(api, "200000");
+        var revised = await owner.SentAsync(api, "300000");
+        await (await owner.AddRevisionAsync(revised.Id, revised.Version, "250000", api.Today().AddDays(30))).ReadQuoteAsync();
+
+        var pipeline = (await owner.PipelineAsync()).Summary;
+
+        Assert.Equal(Amount(before.Total) + 550_000m, Amount(pipeline.OpenTotal));
+        Assert.Equal(before.Count + 3, pipeline.OpenCount);
+        foreach (var email in new[] { Seed.BoreasOwner, Seed.BoreasSales, Seed.BoreasFinance, Seed.BoreasViewer })
+        {
+            Assert.Equal((pipeline.OpenTotal, pipeline.OpenCount), await (await api.SignedInClientAsync(email)).OpenPipelineAsync());
+        }
+    }
+
+    [Theory]
+    [InlineData("Won", null)]
+    [InlineData("Lost", "Price")]
+    [InlineData("Abandoned", null)]
+    public async Task ClosedQuote_LeavesTheOpenPipeline(string outcome, string? lossReason)
+    {
+        var owner = await api.SignedInClientAsync(Seed.BoreasOwner);
+        var before = await owner.OpenPipelineAsync();
+        var sent = await owner.SentAsync(api, "200000");
+        Assert.Equal(before.Count + 1, (await owner.OpenPipelineAsync()).Count);
+
+        await (await owner.CloseAsync(sent.Id, sent.Version, outcome, lossReason)).ReadQuoteAsync();
+
+        Assert.Equal(before, await owner.OpenPipelineAsync());
+    }
+
+    private static decimal Amount(string money) => decimal.Parse(money, System.Globalization.CultureInfo.InvariantCulture);
 
     [Fact]
     public async Task GetScorecard_WithoutToken_Returns401()
