@@ -48,7 +48,7 @@ Kesin patch sürümleri walking skeleton'da pinlenir. UI bileşen kütüphanesi 
 
 ## Data rules
 - **Para:** C#'ta `decimal` + `Money` value object; PostgreSQL'de `numeric(18,2)`; kuruş hassasiyeti 2 hane. `double`/`float` ile para yasaktır.
-- **API'de para:** JSON'da string (`"12500.00"`). Frontend tutarla hesap yapmaz; yalnız gösterir ve gönderir. Girişler bin ayracıyla, kuruşsuz varsayılan.
+- **API'de para:** JSON'da string (`"12500.00"`). Frontend tutarla hesap yapmaz; yalnız gösterir ve gönderir. Tek istisna, henüz kaydedilmemiş girişin canlı önizlemesidir: `BigInt` kuruşla yapılır, kayıtlı toplamları API verir (spec 0007). Girişler bin ayracıyla, kuruşsuz varsayılan.
 - **Dağıtım yuvarlaması:** taksit tutarı aşağı yuvarlanır, kalan kuruş son satıra eklenir (BR-12).
 - **Dönem:** `Period` value object, `YYYY-MM`.
 - **Zaman:** anlar UTC `timestamptz`; vade ve tahsilat tarihi `DateOnly`; kurum saat dilimi kurum ayarı (varsayılan `Europe/Istanbul`), GECİKTİ onunla hesaplanır.
@@ -85,6 +85,12 @@ Kesin patch sürümleri walking skeleton'da pinlenir. UI bileşen kütüphanesi 
 - EF Core, izlenen bir üst varlığın koleksiyonuna eklenen ve anahtarı önceden atanmış (UUID v7)
   çocuğu yeni değil var olan sayar ve `UPDATE` üretir (0 satır → `DbUpdateConcurrencyException`) —
   uygulamanın atadığı anahtarlar `ValueGeneratedNever()` ile eşlenir — from spec 0003 build.
+- Form, kaydederken sorgunun o anki sürümünü gönderirse iyimser kilit delinir: TanStack Query arka planda
+  yeni sürümü getirir, form eski değerleri yeni sürümle yollar ve başkasının değişikliğini sessizce
+  ezer — sürüm, değerlerle birlikte ilk düzenlemede taslağa alınır ve o gönderilir — from spec 0007 build.
+- Yalnız alt satırları değişen bir kayıtta EF üst satırı `UPDATE` etmez ve `xmin` denetlenmez; saat ilerlemediyse
+  `UpdatedAt` ataması da değişiklik sayılmaz — sürüm taşıyan satırda `IsModified = true` açıkça verilir — from
+  spec 0007 build.
 - Excel'de `=`, `+`, `-`, `@` ile başlayan hücre formül enjeksiyonudur — içe aktarımda metin olarak saklanır, dışa verilirken etkisizleştirilir — from bootstrap.
 
 ## Enforced by tooling

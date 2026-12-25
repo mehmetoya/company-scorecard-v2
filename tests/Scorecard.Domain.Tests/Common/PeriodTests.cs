@@ -51,4 +51,14 @@ public sealed class PeriodTests
         Assert.Equal(new Period(firstYear, firstMonth), quarter.FirstMonth);
         Assert.True(quarter.Contains(new Period(year, month)));
     }
+
+    [Fact]
+    public void FiscalQuarter_OfYear_GivesFourConsecutiveQuarters()
+    {
+        var quarters = FiscalQuarter.OfYear(2026, 4);
+
+        Assert.Equal(["2026 Q1", "2026 Q2", "2026 Q3", "2026 Q4"], quarters.Select(q => q.ToString()));
+        Assert.Equal([new Period(2026, 4), new Period(2026, 7), new Period(2026, 10), new Period(2027, 1)], quarters.Select(q => q.FirstMonth));
+        Assert.Equal(new Period(2027, 3), quarters[^1].LastMonth);
+    }
 }

@@ -9,6 +9,7 @@ import { QuoteFormPage } from './pages/QuoteFormPage'
 import { QuotePipelinePage } from './pages/QuotePipelinePage'
 import { RevisionPage } from './pages/RevisionPage'
 import { ScorecardPage } from './pages/ScorecardPage'
+import { TargetsPage } from './pages/TargetsPage'
 import { canWriteQuotes, sections, type Section } from './sections'
 
 /** Not permitted → S-7; permitted but not built yet → back to the scorecard (R-10). */
@@ -41,6 +42,7 @@ function section(key: Section['key']): Section {
 }
 const quotes = section('teklifler')
 const customers = section('musteriler')
+const targets = section('hedefler')
 
 export const routes: RouteObject[] = [
   { path: '/giris', element: <LoginPage /> },
@@ -85,6 +87,14 @@ export const routes: RouteObject[] = [
         element: (
           <Allowed section={customers}>
             <CustomersPage />
+          </Allowed>
+        ),
+      },
+      {
+        path: '/hedefler',
+        element: (
+          <Allowed section={targets}>
+            <TargetsPage />
           </Allowed>
         ),
       },
