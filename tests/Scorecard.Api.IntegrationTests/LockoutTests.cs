@@ -64,6 +64,23 @@ public sealed class LockoutTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK, stillOpen.StatusCode);
     }
 
+    /// <summary>B-22: a success deletes the counter row under the attempts still in flight; they must not read that as a lock.</summary>
+    [Fact]
+    public async Task ParallelCorrectLogins_AreNeverReportedLocked()
+    {
+        var results = new List<string>();
+        for (var round = 0; round < 25; round++)
+        {
+            var responses = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => api.LoginAsync(Seed.BoreasOwner, ApiFactory.Password)));
+            foreach (var response in responses)
+            {
+                results.Add(response.IsSuccessStatusCode ? "ok" : await response.CodeAsync() ?? "none");
+            }
+        }
+
+        Assert.All(results, r => Assert.Equal("ok", r));
+    }
+
     [Fact]
     public async Task UnknownEmail_LocksTheSameWay()
     {
