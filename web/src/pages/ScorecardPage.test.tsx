@@ -187,6 +187,49 @@ test.each([
   expect(screen.queryByText(/gerçekleşti/)).not.toBeInTheDocument()
 })
 
+test('0006 AC-3, AC-4/S-8: actuals and overdue lines, each with its planned month and days', async () => {
+  const item = (jobTitle: string, period: string, amount: string, daysOverdue: number) => ({
+    jobTitle,
+    period,
+    amount,
+    daysOverdue,
+  })
+  server.use(
+    http.get('*/api/scorecard', () =>
+      HttpResponse.json({
+        ...emptyScorecard,
+        quarterActual: '414000.50',
+        monthIncome: '99000.50',
+        monthNet: '99000.50',
+        overdue: '66000.00',
+        overdueCount: 3,
+        lastSixMonths: emptyScorecard.lastSixMonths.map((m) =>
+          m.period === '2026-12' ? { ...m, actual: '99000.50' } : m,
+        ),
+        overdueItems: [
+          item('Barkod Entegrasyonu', '2026-10', '60000.00', 55),
+          // A split and undone line leaves two rows of one job and month.
+          item('Saha Veri Toplama', '2026-11', '3000.00', 25),
+          item('Saha Veri Toplama', '2026-11', '3000.00', 25),
+        ],
+      }),
+    ),
+  )
+  signedInAs('Viewer')
+  renderApp('/')
+
+  expect(await screen.findByText('— → ₺414.000,50')).toBeInTheDocument()
+  expect(screen.getByText('gelir ₺99.000,50 · gider ₺0')).toBeInTheDocument()
+  expect(screen.getByText('3 kalem')).toBeInTheDocument()
+  expect(screen.getByRole('row', { name: 'ARALIK — ₺99.000,50' })).toBeInTheDocument()
+  const overdue = within(screen.getByRole('region', { name: 'GECİKEN TAHSİLATLAR' }))
+  expect(overdue.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+    'Barkod EntegrasyonuEkim 2026 · 55 gün₺60.000',
+    'Saha Veri ToplamaKasım 2026 · 25 gün₺3.000',
+    'Saha Veri ToplamaKasım 2026 · 25 gün₺3.000',
+  ])
+})
+
 test('0004 AC-3: coming back to the scorecard never shows the total of the last visit', async () => {
   // The second answer waits until the test lets it go, so an old total on screen would be seen.
   let visits = 0
@@ -220,4 +263,30 @@ test('0004 AC-3: coming back to the scorecard never shows the total of the last 
   answer()
   expect(await screen.findByText('₺395.000')).toBeInTheDocument()
   expect(screen.getByText('1 açık teklif')).toBeInTheDocument()
+})
+
+test('spec 0008 AC-4/S-7: the breakdown closes with the month total; the net may be negative', async () => {
+  server.use(
+    http.get('*/api/scorecard', () =>
+      HttpResponse.json({
+        ...emptyScorecard,
+        monthExpense: '106000.50',
+        monthNet: '-6000.50',
+        expenseBreakdown: [
+          { category: 'Personel', amount: '62000.00' },
+          { category: 'Yazılım', amount: '44000.50' },
+        ],
+      }),
+    ),
+  )
+  signedInAs('Viewer')
+  renderApp('/')
+
+  const breakdown = within(await screen.findByRole('region', { name: 'GİDER DAĞILIMI — ARALIK' }))
+  expect(breakdown.getAllByRole('listitem').map((row) => row.textContent)).toEqual([
+    'Personel₺62.000',
+    'Yazılım₺44.000,50',
+    'Toplam₺106.000,50',
+  ])
+  expect(screen.getByText('−₺6.000,50')).toBeInTheDocument()
 })

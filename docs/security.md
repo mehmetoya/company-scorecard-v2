@@ -41,6 +41,9 @@
 - **Teklif devri (spec 0004):** atanabilir kullanıcı listesini (kurumun Sahip ve Satış kullanıcıları: kimlik, ad, rol) yalnız Sahip okur; diğer roller 403 alır. Karnedeki açık hat toplamını dört rol de kurumun tamamı için görür; teklif satırı karneye gitmez.
 - **İş yazma yalnız Sahip'indir** (açma, plan, bitirme, tamamlama, iptal; spec 0005). Tek istisna: teklifi
   KAZANILDI ile kapatan Satış'ın işi, teklifi kapatma yetkisiyle açılır.
+- **Tahsilat yazma Sahip ve Finans'ındır** (işaretleme ve geri alma; spec 0006); Satış yalnız okur.
+- **Karnedeki gider:** Satış ve Görüntüleyici Giderler'i göremez; karnede yalnız toplamları (ay gideri, kategori
+  dağılımı, projeksiyon) görür. Karne uçları gider açıklaması döndürmez (spec 0008).
 - **Public teklif bağlantısı:** 256-bit rastgele token, DB'de yalnız SHA-256 hash'i; tek teklife bağlı; ömür 21 gün; onaydan sonra salt okunur; görüntüleme ve onay IP + zaman damgasıyla EventLog'a; onay kaydı değiştirilemez (BR-10, BR-16).
   - **Anahtar nerede taşınır:** müşterinin adresi `/onay#<anahtar>`; tarayıcı `#` sonrasını hiçbir sunucuya göndermez. Sayfa
     anahtarı API'ye yalnız `Authorization: QuoteKey <anahtar>` başlığıyla yollar; URL'de ya da gövdede gelen anahtar yok

@@ -293,6 +293,111 @@ namespace Scorecard.Infrastructure.Persistence.Migrations
                     b.ToTable("customers", (string)null);
                 });
 
+            modelBuilder.Entity("Scorecard.Domain.Expenses.Expense", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<Guid>("CategoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("category_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date")
+                        .HasColumnName("date");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("description");
+
+                    b.Property<DateOnly?>("LastMonth")
+                        .HasColumnType("date")
+                        .HasColumnName("last_month");
+
+                    b.Property<string>("Recurrence")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("recurrence");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_expenses");
+
+                    b.HasIndex("CategoryId")
+                        .HasDatabaseName("ix_expenses_category_id");
+
+                    b.HasIndex("TenantId", "Date")
+                        .HasDatabaseName("ix_expenses_tenant_id_date");
+
+                    b.ToTable("expenses", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_expenses_amount_positive", "amount > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Scorecard.Domain.Expenses.ExpenseCategory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int?>("DefaultOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("default_order");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("NameKey")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("name_key");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_expense_categories");
+
+                    b.HasIndex("TenantId", "NameKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_expense_categories_tenant_id_name_key");
+
+                    b.ToTable("expense_categories", (string)null);
+                });
+
             modelBuilder.Entity("Scorecard.Domain.Jobs.Job", b =>
                 {
                     b.Property<Guid>("Id")
@@ -427,6 +532,19 @@ namespace Scorecard.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("amount");
 
+                    b.Property<Guid?>("CollectedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("collected_by");
+
+                    b.Property<DateOnly?>("CollectedOn")
+                        .HasColumnType("date")
+                        .HasColumnName("collected_on");
+
+                    b.Property<string>("CollectionNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("collection_note");
+
                     b.Property<Guid>("JobId")
                         .HasColumnType("uuid")
                         .HasColumnName("job_id");
@@ -434,6 +552,10 @@ namespace Scorecard.Infrastructure.Persistence.Migrations
                     b.Property<DateOnly>("Period")
                         .HasColumnType("date")
                         .HasColumnName("period");
+
+                    b.Property<Guid?>("SplitFromId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("split_from_id");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -451,12 +573,17 @@ namespace Scorecard.Infrastructure.Persistence.Migrations
                     b.HasIndex("JobId")
                         .HasDatabaseName("ix_revenue_lines_job_id");
 
+                    b.HasIndex("SplitFromId")
+                        .HasDatabaseName("ix_revenue_lines_split_from_id");
+
                     b.HasIndex("TenantId", "Status", "Period")
                         .HasDatabaseName("ix_revenue_lines_tenant_id_status_period");
 
                     b.ToTable("revenue_lines", null, t =>
                         {
                             t.HasCheckConstraint("ck_revenue_lines_amount_positive", "amount > 0");
+
+                            t.HasCheckConstraint("ck_revenue_lines_collected", "(status = 'Collected' AND collected_on IS NOT NULL AND collected_by IS NOT NULL) OR (status <> 'Collected' AND collected_on IS NULL AND collected_by IS NULL AND collection_note IS NULL)");
                         });
                 });
 
@@ -1174,6 +1301,16 @@ namespace Scorecard.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_asp_net_user_tokens_asp_net_users_user_id");
                 });
 
+            modelBuilder.Entity("Scorecard.Domain.Expenses.Expense", b =>
+                {
+                    b.HasOne("Scorecard.Domain.Expenses.ExpenseCategory", null)
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_expenses_expense_categories_category_id");
+                });
+
             modelBuilder.Entity("Scorecard.Domain.Jobs.Job", b =>
                 {
                     b.HasOne("Scorecard.Domain.Customers.Customer", null)
@@ -1198,6 +1335,12 @@ namespace Scorecard.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_revenue_lines_jobs_job_id");
+
+                    b.HasOne("Scorecard.Domain.Jobs.RevenueLine", null)
+                        .WithMany()
+                        .HasForeignKey("SplitFromId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_revenue_lines_revenue_lines_split_from_id");
                 });
 
             modelBuilder.Entity("Scorecard.Domain.Quotes.Quote", b =>

@@ -105,6 +105,11 @@ Kesin patch sürümleri walking skeleton'da pinlenir. UI bileşen kütüphanesi 
 - Yalnız alt satırları değişen bir kayıtta EF üst satırı `UPDATE` etmez ve `xmin` denetlenmez; saat ilerlemediyse
   `UpdatedAt` ataması da değişiklik sayılmaz — sürüm taşıyan satırda `IsModified = true` açıkça verilir — from
   spec 0007 build.
+- Aynı milisaniyede üretilen iki UUID v7'nin sırası rastgeledir; "kimliğe göre sırala" sabit saatli testte ara sıra
+  kırmızı olur — anlamlı bir alana göre sıralanır (bölünmede önce asıl satır, sonra kalanı), kimlik yalnız son
+  ayırıcıdır — from spec 0006 build.
+- `new DateOnly(yıl, ay, gün)` kısa ayda atar (31 Ocak başlangıçlı aylık gider, Şubat) — tekrarın günü
+  `Math.Min(gün, DaysInMonth)` ile bulunur, ay karşılaştırması `Period` ile yapılır — from spec 0008 build.
 - `UseExceptionHandler` 500 yanıtını yazmadan önce başlıkları temizler; istek başında konan güvenlik başlığı tam hatada
   kaybolur — güvenlik başlıkları `Response.OnStarting` içinde yazılır — from spec 0009 plan (R-15).
 - Aynı sekmede adresin yalnız `#` parçası değişirse tarayıcı sayfayı yeniden yüklemez; sayfa eski bağlantının verisini

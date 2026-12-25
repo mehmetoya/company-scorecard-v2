@@ -12,8 +12,8 @@ using Scorecard.Infrastructure.Persistence;
 namespace Scorecard.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(ScorecardDbContext))]
-    [Migration("20261225211042_PublicQuoteApproval")]
-    partial class PublicQuoteApproval
+    [Migration("20261225210808_Collections")]
+    partial class Collections
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -222,11 +222,6 @@ namespace Scorecard.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(64)")
                         .HasColumnName("event_type");
 
-                    b.Property<string>("IpAddress")
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("ip_address");
-
                     b.Property<DateTimeOffset>("OccurredAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("occurred_at");
@@ -430,6 +425,19 @@ namespace Scorecard.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("amount");
 
+                    b.Property<Guid?>("CollectedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("collected_by");
+
+                    b.Property<DateOnly?>("CollectedOn")
+                        .HasColumnType("date")
+                        .HasColumnName("collected_on");
+
+                    b.Property<string>("CollectionNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("collection_note");
+
                     b.Property<Guid>("JobId")
                         .HasColumnType("uuid")
                         .HasColumnName("job_id");
@@ -437,6 +445,10 @@ namespace Scorecard.Infrastructure.Persistence.Migrations
                     b.Property<DateOnly>("Period")
                         .HasColumnType("date")
                         .HasColumnName("period");
+
+                    b.Property<Guid?>("SplitFromId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("split_from_id");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -454,12 +466,17 @@ namespace Scorecard.Infrastructure.Persistence.Migrations
                     b.HasIndex("JobId")
                         .HasDatabaseName("ix_revenue_lines_job_id");
 
+                    b.HasIndex("SplitFromId")
+                        .HasDatabaseName("ix_revenue_lines_split_from_id");
+
                     b.HasIndex("TenantId", "Status", "Period")
                         .HasDatabaseName("ix_revenue_lines_tenant_id_status_period");
 
                     b.ToTable("revenue_lines", null, t =>
                         {
                             t.HasCheckConstraint("ck_revenue_lines_amount_positive", "amount > 0");
+
+                            t.HasCheckConstraint("ck_revenue_lines_collected", "(status = 'Collected' AND collected_on IS NOT NULL AND collected_by IS NOT NULL) OR (status <> 'Collected' AND collected_on IS NULL AND collected_by IS NULL AND collection_note IS NULL)");
                         });
                 });
 
@@ -609,131 +626,6 @@ namespace Scorecard.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_quotes_tenant_id_year_sequence");
 
                     b.ToTable("quotes", (string)null);
-                });
-
-            modelBuilder.Entity("Scorecard.Domain.Quotes.QuoteApproval", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid")
-                        .HasColumnName("id");
-
-                    b.Property<decimal>("Amount")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("numeric(18,2)")
-                        .HasColumnName("amount");
-
-                    b.Property<DateTimeOffset>("ApprovedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("approved_at");
-
-                    b.Property<string>("ApproverName")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)")
-                        .HasColumnName("approver_name");
-
-                    b.Property<string>("IpAddress")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("ip_address");
-
-                    b.Property<Guid>("LinkId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("link_id");
-
-                    b.Property<Guid>("QuoteId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("quote_id");
-
-                    b.Property<int>("RevisionNumber")
-                        .HasColumnType("integer")
-                        .HasColumnName("revision_number");
-
-                    b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("tenant_id");
-
-                    b.HasKey("Id")
-                        .HasName("pk_quote_approvals");
-
-                    b.HasIndex("LinkId")
-                        .HasDatabaseName("ix_quote_approvals_link_id");
-
-                    b.HasIndex("QuoteId")
-                        .HasDatabaseName("ix_quote_approvals_quote_id");
-
-                    b.HasIndex("TenantId", "QuoteId")
-                        .IsUnique()
-                        .HasDatabaseName("ix_quote_approvals_tenant_id_quote_id");
-
-                    b.ToTable("quote_approvals", (string)null);
-                });
-
-            modelBuilder.Entity("Scorecard.Domain.Quotes.QuoteApprovalLink", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid")
-                        .HasColumnName("id");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at");
-
-                    b.Property<Guid>("CreatedByUserId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("created_by_user_id");
-
-                    b.Property<DateTimeOffset>("ExpiresAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("expires_at");
-
-                    b.Property<string>("KeyHash")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("key_hash");
-
-                    b.Property<Guid>("QuoteId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("quote_id");
-
-                    b.Property<DateTimeOffset?>("RevokedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("revoked_at");
-
-                    b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("tenant_id");
-
-                    b.Property<DateTimeOffset?>("UsedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("used_at");
-
-                    b.Property<uint>("Version")
-                        .IsConcurrencyToken()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("xid")
-                        .HasColumnName("xmin");
-
-                    b.HasKey("Id")
-                        .HasName("pk_quote_approval_links");
-
-                    b.HasIndex("KeyHash")
-                        .IsUnique()
-                        .HasDatabaseName("ix_quote_approval_links_key_hash");
-
-                    b.HasIndex("QuoteId")
-                        .HasDatabaseName("ix_quote_approval_links_quote_id");
-
-                    b.HasIndex("TenantId", "QuoteId")
-                        .IsUnique()
-                        .HasDatabaseName("ix_quote_approval_links_tenant_id_quote_id")
-                        .HasFilter("revoked_at IS NULL");
-
-                    b.ToTable("quote_approval_links", (string)null);
                 });
 
             modelBuilder.Entity("Scorecard.Domain.Quotes.QuoteRevision", b =>
@@ -1201,6 +1093,12 @@ namespace Scorecard.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_revenue_lines_jobs_job_id");
+
+                    b.HasOne("Scorecard.Domain.Jobs.RevenueLine", null)
+                        .WithMany()
+                        .HasForeignKey("SplitFromId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_revenue_lines_revenue_lines_split_from_id");
                 });
 
             modelBuilder.Entity("Scorecard.Domain.Quotes.Quote", b =>
@@ -1211,33 +1109,6 @@ namespace Scorecard.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_quotes_customers_customer_id");
-                });
-
-            modelBuilder.Entity("Scorecard.Domain.Quotes.QuoteApproval", b =>
-                {
-                    b.HasOne("Scorecard.Domain.Quotes.QuoteApprovalLink", null)
-                        .WithMany()
-                        .HasForeignKey("LinkId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_quote_approvals_quote_approval_links_link_id");
-
-                    b.HasOne("Scorecard.Domain.Quotes.Quote", null)
-                        .WithMany()
-                        .HasForeignKey("QuoteId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_quote_approvals_quotes_quote_id");
-                });
-
-            modelBuilder.Entity("Scorecard.Domain.Quotes.QuoteApprovalLink", b =>
-                {
-                    b.HasOne("Scorecard.Domain.Quotes.Quote", null)
-                        .WithMany()
-                        .HasForeignKey("QuoteId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_quote_approval_links_quotes_quote_id");
                 });
 
             modelBuilder.Entity("Scorecard.Domain.Quotes.QuoteRevision", b =>

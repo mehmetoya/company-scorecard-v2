@@ -45,7 +45,8 @@ public sealed class GetScorecardQueryHandler(ICurrentOrganization currentOrganiz
             return Result<ScorecardSummary>.Fail(new AppError(ErrorKind.NotFound, "not_found", "Kayıt bulunamadı."));
         }
 
-        var month = Period.Current(clock, organization.TimeZone);
+        var now = OrganizationNow.Of(clock, organization.TimeZone);
+        var month = now.Month;
         var quarter = FiscalQuarter.Containing(month, organization.FiscalYearStartMonth);
         var firstOfSix = month.AddMonths(-5);
         var sources = await readModel.GetSourcesAsync(firstOfSix, quarter.LastMonth > month ? quarter.LastMonth : month, cancellationToken).ConfigureAwait(false);
@@ -57,7 +58,7 @@ public sealed class GetScorecardQueryHandler(ICurrentOrganization currentOrganiz
         var quarterActual = Money.Sum(sources.Collections.Where(c => quarter.Contains(c.Period)).Select(c => c.Amount));
         var monthIncome = Money.Sum(sources.Collections.Where(c => c.Period == month).Select(c => c.Amount));
         var monthExpense = Money.Sum(sources.Expenses.Where(e => e.Period == month).Select(e => e.Amount));
-        var overdue = sources.OpenRevenueLines.Where(l => l.Period < month).ToList();
+        var overdue = sources.OpenRevenueLines.Where(l => l.Period.DaysPast(now.Today) > 0).OrderBy(l => l.Period).ToList();
 
         var series = EachMonth(firstOfSix, month)
             .Select(p => new MonthPoint(
@@ -81,7 +82,7 @@ public sealed class GetScorecardQueryHandler(ICurrentOrganization currentOrganiz
             Money.Sum(overdue.Select(l => l.Amount)),
             overdue.Count,
             series,
-            [.. overdue.Select(l => new OverdueItem(l.JobTitle, l.Period.ToString(), l.Amount, 0))],
+            [.. overdue.Select(l => new OverdueItem(l.JobTitle, l.Period.ToString(), l.Amount, l.Period.DaysPast(now.Today)))],
             [.. sources.Expenses.Where(e => e.Period == month).GroupBy(e => e.Category, StringComparer.Ordinal)
                 .Select(g => new ExpenseShare(g.Key, Money.Sum(g.Select(e => e.Amount))))
                 .OrderByDescending(s => s.Amount.Amount)]));

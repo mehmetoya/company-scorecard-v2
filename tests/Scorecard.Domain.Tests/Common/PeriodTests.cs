@@ -81,6 +81,18 @@ public sealed class PeriodTests
         Assert.Equal(-1, new Period(2027, 1).MonthsUntil(new Period(2026, 12)));
     }
 
+    [Theory]
+    [InlineData(2026, 11, "2026-11-30", 0)]
+    [InlineData(2026, 11, "2026-12-01", 1)]
+    [InlineData(2026, 11, "2026-12-25", 25)]
+    [InlineData(2026, 10, "2026-12-25", 55)]
+    [InlineData(2028, 2, "2028-03-01", 1)]
+    [InlineData(2027, 1, "2026-12-25", 0)]
+    public void DaysPast_CountsFromTheLastDayOfTheMonth(int year, int month, string today, int days)
+    {
+        Assert.Equal(days, new Period(year, month).DaysPast(DateOnly.Parse(today, System.Globalization.CultureInfo.InvariantCulture)));
+    }
+
     [Fact]
     public void FiscalQuarter_OfYear_GivesFourConsecutiveQuarters()
     {

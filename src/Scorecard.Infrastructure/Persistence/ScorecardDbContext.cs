@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Scorecard.Application.Common;
 using Scorecard.Domain.Common;
 using Scorecard.Domain.Customers;
+using Scorecard.Domain.Expenses;
 using Scorecard.Domain.Jobs;
 using Scorecard.Domain.Organizations;
 using Scorecard.Domain.Quotes;
@@ -43,6 +44,11 @@ public sealed class ScorecardDbContext(DbContextOptions<ScorecardDbContext> opti
     public DbSet<RevenueLine> RevenueLines => Set<RevenueLine>();
 
     public DbSet<JobSequence> JobSequences => Set<JobSequence>();
+
+    // Spec 0008.
+    public DbSet<ExpenseCategory> ExpenseCategories => Set<ExpenseCategory>();
+
+    public DbSet<Expense> Expenses => Set<Expense>();
 
     public DbSet<QuoteApprovalLink> QuoteApprovalLinks => Set<QuoteApprovalLink>();
 
@@ -225,10 +231,41 @@ public sealed class ScorecardDbContext(DbContextOptions<ScorecardDbContext> opti
             e.Property(l => l.Status).HasConversion<string>().HasMaxLength(16);
             e.Ignore(l => l.IsWaiting);
             e.ToTable(t => t.HasCheckConstraint("ck_revenue_lines_amount_positive", "amount > 0"));
+
+            // Spec 0006: a collected line says when and by whom; a waiting one carries neither.
+            e.Property(l => l.CollectionNote).HasMaxLength(Job.CollectionNoteMaxLength);
+            e.HasOne<RevenueLine>().WithMany().HasForeignKey(l => l.SplitFromId).OnDelete(DeleteBehavior.SetNull);
+            e.ToTable(t => t.HasCheckConstraint(
+                "ck_revenue_lines_collected",
+                "(status = 'Collected' AND collected_on IS NOT NULL AND collected_by IS NOT NULL) OR (status <> 'Collected' AND collected_on IS NULL AND collected_by IS NULL AND collection_note IS NULL)"));
             e.HasIndex(l => new { l.TenantId, l.Status, l.Period });
         });
 
         builder.Entity<JobSequence>(e => e.HasKey(s => s.TenantId));
+
+        // Spec 0008: expenses. The migration adds the starting categories with each organization.
+        builder.Entity<ExpenseCategory>(e =>
+        {
+            e.HasKey(c => c.Id);
+            e.Property(c => c.Name).HasMaxLength(ExpenseCategory.NameMaxLength).IsRequired();
+            e.Property(c => c.NameKey).HasMaxLength(ExpenseCategory.NameMaxLength).IsRequired();
+            e.HasIndex(c => new { c.TenantId, c.NameKey }).IsUnique();
+        });
+
+        builder.Entity<Expense>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Amount).HasConversion(MoneyConverter).HasPrecision(18, 2);
+            e.Property(x => x.Description).HasMaxLength(Expense.DescriptionMaxLength);
+            e.Property(x => x.Recurrence).HasConversion<string>().HasMaxLength(16);
+            e.Property(x => x.LastMonth).HasConversion(MonthDateConverter);
+            e.Property(x => x.Version).IsRowVersion();
+            e.Ignore(x => x.IsMonthly);
+            e.Ignore(x => x.FirstMonth);
+            e.HasOne<ExpenseCategory>().WithMany().HasForeignKey(x => x.CategoryId).OnDelete(DeleteBehavior.Restrict);
+            e.ToTable(t => t.HasCheckConstraint("ck_expenses_amount_positive", "amount > 0"));
+            e.HasIndex(x => new { x.TenantId, x.Date });
+        });
 
         // Spec 0009: customer links and approvals.
         builder.Entity<QuoteApprovalLink>(e =>

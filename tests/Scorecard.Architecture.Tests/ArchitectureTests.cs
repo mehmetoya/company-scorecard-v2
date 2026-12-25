@@ -170,7 +170,7 @@ public sealed class ArchitectureTests
             .ToList();
 
         Assert.Superset(
-            new HashSet<string>(StringComparer.Ordinal) { "Organization", "Customer", "Quote", "QuoteRevision", "QuoteSequence", "EventLogEntry", "TargetYear", "MonthTarget", "QuarterTarget", "Job", "RevenueLine", "JobSequence", "QuoteApprovalLink", "QuoteApproval" },
+            new HashSet<string>(StringComparer.Ordinal) { "Organization", "Customer", "Quote", "QuoteRevision", "QuoteSequence", "EventLogEntry", "TargetYear", "MonthTarget", "QuarterTarget", "Job", "RevenueLine", "JobSequence", "Expense", "ExpenseCategory", "QuoteApprovalLink", "QuoteApproval" },
             owned.Select(e => e.ClrType.Name).ToHashSet(StringComparer.Ordinal));
         Assert.Empty(wrong);
     }
@@ -178,7 +178,7 @@ public sealed class ArchitectureTests
     [Fact]
     public void Features_DoNotUseEachOthersTypes()
     {
-        string[] features = ["Scorecard.Application.Identity", "Scorecard.Application.Scorecard", "Scorecard.Application.Customers", "Scorecard.Application.Quotes", "Scorecard.Application.Targets", "Scorecard.Application.Jobs", "Scorecard.Application.PublicQuotes"];
+        string[] features = ["Scorecard.Application.Identity", "Scorecard.Application.Scorecard", "Scorecard.Application.Customers", "Scorecard.Application.Quotes", "Scorecard.Application.Targets", "Scorecard.Application.Jobs", "Scorecard.Application.Expenses", "Scorecard.Application.PublicQuotes"];
         foreach (var feature in features)
         {
             foreach (var other in features.Where(f => f != feature))

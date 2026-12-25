@@ -114,7 +114,9 @@ app.MapScorecard();
 app.MapCustomers();
 app.MapQuotes();
 app.MapJobs();
+app.MapCollections();
 app.MapTargets();
+app.MapExpenses();
 app.MapPublicQuotes().WithTenancy(Tenancy.PublicLink);
 
 if (app.Environment.IsDevelopment())

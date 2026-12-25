@@ -19,7 +19,7 @@ export const sections: readonly Section[] = [
   { key: 'teklifler', path: '/teklifler', roles: ['Owner', 'Sales', 'Finance'], built: true },
   { key: 'musteriler', path: '/musteriler', roles: ['Owner', 'Sales', 'Finance'], built: true },
   { key: 'isler', path: '/isler', roles: ['Owner', 'Sales', 'Finance'], built: true },
-  { key: 'giderler', path: '/giderler', roles: ['Owner', 'Finance'], built: false },
+  { key: 'giderler', path: '/giderler', roles: ['Owner', 'Finance'], built: true },
   { key: 'hedefler', path: '/hedefler', roles: ['Owner'], built: true },
   { key: 'ayarlar', path: '/ayarlar', roles: ['Owner'], built: false },
 ]
@@ -37,6 +37,11 @@ export function canAssignQuotes(role: Role): boolean {
 /** Spec 0005, R-8: only the owner opens jobs and changes plans; Sales and Finance read. */
 export function canWriteJobs(role: Role): boolean {
   return role === 'Owner'
+}
+
+/** Spec 0006, R-1: who marks a line collected and undoes it (Sales reads only). */
+export function canCollect(role: Role): boolean {
+  return role === 'Owner' || role === 'Finance'
 }
 
 export function sectionsFor(role: Role): Section[] {

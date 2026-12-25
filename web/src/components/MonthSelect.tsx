@@ -11,6 +11,7 @@ export function MonthSelect({
   value,
   from,
   to,
+  emptyLabel,
   error,
   selectRef,
   onChange,
@@ -20,11 +21,13 @@ export function MonthSelect({
   value: string
   from: string
   to: string
+  /** Offers "no month" (an empty value) under this name. */
+  emptyLabel?: string
   error?: string | undefined
   selectRef?: Ref<HTMLSelectElement>
   onChange: (period: string) => void
 }) {
-  const months = periodRange(value < from ? value : from, value > to ? value : to)
+  const months = periodRange(value && value < from ? value : from, value > to ? value : to)
   return (
     <div className="field grow">
       <label htmlFor={id}>{label}</label>
@@ -36,6 +39,7 @@ export function MonthSelect({
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-error` : undefined}
       >
+        {emptyLabel !== undefined && <option value="">{emptyLabel}</option>}
         {months.map((month) => (
           <option key={month} value={month}>
             {formatPeriod(month)}

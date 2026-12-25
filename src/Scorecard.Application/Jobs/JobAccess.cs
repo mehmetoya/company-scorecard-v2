@@ -6,13 +6,18 @@ using Scorecard.Domain.Jobs;
 
 namespace Scorecard.Application.Jobs;
 
-public sealed record JobLineView(Guid Id, string Period, Money Amount, RevenueLineStatus Status);
+/// <summary>A plan line; the collection fields are null while it waits. <see cref="IsRemainder"/>: left over from a partly collected line (BR-13).</summary>
+public sealed record JobLineView(
+    Guid Id, string Period, Money Amount, RevenueLineStatus Status, int DaysOverdue, DateOnly? CollectedOn, string? CollectedByName, string? Note, bool IsRemainder);
 
-/// <summary>A job with its plan. <see cref="PlanTotal"/> leaves out a cancelled job's waiting lines (R-7).</summary>
+/// <summary>
+/// A job with its plan. <see cref="PlanTotal"/> leaves out a cancelled job's waiting lines (R-7);
+/// <see cref="Today"/> is the organization's day the overdue days were counted for.
+/// </summary>
 public sealed record JobDetail(
     Guid Id, string Number, string Title, Guid CustomerId, string CustomerTitle, Guid? QuoteId, string? QuoteNumber,
     Money ContractAmount, AllocationKind Allocation, int? InstallmentCount, bool PlanEdited, string FirstMonth, string? PlannedThrough, string? EndMonth,
-    JobStatus Status, Money PlanTotal, uint Version, IReadOnlyList<JobLineView> Lines);
+    JobStatus Status, Money PlanTotal, uint Version, DateOnly Today, IReadOnlyList<JobLineView> Lines);
 
 /// <summary>What every job command needs; built by each handler from its injected services.</summary>
 public sealed record JobCommandContext(IJobStore Store, IOpenEndedPlans Plans, ITenantContext Caller, ICurrentOrganization Organization, TimeProvider Clock);
@@ -122,7 +127,7 @@ public static class JobAccess
         ArgumentNullException.ThrowIfNull(plans);
         ArgumentNullException.ThrowIfNull(now);
         await plans.ExtendAsync(now.Month, now.Instant, cancellationToken).ConfigureAwait(false);
-        var detail = await store.DetailAsync(id, cancellationToken).ConfigureAwait(false);
+        var detail = await store.DetailAsync(id, now.Today, cancellationToken).ConfigureAwait(false);
         return detail is null ? Result<JobDetail>.Fail(NotFound) : Result<JobDetail>.Ok(detail);
     }
 
@@ -133,6 +138,27 @@ public static class JobAccess
         var lines = job.Lines.Where(l => l.IsWaiting).OrderBy(l => l.Period).ThenBy(l => l.Id);
         var end = job.EndMonth is { } month ? $"until {month}: " : string.Empty;
         return end + string.Join("; ", lines.Select(l => $"{l.Period} {l.Amount}"));
+    }
+
+    /// <summary>
+    /// One line and what was split off it, as the event log records them: "2026-11 4000.50 Collected
+    /// 2026-12-25 (line …); rest 2026-11 5999.50 Waiting". The note stays out: free text does not belong
+    /// in a record that can never be deleted (plan 0006, R-12).
+    /// </summary>
+    public static string Line(Job job, Guid lineId)
+    {
+        ArgumentNullException.ThrowIfNull(job);
+        var line = job.Lines.FirstOrDefault(l => l.Id == lineId);
+        if (line is null)
+        {
+            return string.Empty;
+        }
+
+        var rest = job.Lines.Where(l => l.SplitFromId == lineId).OrderBy(l => l.Id).Select(l => $"; rest {Text(l)}");
+        return $"{Text(line)} (line {line.Id}){string.Concat(rest)}";
+
+        static string Text(RevenueLine l) =>
+            string.Create(CultureInfo.InvariantCulture, $"{l.Period} {l.Amount} {l.Status}") + (l.CollectedOn is { } on ? on.ToString(" yyyy-MM-dd", CultureInfo.InvariantCulture) : string.Empty);
     }
 
     private static string Terms(Job job, string? quoteNumber)
