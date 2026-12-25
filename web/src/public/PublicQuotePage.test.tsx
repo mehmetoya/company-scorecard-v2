@@ -59,7 +59,7 @@ test('AC-4/S-4/S-5: the customer confirms with a name and gets the record', asyn
     ),
   ).toBeInTheDocument()
   expect(
-    screen.getByText('Bağlantı 15.01.2027 tarihine kadar bu kaydı gösterir.'),
+    screen.getByText('Bağlantı 15.01.2027 16.05 tarihine kadar bu kaydı gösterir.'),
   ).toBeInTheDocument()
   expect(backend.calls).toEqual([
     'public-quote',

@@ -37,7 +37,7 @@ test('AC-1/S-1: a new link is shown once, can be copied, and is forgotten when t
     'Bu bağlantı yalnız şimdi gösterilir. Kopyalayıp müşteriye kendiniz iletin.',
   )
   expect(dialog).toHaveTextContent(
-    '15.01.2027 tarihine kadar, 21 gün geçerli. Bağlantıyı bilen herkes teklifi görüp onaylayabilir.',
+    '15.01.2027 16.05 tarihine kadar, 21 gün geçerli. Bağlantıyı bilen herkes teklifi görüp onaylayabilir.',
   )
   // The key is in the fragment, which never reaches a server.
   const link = `${window.location.origin}/onay#anahtar-1`
@@ -77,7 +77,9 @@ test('AC-2/S-2: the active link shows its dates and creator; it can be renewed a
   const { user } = renderApp('/teklifler?teklif=q-1')
 
   const box = await screen.findByRole('region', { name: 'Müşteri onay bağlantısı etkin' })
-  expect(box).toHaveTextContent('Son geçerlilik 15.01.2027 · oluşturan Aslı Demir, 25.12.2026')
+  expect(box).toHaveTextContent(
+    'Son geçerlilik 15.01.2027 16.05 · oluşturan Aslı Demir, 25.12.2026',
+  )
   expect(box).toHaveTextContent(
     'Bağlantı yeniden gösterilemez. Kaybolduysa yenisini oluşturun; eskisi hemen geçersiz olur.',
   )
