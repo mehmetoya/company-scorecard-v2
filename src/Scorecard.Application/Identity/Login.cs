@@ -29,6 +29,9 @@ public sealed class LoginCommandHandler(
 {
     public static readonly AppError InvalidCredentials = new(ErrorKind.Unauthorized, "invalid_credentials", "E-posta veya parola hatalı.");
 
+    /// <summary>Not a lock (spec 0011, R-3): the attempts in flight for this e-mail did not finish in time.</summary>
+    public static readonly AppError LoginBusy = new(ErrorKind.Conflict, "login_busy", "Giriş şu an yapılamadı. Biraz sonra tekrar deneyin.");
+
     public async ValueTask<Result<SignInResult>> Handle(LoginCommand command, CancellationToken cancellationToken)
     {
         var email = command.Email.Trim().ToLowerInvariant();
@@ -39,6 +42,11 @@ public sealed class LoginCommandHandler(
         if (state == LockState.Locked)
         {
             return Result<SignInResult>.Fail(AccountLocked());
+        }
+
+        if (state == LockState.Busy)
+        {
+            return Result<SignInResult>.Fail(LoginBusy);
         }
 
         if (state == LockState.JustUnlocked)

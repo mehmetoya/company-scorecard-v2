@@ -52,22 +52,30 @@ public enum LockState
     Open,
     Locked,
     JustUnlocked,
+
+    /// <summary>Not locked, but every allowed attempt is still being checked: ask again later.</summary>
+    Busy,
 }
 
 /// <summary>
 /// Failed sign-ins counted per e-mail, whether or not an account has it, so the lock never tells
 /// which e-mails exist (spec 0002, R-5). The key is the e-mail as Identity normalizes it, so every
 /// spelling that reaches the account shares one counter. Each attempt is reserved atomically before
-/// the password is checked: parallel requests cannot get more than the allowed guesses.
+/// the password is checked: parallel requests cannot get more than the allowed guesses. An attempt
+/// that is still open holds its slot but is not a failure (spec 0011, R-3).
 /// </summary>
 public interface ILoginThrottle
 {
-    /// <summary>Reserves one attempt, or says the e-mail is locked.</summary>
+    /// <summary>
+    /// Reserves one attempt (Open, JustUnlocked) or refuses it (Locked, Busy). A reserved attempt must
+    /// be closed with <see cref="RecordFailureAsync"/> or <see cref="RecordSuccessAsync"/>.
+    /// </summary>
     Task<LockState> BeginAttemptAsync(string email, CancellationToken cancellationToken);
 
     /// <summary>The reserved attempt failed. Returns true when this failure locked the e-mail.</summary>
     Task<bool> RecordFailureAsync(string email, CancellationToken cancellationToken);
 
+    /// <summary>The reserved attempt succeeded: the failures are forgotten, other open attempts keep their slots.</summary>
     Task RecordSuccessAsync(string email, CancellationToken cancellationToken);
 }
 
@@ -79,6 +87,9 @@ public sealed class LoginProtectionOptions
     public int MaxFailedAttempts { get; set; } = 5;
 
     public TimeSpan LockoutDuration { get; set; } = TimeSpan.FromMinutes(15);
+
+    /// <summary>How long a sign-in waits for a slot while other attempts for the same e-mail are being checked.</summary>
+    public TimeSpan AttemptWait { get; set; } = TimeSpan.FromSeconds(5);
 
     public TimeSpan ReuseGrace { get; set; } = TimeSpan.FromSeconds(30);
 
