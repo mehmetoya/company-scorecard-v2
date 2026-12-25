@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Scorecard.Application.Common;
 using Scorecard.Application.Customers;
+using Scorecard.Application.Expenses;
 using Scorecard.Application.Identity;
 using Scorecard.Application.Jobs;
 using Scorecard.Application.Quotes;
@@ -54,6 +55,10 @@ public static class DependencyInjection
         services.AddScoped<IJobStore, JobStore>();
         services.AddScoped<IOpenEndedPlans, OpenEndedPlans>();
         services.AddScoped<IWonQuoteJobs, WonQuoteJobs>();
+
+        // Spec 0008: expenses and the projection.
+        services.AddScoped<ExpenseSchedule>();
+        services.AddScoped<IExpenseStore, ExpenseStore>();
         return services;
     }
 }

@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Scorecard.Application.Common;
 using Scorecard.Domain.Common;
 using Scorecard.Domain.Customers;
+using Scorecard.Domain.Expenses;
 using Scorecard.Domain.Jobs;
 using Scorecard.Domain.Organizations;
 using Scorecard.Domain.Quotes;
@@ -42,6 +43,11 @@ public sealed class ScorecardDbContext(DbContextOptions<ScorecardDbContext> opti
     public DbSet<RevenueLine> RevenueLines => Set<RevenueLine>();
 
     public DbSet<JobSequence> JobSequences => Set<JobSequence>();
+
+    // Spec 0008.
+    public DbSet<ExpenseCategory> ExpenseCategories => Set<ExpenseCategory>();
+
+    public DbSet<Expense> Expenses => Set<Expense>();
 
     /// <summary>Append-only (BR-10): the migration's trigger refuses UPDATE, DELETE and TRUNCATE.</summary>
     public DbSet<EventLogEntry> EventLog => Set<EventLogEntry>();
@@ -206,6 +212,30 @@ public sealed class ScorecardDbContext(DbContextOptions<ScorecardDbContext> opti
         });
 
         builder.Entity<JobSequence>(e => e.HasKey(s => s.TenantId));
+
+        // Spec 0008: expenses. The migration adds the starting categories with each organization.
+        builder.Entity<ExpenseCategory>(e =>
+        {
+            e.HasKey(c => c.Id);
+            e.Property(c => c.Name).HasMaxLength(ExpenseCategory.NameMaxLength).IsRequired();
+            e.Property(c => c.NameKey).HasMaxLength(ExpenseCategory.NameMaxLength).IsRequired();
+            e.HasIndex(c => new { c.TenantId, c.NameKey }).IsUnique();
+        });
+
+        builder.Entity<Expense>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Amount).HasConversion(MoneyConverter).HasPrecision(18, 2);
+            e.Property(x => x.Description).HasMaxLength(Expense.DescriptionMaxLength);
+            e.Property(x => x.Recurrence).HasConversion<string>().HasMaxLength(16);
+            e.Property(x => x.LastMonth).HasConversion(PeriodConverter);
+            e.Property(x => x.Version).IsRowVersion();
+            e.Ignore(x => x.IsMonthly);
+            e.Ignore(x => x.FirstMonth);
+            e.HasOne<ExpenseCategory>().WithMany().HasForeignKey(x => x.CategoryId).OnDelete(DeleteBehavior.Restrict);
+            e.ToTable(t => t.HasCheckConstraint("ck_expenses_amount_positive", "amount > 0"));
+            e.HasIndex(x => new { x.TenantId, x.Date });
+        });
 
         foreach (var entityType in builder.Model.GetEntityTypes().Where(t => typeof(ITenantOwned).IsAssignableFrom(t.ClrType)))
         {

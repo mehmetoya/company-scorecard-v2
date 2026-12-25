@@ -100,6 +100,7 @@ app.MapScorecard();
 app.MapCustomers();
 app.MapQuotes();
 app.MapJobs();
+app.MapExpenses();
 
 if (app.Environment.IsDevelopment())
 {
