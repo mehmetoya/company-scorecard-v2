@@ -39,13 +39,33 @@ public sealed class ExpenseScorecardTests : IAsyncLifetime
     [Fact]
     public async Task Net_MayBeNegative()
     {
-        // No collection exists before spec 0006, so the month's income is 0 and the net is all expense.
+        // Nothing was collected this month, so the net is all expense.
         var finance = await api.SignedInClientAsync(Seed.BoreasFinance);
         await finance.NewExpenseAsync("2026-12-10", "Vergi ve SGK", "7000.25");
 
         var scorecard = await finance.ScorecardExpensesAsync();
 
         Assert.Equal(("0.00", "7000.25", "-7000.25"), (scorecard.MonthIncome, scorecard.MonthExpense, scorecard.MonthNet));
+    }
+
+    [Fact]
+    public async Task Net_IsWhatWasCollectedMinusTheExpenses()
+    {
+        var owner = await api.SignedInClientAsync(Seed.BoreasOwner);
+        var job = await owner.NewJobAsync("20000", api.OneTime(-1));
+        await owner.CollectedAsync(api, job, "15000.75");
+        await owner.CollectedAsync(api, await owner.NewJobAsync("4000", api.OneTime(-1)), on: new DateOnly(2026, 11, 30));
+        await owner.NewJobAsync("9000", api.OneTime());
+        await owner.NewMonthlyAsync("2026-01-01", "Personel", "6000.50");
+        await owner.NewExpenseAsync("2026-12-10", "Pazarlama", "2000");
+
+        var positive = await owner.ScorecardExpensesAsync();
+        await owner.NewExpenseAsync("2026-12-11", "Kira", "10000");
+        var negative = await owner.ScorecardExpensesAsync();
+
+        // December's money only: not November's 4.000, not the 9.000 nobody has collected.
+        Assert.Equal(("15000.75", "8000.50", "7000.25"), (positive.MonthIncome, positive.MonthExpense, positive.MonthNet));
+        Assert.Equal(("15000.75", "18000.50", "-2999.75"), (negative.MonthIncome, negative.MonthExpense, negative.MonthNet));
     }
 
     [Fact]
