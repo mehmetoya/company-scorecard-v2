@@ -66,8 +66,10 @@ public sealed class ExpenseCategoryApiTests(ApiFactory api) : IClassFixture<ApiF
         }
     }
 
-    [Fact]
-    public async Task Defaults_ExistForOrganizationsBeforeAndAfterMigration()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Defaults_ExistForOrganizationsBeforeAndAfterMigration(bool byIdempotentScript)
     {
         // A database as it was before spec 0008, with an organization in it (plan 0008, R-1 and R-16:
         // the migration before ours is taken from the list, never named).
@@ -81,6 +83,12 @@ public sealed class ExpenseCategoryApiTests(ApiFactory api) : IClassFixture<ApiF
             var ours = migrations.FindIndex(m => m.EndsWith("_ExpensesAndCategories", StringComparison.Ordinal));
             await db.GetService<IMigrator>().MigrateAsync(migrations[ours - 1], cancellationToken: Ct);
             await AddOrganizationAsync(connectionString, before);
+
+            if (byIdempotentScript)
+            {
+                // The script wraps each statement in PL/pgSQL, where a bare SELECT is an error (review round 1, I-1).
+                await RunAsync(connectionString, db.GetService<IMigrator>().GenerateScript(options: MigrationsSqlGenerationOptions.Idempotent));
+            }
 
             await db.Database.MigrateAsync(Ct);
             await AddOrganizationAsync(connectionString, after);
@@ -97,6 +105,14 @@ public sealed class ExpenseCategoryApiTests(ApiFactory api) : IClassFixture<ApiF
         {
             await db.Database.EnsureDeletedAsync(CancellationToken.None);
         }
+    }
+
+    private static async Task RunAsync(string connectionString, string script)
+    {
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync(Ct);
+        await using var command = new NpgsqlCommand(script, connection);
+        await command.ExecuteNonQueryAsync(Ct);
     }
 
     private static async Task AddOrganizationAsync(string connectionString, Guid id)

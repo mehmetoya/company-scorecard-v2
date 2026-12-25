@@ -93,7 +93,11 @@ namespace Scorecard.Infrastructure.Persistence.Migrations
                 $$;
                 CREATE TRIGGER organizations_default_expense_categories AFTER INSERT ON organizations
                     FOR EACH ROW EXECUTE FUNCTION organizations_default_expense_categories();
-                SELECT add_default_expense_categories(id) FROM organizations;
+                DO $$
+                BEGIN
+                    PERFORM add_default_expense_categories(id) FROM organizations;
+                END;
+                $$;
                 """);
         }
 
