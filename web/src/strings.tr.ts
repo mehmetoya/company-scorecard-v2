@@ -540,8 +540,8 @@ export const strings = {
     activeTitle: 'Müşteri onay bağlantısı etkin',
     activeMeta: (until: string, by: string, on: string) =>
       `Son geçerlilik ${until} · oluşturan ${by}, ${on}`,
-    activeNote:
-      'Bağlantı yeniden gösterilemez. Kaybolduysa yenisini oluşturun; eskisi hemen geçersiz olur.',
+    activeNote: 'Bağlantı yeniden gösterilemez.',
+    activeNoteRenew: 'Kaybolduysa yenisini oluşturun; eskisi hemen geçersiz olur.',
     readyTitle: 'Onay bağlantısı hazır',
     readyMeta: (number: string, title: string, revision: number, amount: string) =>
       `${number} · ${title} · R${revision} · ${amount}`,

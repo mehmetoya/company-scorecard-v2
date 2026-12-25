@@ -105,6 +105,9 @@ test('AC-1: a link is offered only for a sent quote that is still valid; an old 
 
   expect(await screen.findByRole('button', { name: 'Bağlantıyı iptal et' })).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Yeni bağlantı oluştur' })).not.toBeInTheDocument()
+  // No advice to make a new one where none can be made.
+  expect(screen.getByText('Bağlantı yeniden gösterilemez.')).toBeInTheDocument()
+  expect(screen.queryByText(/yenisini oluşturun/)).not.toBeInTheDocument()
 
   // Expired, lost and draft quotes without a link.
   for (const [title, number] of [

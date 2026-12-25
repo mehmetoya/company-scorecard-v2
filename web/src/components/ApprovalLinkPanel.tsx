@@ -92,7 +92,9 @@ export function ApprovalLinkPanel({
           </p>
           {canWrite && (
             <>
-              <p className="field-hint link-box-note">{t.activeNote}</p>
+              <p className="field-hint link-box-note">
+                {canCreate ? `${t.activeNote} ${t.activeNoteRenew}` : t.activeNote}
+              </p>
               <div className="actions">
                 {createButtonNode}
                 <button
