@@ -1001,7 +1001,8 @@ body {
   background: #fef3c7;
   color: #92400e;
 }
-.button-secondary:disabled {
+.button-secondary:disabled,
+.button-secondary[aria-disabled='true'] {
   background: #f1f5f9;
   color: var(--ink-3);
   cursor: not-allowed;

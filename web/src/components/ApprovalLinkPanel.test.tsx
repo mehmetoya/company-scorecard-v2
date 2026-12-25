@@ -162,6 +162,35 @@ test('AC-1: a quote that is no longer theirs says so', async () => {
   )
 })
 
+test('AC-1: after a failed attempt the focus is still on the button', async () => {
+  sentQuote()
+  let answer: (() => void) | undefined
+  let calls = 0
+  server.use(
+    http.post('*/api/quotes/:id/approval-link', async () => {
+      calls += 1
+      await new Promise<void>((resolve) => (answer = resolve))
+      return HttpResponse.json({ status: 500, traceId: TRACE_ID }, { status: 500 })
+    }),
+  )
+  signedInAs('Sales')
+  const { user } = renderApp('/teklifler?teklif=q-1')
+  const create = await screen.findByRole('button', { name: 'Onay bağlantısı oluştur' })
+
+  await user.click(create)
+  await waitFor(() => expect(calls).toBe(1))
+  expect(create).toBeEnabled()
+  expect(create).toHaveAttribute('aria-disabled', 'true')
+  await user.click(create)
+  act(() => answer?.())
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Bağlantı oluşturulamadı. Tekrar deneyin.',
+  )
+  expect(calls).toBe(1)
+  expect(create).toHaveFocus()
+})
+
 test('AC-1: a refusal is shown with the server’s own reason', async () => {
   sentQuote()
   server.use(

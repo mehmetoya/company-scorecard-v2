@@ -82,6 +82,7 @@ export function ApproveStep({
             type="text"
             autoComplete="name"
             required
+            readOnly={busy}
             value={name}
             aria-invalid={error !== undefined}
             aria-describedby={error ? 'approver-error approver-hint' : 'approver-hint'}
@@ -104,10 +105,11 @@ export function ApproveStep({
             {t.approveFailed}
           </div>
         )}
+        {/* Not disabled: that would drop the keyboard focus while sending; submit() refuses instead. */}
         <button
           type="submit"
           className="button-primary button-block"
-          disabled={busy}
+          aria-disabled={busy ? true : undefined}
           aria-describedby="approval-terms"
         >
           {t.confirm}
@@ -115,8 +117,10 @@ export function ApproveStep({
         <button
           type="button"
           className="button-secondary button-tall button-block"
-          disabled={busy}
-          onClick={onBack}
+          aria-disabled={busy ? true : undefined}
+          onClick={() => {
+            if (!busy) onBack()
+          }}
         >
           {t.back}
         </button>

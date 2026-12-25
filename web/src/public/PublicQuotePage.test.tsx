@@ -283,6 +283,39 @@ test('a failed load offers a retry; a failed approval says so and changes nothin
   )
 })
 
+test('AC-10/S-4: while the approval is sent nothing is sent twice, and after a failure the focus stays', async () => {
+  const { user } = openLink()
+  await user.click(await approveButton())
+  let calls = 0
+  let answer: (() => void) | undefined
+  server.use(
+    http.post('*/public/quote/approval', async () => {
+      calls += 1
+      await new Promise<void>((resolve) => (answer = resolve))
+      return HttpResponse.json({ status: 500, traceId: TRACE_ID }, { status: 500 })
+    }),
+  )
+  await user.type(screen.getByRole('textbox', { name: 'Ad soyad' }), 'Deniz Örnek')
+  const confirm = screen.getByRole('button', { name: 'Onaylıyorum' })
+  await user.click(confirm)
+  await waitFor(() => expect(calls).toBe(1))
+
+  // A disabled button would drop the focus to the page.
+  expect(confirm).toBeEnabled()
+  expect(confirm).toHaveAttribute('aria-disabled', 'true')
+  await user.click(confirm)
+  await user.click(screen.getByRole('button', { name: 'Geri dön' }))
+  await user.type(screen.getByRole('textbox', { name: 'Ad soyad' }), 'x{Enter}')
+  expect(screen.getByRole('textbox', { name: 'Ad soyad' })).toHaveValue('Deniz Örnek')
+  confirm.focus()
+  act(() => answer?.())
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Onay şu an alınamadı.')
+  expect(calls).toBe(1)
+  expect(confirm).toHaveFocus()
+  expect(confirm).not.toHaveAttribute('aria-disabled', 'true')
+})
+
 test('AC-8: the key goes to the API in the header only', async () => {
   const seen: { url: string; authorization: string | null; body: string }[] = []
   server.events.on('request:start', ({ request }) => {

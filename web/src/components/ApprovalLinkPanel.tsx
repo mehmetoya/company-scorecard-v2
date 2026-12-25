@@ -34,7 +34,9 @@ export function ApprovalLinkPanel({
     if (showRevoked) message.current?.focus()
   }, [showRevoked])
 
+  // The buttons are not disabled while busy: that would drop the keyboard focus.
   const run = async (action: () => Promise<void>, failed: string) => {
+    if (busy) return
     setBusy(true)
     setFailure(null)
     setRevoked(false)
@@ -67,7 +69,7 @@ export function ApprovalLinkPanel({
       ref={createButton}
       type="button"
       className="button-secondary button-tall"
-      disabled={busy}
+      aria-disabled={busy ? true : undefined}
       onClick={() => void create()}
     >
       {link ? t.renew : t.create}
@@ -96,7 +98,7 @@ export function ApprovalLinkPanel({
                 <button
                   type="button"
                   className="button-secondary button-tall"
-                  disabled={busy}
+                  aria-disabled={busy ? true : undefined}
                   onClick={() => void revoke()}
                 >
                   {t.revoke}
