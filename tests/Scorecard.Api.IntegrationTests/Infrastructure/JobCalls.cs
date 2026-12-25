@@ -32,6 +32,26 @@ internal sealed record QuoteJobDto(Guid Id, string Number);
 
 internal sealed record WonQuoteDto(Guid Id, string Status, uint Version, QuoteJobDto? Job);
 
+/// <summary>A job as spec 0006 shows it: when, by whom and how much was collected, and the days overdue.</summary>
+internal sealed record CollectionLineDto(
+    Guid Id, string Period, string Amount, string Status, int DaysOverdue, DateOnly? CollectedOn, string? CollectedByName, string? Note, bool IsRemainder);
+
+internal sealed record CollectedJobDto(Guid Id, string Number, string Title, string Status, string ContractAmount, string PlanTotal, uint Version, DateOnly Today, IReadOnlyList<CollectionLineDto> Lines);
+
+internal sealed record CollectionItemDto(
+    Guid JobId, string JobNumber, string JobTitle, string CustomerTitle, uint JobVersion, Guid LineId, string Period, string Amount,
+    string Status, int DaysOverdue, DateOnly? CollectedOn, string? CollectedByName, string? Note, bool IsRemainder);
+
+internal sealed record CollectionListDto(DateOnly Today, string View, string Total, int Count, IReadOnlyList<CollectionItemDto> Items);
+
+internal sealed record OverdueItemDto(string JobTitle, string Period, string Amount, int DaysOverdue);
+
+internal sealed record MonthActualDto(string Period, string Actual);
+
+internal sealed record ScorecardDto(
+    string QuarterLabel, string QuarterActual, string MonthIncome, string MonthNet, string Overdue, int OverdueCount,
+    IReadOnlyList<MonthActualDto> LastSixMonths, IReadOnlyList<OverdueItemDto> OverdueItems);
+
 /// <summary>Job API calls and direct set-ups for the spec 0005 suites.</summary>
 internal static class JobCalls
 {
@@ -93,6 +113,35 @@ internal static class JobCalls
     {
         Assert.True(response.IsSuccessStatusCode, $"{(int)response.StatusCode}: {await response.Content.ReadAsStringAsync(Ct)}");
         return (await response.Content.ReadFromJsonAsync<JobDto>(QuoteCalls.Json, Ct))!;
+    }
+
+    public static Task<HttpResponseMessage> CollectAsync(this HttpClient client, Guid jobId, uint version, Guid lineId, DateOnly? on, string? amount, string? note = null) =>
+        client.PostAsJsonAsync($"/api/jobs/{jobId}/lines/{lineId}/collect", new { version, collectedOn = on, amount, note }, Ct);
+
+    public static Task<HttpResponseMessage> UndoCollectionAsync(this HttpClient client, Guid jobId, uint version, Guid lineId) =>
+        client.PostAsJsonAsync($"/api/jobs/{jobId}/lines/{lineId}/undo-collection", new { version }, Ct);
+
+    /// <summary>Collects a job's first line, by default whole and today.</summary>
+    public static async Task<CollectedJobDto> CollectedAsync(this HttpClient client, ApiFactory api, JobDto job, string? amount = null, DateOnly? on = null) =>
+        await (await client.CollectAsync(job.Id, job.Version, job.Lines[0].Id, on ?? api.Today(), amount ?? job.Lines[0].Amount)).ReadCollectedAsync();
+
+    public static async Task<CollectedJobDto> CollectedJobAsync(this HttpClient client, Guid id) =>
+        (await client.GetFromJsonAsync<CollectedJobDto>($"/api/jobs/{id}", QuoteCalls.Json, Ct))!;
+
+    public static async Task<CollectionListDto> CollectionsAsync(this HttpClient client, string view) =>
+        (await client.GetFromJsonAsync<CollectionListDto>($"/api/collections?view={view}", QuoteCalls.Json, Ct))!;
+
+    public static async Task<ScorecardDto> ScorecardAsync(this HttpClient client) =>
+        (await client.GetFromJsonAsync<ScorecardDto>("/api/scorecard", QuoteCalls.Json, Ct))!;
+
+    /// <summary>The scorecard's actual for one of its last six months.</summary>
+    public static async Task<string> ActualOfAsync(this HttpClient client, string period) =>
+        (await client.ScorecardAsync()).LastSixMonths.Single(m => m.Period == period).Actual;
+
+    public static async Task<CollectedJobDto> ReadCollectedAsync(this HttpResponseMessage response)
+    {
+        Assert.True(response.IsSuccessStatusCode, $"{(int)response.StatusCode}: {await response.Content.ReadAsStringAsync(Ct)}");
+        return (await response.Content.ReadFromJsonAsync<CollectedJobDto>(QuoteCalls.Json, Ct))!;
     }
 
     public static (string Period, string Amount)[] Plan(this JobDto job) => [.. job.Lines.Select(l => (l.Period, l.Amount))];

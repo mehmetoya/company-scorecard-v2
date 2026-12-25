@@ -48,6 +48,9 @@ public interface IJobStore
     /// <summary>As stored now, with its lines and the titles a reader sees, overdue counted for today; null when the organization has no such job.</summary>
     Task<JobDetail?> DetailAsync(Guid id, DateOnly today, CancellationToken cancellationToken);
 
+    /// <summary>Spec 0006 R-7: the lines of one view: waiting ones by month, the oldest first; collected ones the latest first.</summary>
+    Task<IReadOnlyList<CollectionItem>> CollectionsAsync(CollectionView view, DateOnly today, CancellationToken cancellationToken);
+
     void Add(Job job);
 
     void Add(EventLogEntry entry);
