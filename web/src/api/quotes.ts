@@ -1,6 +1,7 @@
 // Spec 0003: the customer and quote calls. Amounts travel as strings, never as numbers.
 import { apiGet, apiSend } from './client'
 import type {
+  Assignee,
   Customer,
   CustomerInput,
   LossReason,
@@ -8,6 +9,7 @@ import type {
   QuoteDetail,
   QuoteInput,
   QuoteOutcome,
+  RevenuePlanInput,
   RevisionInput,
   StatusFilter,
 } from './types'
@@ -48,7 +50,14 @@ export const closeQuote = (
   version: number,
   outcome: QuoteOutcome,
   lossReason: LossReason | null,
-) => apiSend<QuoteDetail>('POST', `/api/quotes/${id}/close`, { version, outcome, lossReason })
+  /** Won only; without one the server plans the whole amount in the current month (spec 0005). */
+  plan?: RevenuePlanInput,
+) => apiSend<QuoteDetail>('POST', `/api/quotes/${id}/close`, { version, outcome, lossReason, plan })
+
+export const getAssignees = () => apiGet<Assignee[]>('/api/quotes/assignees')
+
+export const assignQuote = (id: string, version: number, userId: string) =>
+  apiSend<QuoteDetail>('POST', `/api/quotes/${id}/assign`, { version, userId })
 
 export const getCustomers = () => apiGet<Customer[]>('/api/customers')
 
@@ -62,6 +71,7 @@ export const updateCustomer = (id: string, input: CustomerInput) =>
 export const quoteKeys = {
   pipeline: (filters: PipelineFilters) => ['quotes', 'pipeline', filters] as const,
   detail: (id: string) => ['quotes', 'detail', id] as const,
+  assignees: ['quotes', 'assignees'] as const,
   all: ['quotes'] as const,
   customers: ['customers'] as const,
 }

@@ -1,18 +1,26 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { ApiError } from '../api/client'
 import { closeQuote } from '../api/quotes'
 import type { LossReason, QuoteDetail, QuoteOutcome } from '../api/types'
+import {
+  allocationErrors,
+  checkAllocation,
+  defaultAllocation,
+  toPlanInput,
+  type AllocationErrors,
+  type AllocationValues,
+} from '../lib/allocation'
 import { formatMoney } from '../lib/format'
 import { strings } from '../strings.tr'
+import { AllocationFields, PlanPreview } from './AllocationFields'
+import { useModalDialog } from './useModalDialog'
 
 const t = strings.closeDialog
 const reasons: LossReason[] = ['Price', 'Competitor', 'Timing', 'Other']
 
 /**
- * S-5. A native modal dialog (plan 0003, R-8): focus moves in when it opens, Esc and Vazgeç close
- * it, and the caller puts focus back on its Sonuçlandır button (onClose). The dialog leaves the
- * modal state before onClose runs: while it is modal the rest of the page is inert and the browser
- * ignores focus() there (VERIFY round 1, M-1).
+ * S-5. A native modal dialog (plan 0003, R-8; useModalDialog): focus moves in when it opens, Esc and
+ * Vazgeç close it, and the caller puts focus back on its Sonuçlandır button (onClose).
  */
 export function CloseQuoteDialog({
   quote,
@@ -23,47 +31,29 @@ export function CloseQuoteDialog({
   onClose: () => void
   onClosed: (closed: QuoteDetail) => void
 }) {
-  const dialog = useRef<HTMLDialogElement>(null)
   const firstChoice = useRef<HTMLInputElement>(null)
+  const { dialogProps, dismiss } = useModalDialog(firstChoice, onClose)
   const [outcome, setOutcome] = useState<QuoteOutcome | null>(null)
   const [reason, setReason] = useState<LossReason | ''>('')
   const [errors, setErrors] = useState<{ outcome?: string; reason?: string }>({})
+  // Spec 0005, R-2: null until the user touches it; the server then plans its own current month.
+  const [allocation, setAllocation] = useState<AllocationValues | null>(null)
+  const [planErrors, setPlanErrors] = useState<AllocationErrors>({})
   const [failure, setFailure] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const sent = quote.status === 'Sent' || quote.status === 'InRevision'
   const current = quote.revisions.at(-1)
-
-  useEffect(() => {
-    const element = dialog.current
-    if (!element) return
-    // jsdom has no showModal; the open attribute shows the same dialog there.
-    if (!element.open) {
-      if (typeof element.showModal === 'function') element.showModal()
-      else element.setAttribute('open', '')
-    }
-    firstChoice.current?.focus()
-    return () => {
-      if (typeof element.close === 'function' && element.open) element.close()
-      else element.removeAttribute('open')
-    }
-  }, [])
-
-  const dismiss = () => {
-    const element = dialog.current
-    if (element?.open) {
-      if (typeof element.close === 'function') element.close()
-      else element.removeAttribute('open')
-    }
-    onClose()
-  }
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     const next: { outcome?: string; reason?: string } = {}
     if (!outcome) next.outcome = t.outcomeRequired
     if (outcome === 'Lost' && !reason) next.reason = t.reasonRequired
+    const plan = outcome === 'Won' ? allocation : null
+    const planFound = plan ? checkAllocation(plan) : {}
     setErrors(next)
-    if (next.outcome || next.reason || !outcome) return
+    setPlanErrors(planFound)
+    if (next.outcome || next.reason || !outcome || Object.keys(planFound).length > 0) return
     setBusy(true)
     setFailure(null)
     try {
@@ -72,34 +62,28 @@ export function CloseQuoteDialog({
         quote.version,
         outcome,
         outcome === 'Lost' ? (reason as LossReason) : null,
+        plan ? toPlanInput(plan) : undefined,
       )
       onClosed(closed)
     } catch (error) {
-      setFailure(
-        error instanceof ApiError && error.status === 409
-          ? (error.detail ?? strings.quotes.changed)
-          : t.failed,
-      )
+      const refused = error instanceof ApiError ? allocationErrors(error.fields) : {}
+      setPlanErrors(refused)
+      if (Object.keys(refused).length === 0)
+        setFailure(
+          error instanceof ApiError && error.status === 409
+            ? (error.detail ?? strings.quotes.changed)
+            : t.failed,
+        )
       setBusy(false)
     }
   }
 
   return (
     <dialog
-      ref={dialog}
+      {...dialogProps}
       className="dialog"
       aria-labelledby="close-title"
       aria-describedby="close-body"
-      onCancel={(e) => {
-        e.preventDefault()
-        dismiss()
-      }}
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') {
-          e.preventDefault()
-          dismiss()
-        }
-      }}
     >
       <form noValidate onSubmit={(e) => void submit(e)} className="dialog-form">
         <h2 id="close-title" className="dialog-title">
@@ -158,6 +142,18 @@ export function CloseQuoteDialog({
             </span>
           )}
         </fieldset>
+        {outcome === 'Won' && current && (
+          <>
+            <AllocationFields
+              variant="select"
+              idPrefix="won-plan"
+              values={allocation ?? defaultAllocation()}
+              errors={planErrors}
+              onChange={setAllocation}
+            />
+            <PlanPreview values={allocation ?? defaultAllocation()} amount={current.amount} />
+          </>
+        )}
         {outcome === 'Lost' && (
           <div className="field">
             <label htmlFor="loss-reason">{t.reason}</label>

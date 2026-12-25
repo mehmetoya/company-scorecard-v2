@@ -101,6 +101,30 @@ public sealed class NeighborTenantTests(ApiFactory api) : IClassFixture<ApiFacto
     }
 
     [Fact]
+    public async Task WinRateAndOpenPipeline_CountOnlyOwnTenant()
+    {
+        // Spec 0004 AC-6: Kuzey's own numbers move first (the records really exist), Boreas' do not.
+        var boreas = await api.SignedInClientAsync(Seed.BoreasOwner);
+        var kuzey = await api.SignedInClientAsync(Seed.KuzeyOwner);
+        var kuzeyRate = (await kuzey.PipelineAsync()).WinRate;
+        var kuzeyOpen = await kuzey.OpenPipelineAsync();
+        var boreasRate = (await boreas.PipelineAsync()).WinRate;
+        var boreasOpen = await boreas.OpenPipelineAsync();
+
+        await kuzey.ClosedAsync(api, "Won");
+        await kuzey.ClosedAsync(api, "Lost", "Price");
+        await kuzey.SentAsync(api, "990000");
+
+        var kuzeyAfter = (await kuzey.PipelineAsync()).WinRate;
+        Assert.Equal((kuzeyRate.Won + 1, kuzeyRate.Lost + 1), (kuzeyAfter.Won, kuzeyAfter.Lost));
+        Assert.Equal(kuzeyOpen.Count + 1, (await kuzey.OpenPipelineAsync()).Count);
+        var boreasAfter = (await boreas.PipelineAsync()).WinRate;
+        Assert.Equal((boreasRate.Won, boreasRate.Lost, boreasRate.Decided), (boreasAfter.Won, boreasAfter.Lost, boreasAfter.Decided));
+        Assert.Equal(boreasRate.LossReasons, boreasAfter.LossReasons);
+        Assert.Equal(boreasOpen, await boreas.OpenPipelineAsync());
+    }
+
+    [Fact]
     public async Task EveryEndpoint_IsClassifiedAndIsolated()
     {
         var boreas = await api.SignedInClientAsync(Seed.BoreasOwner);

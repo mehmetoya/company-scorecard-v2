@@ -909,6 +909,67 @@ body {
   width: 18px;
   height: 18px;
 }
+/* Win rate and assignee dialog (spec 0004) */
+.win-rate {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.win-rate .hero-label,
+.win-rate .hero-detail,
+.win-rate-none,
+.alert-text {
+  margin: 0;
+}
+.win-rate .hero-label {
+  font-weight: 400;
+}
+.win-rate .hero-detail {
+  line-height: 1.5;
+}
+.win-rate-figure {
+  flex: 1 1 300px;
+}
+.win-rate-reasons {
+  flex: 2 1 480px;
+  min-width: 0;
+}
+.win-rate-value {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+.win-rate-none {
+  font-size: 14px;
+}
+.reason-counts {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 12px;
+}
+.reason-counts > div {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.reason-counts dt {
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.reason-counts dd {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+}
+.field-hint {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.alert-text {
+  margin-bottom: 8px;
+}
 @media (max-width: 767px) {
   .pipeline-list,
   .pipeline-side,
@@ -920,4 +981,106 @@ body {
     min-width: 0;
     flex: 1 1 100%;
   }
+}
+
+/* Jobs and revenue plans (spec 0005, design artifact version 1798230006-5feb, S-1…S-7). */
+.status-active {
+  background: #dbeafe;
+  color: #1e40af;
+}
+.status-completed,
+.status-collected {
+  background: #dcfce7;
+  color: #166534;
+}
+.status-cancelled {
+  background: #f1f5f9;
+  color: #475569;
+}
+.status-waiting {
+  background: #fef3c7;
+  color: #92400e;
+}
+.button-secondary:disabled {
+  background: #f1f5f9;
+  color: var(--ink-3);
+  cursor: not-allowed;
+}
+.plan-scroll {
+  overflow-x: auto;
+}
+.plan-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.plan-table th,
+.plan-table td {
+  padding: 10px 4px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+}
+.plan-table thead th {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+.plan-table th.num,
+.plan-table td.num {
+  text-align: right;
+}
+.plan-table tbody td:last-child,
+.plan-table thead th:last-child {
+  padding-left: 12px;
+}
+.plan-table tfoot th,
+.plan-table tfoot td {
+  font-weight: 700;
+  border-bottom: 0;
+}
+.kv {
+  margin: 0;
+  font-size: 13px;
+}
+.kv-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.kv-row dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.kv-total {
+  border-bottom: 0;
+  font-weight: 700;
+}
+.kv-wrong {
+  color: #b91c1c;
+}
+.field-hint {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.field-half {
+  max-width: 330px;
+}
+.form-row-top {
+  align-items: flex-start;
+}
+.row-remove {
+  margin-top: 23px;
+}
+.job-opened {
+  margin: 0;
+}
+.text-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--blue-dark);
+  font-weight: 600;
 }

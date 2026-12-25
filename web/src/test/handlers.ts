@@ -1,13 +1,22 @@
 import { HttpResponse, http } from 'msw'
 import type {
+  Assignee,
   Customer,
+  JobDetail,
+  JobRow,
   Me,
+  OpenableQuote,
+  PlanLine,
   QuoteDetail,
   QuoteRow,
   QuoteStatus,
+  RevenuePlanInput,
   Role,
   ScorecardSummary,
+  WinRate,
 } from '../api/types'
+import { fromKurus, splitKurus, toKurus } from '../lib/money'
+import { addMonths, periodRange } from '../lib/period'
 
 export const PASSWORD = 'dogru-parola'
 export const TRACE_ID = '4bf92f3577b34da6a3ce929d0e0e4736'
@@ -58,9 +67,14 @@ export const backend = {
   /** Spec 0003: the organization's customers and quotes (a fresh copy per test). */
   customers: [] as Customer[],
   quotes: [] as QuoteDetail[],
+  /** Spec 0005: the organization's jobs, and the won quotes without one. */
+  jobs: [] as JobDetail[],
+  openableQuotes: [] as OpenableQuote[],
   reset() {
     this.customers = sampleCustomers()
     this.quotes = sampleQuotes()
+    this.jobs = sampleJobs()
+    this.openableQuotes = sampleOpenableQuotes()
     this.signedIn = null
     this.cookie = false
     this.validToken = null
@@ -178,6 +192,127 @@ export function sampleQuotes(): QuoteDetail[] {
   ]
 }
 
+// Spec 0005: jobs and revenue plans.
+const MONTH = '2026-12'
+
+/** The plan the server would make; the default is the whole amount in the current month (R-2). */
+function planLines(plan: RevenuePlanInput | undefined, amount: string): JobDetail['lines'] {
+  const first = plan?.firstMonth ?? MONTH
+  const months =
+    plan?.kind === 'OpenEnded'
+      ? periodRange(first, addMonths(MONTH, 12))
+      : plan?.kind === 'Monthly'
+        ? periodRange(first, plan.lastMonth ?? first)
+        : periodRange(first, addMonths(first, (plan?.installments ?? 1) - 1))
+  const amounts =
+    plan?.kind === 'OpenEnded'
+      ? months.map(() => toKurus(amount))
+      : splitKurus(toKurus(amount), months.length)
+  return months.map((period, i) => ({
+    id: `line-${period}`,
+    period,
+    amount: fromKurus(amounts[i] ?? 0n),
+    status: 'Waiting',
+  }))
+}
+
+const planTotal = (job: Pick<JobDetail, 'status' | 'lines'>) =>
+  fromKurus(
+    job.lines
+      .filter((l) => job.status !== 'Cancelled' || l.status === 'Collected')
+      .reduce((total, l) => total + toKurus(l.amount), 0n),
+  )
+
+function newJob(
+  source: Pick<JobDetail, 'title' | 'customerId' | 'customerTitle' | 'quoteId' | 'quoteNumber'>,
+  sequence: number,
+  contractAmount: string,
+  plan?: RevenuePlanInput,
+): JobDetail {
+  const lines = planLines(plan, contractAmount)
+  return {
+    title: source.title,
+    customerId: source.customerId,
+    customerTitle: source.customerTitle,
+    quoteId: source.quoteId,
+    quoteNumber: source.quoteNumber,
+    id: `j-${sequence}`,
+    number: `İŞ-${String(sequence).padStart(3, '0')}`,
+    contractAmount,
+    allocation: plan?.kind ?? 'OneTime',
+    installmentCount: plan?.installments ?? null,
+    planEdited: false,
+    firstMonth: plan?.firstMonth ?? MONTH,
+    plannedThrough: plan?.kind === 'OpenEnded' ? addMonths(MONTH, 12) : null,
+    endMonth: null,
+    status: 'Active',
+    planTotal: planTotal({ status: 'Active', lines }),
+    version: 1,
+    lines,
+  }
+}
+
+export function sampleJobs(): JobDetail[] {
+  const direct = { quoteId: null, quoteNumber: null }
+  const terms = { installments: null, lastMonth: null, firstMonth: MONTH }
+  const job = (title: string, customerId: string, customerTitle: string) => ({
+    ...direct,
+    title,
+    customerId,
+    customerTitle,
+  })
+  return [
+    newJob(
+      {
+        ...job('Web Portalı', 'c-1', 'Vega Lojistik'),
+        quoteId: 'q-33',
+        quoteNumber: 'TKF-2026-033',
+      },
+      4,
+      '100000.00',
+      { ...terms, kind: 'Installments', installments: 3 },
+    ),
+    newJob(job('Yıllık Bakım', 'c-2', 'Doruk Gıda'), 3, '40000.00', {
+      ...terms,
+      kind: 'OpenEnded',
+    }),
+    newJob(job('Kontrol Paneli Yenileme', 'c-3', 'Atlas Tekstil'), 2, '285000.00'),
+    {
+      ...newJob(job('Envanter Danışmanlığı', 'c-3', 'Atlas Tekstil'), 1, '90000.00'),
+      status: 'Cancelled',
+      planTotal: '0.00',
+    },
+  ]
+}
+
+export function sampleOpenableQuotes(): OpenableQuote[] {
+  return [
+    {
+      id: 'q-30',
+      number: 'TKF-2026-030',
+      title: 'Silo İzleme',
+      customerTitle: 'Doruk Gıda',
+      amount: '250000.00',
+    },
+  ]
+}
+
+function jobRowOf(job: JobDetail): JobRow {
+  return {
+    id: job.id,
+    number: job.number,
+    title: job.title,
+    customerId: job.customerId,
+    customerTitle: job.customerTitle,
+    contractAmount: job.contractAmount,
+    allocation: job.allocation,
+    installmentCount: job.installmentCount,
+    planEdited: job.planEdited,
+    endMonth: job.endMonth,
+    status: job.status,
+  }
+}
+
 const openStatuses: QuoteStatus[] = ['Draft', 'Sent', 'InRevision']
 const fold = (text: string) => text.trim().toLocaleLowerCase('tr-TR')
 
@@ -221,6 +356,35 @@ const changed = () =>
     { status: 409 },
   )
 
+const jobRefused = (code: string, detail: string) =>
+  HttpResponse.json({ status: 409, code, detail, traceId: TRACE_ID }, { status: 409 })
+
+const jobChanged = () =>
+  jobRefused('job_changed', 'İş bu arada değişti; sayfayı yenileyip tekrar deneyin.')
+
+/** One change of a job by its owner: found, not stale, applied, saved under a new version. */
+async function changeJob(
+  request: Request,
+  id: unknown,
+  name: string,
+  change: (job: JobDetail, body: Record<string, unknown>) => Response | undefined,
+) {
+  if (!authorized(request)) return unauthorized()
+  if (backend.signedIn?.role !== 'Owner') return forbidden()
+  const body = (await request.json()) as Record<string, unknown>
+  backend.calls.push(`${name} ${JSON.stringify(body)}`)
+  const job = backend.jobs.find((j) => j.id === id)
+  if (!job) return notFound()
+  if (body.version !== job.version) return jobChanged()
+  const refused = change(job, body)
+  if (refused) return refused
+  job.version += 1
+  job.planTotal = planTotal(job)
+  return HttpResponse.json(job)
+}
+
+const nextJob = () => backend.jobs.length + 1
+
 const fieldErrors = (errors: Record<string, string[]>) =>
   HttpResponse.json({ status: 400, errors, traceId: TRACE_ID }, { status: 400 })
 
@@ -229,6 +393,33 @@ const visible = () =>
   backend.quotes.filter(
     (q) => backend.signedIn?.role !== 'Sales' || q.responsibleUserId === backend.signedIn.userId,
   )
+
+/** Spec 0004: the organization's Owner and Sales users; "Can Toprak" is a second Sales user. */
+export const assignees: Assignee[] = [
+  { id: 'u-2', name: 'Aslı Demir', role: 'Sales' },
+  { id: 'u-5', name: 'Can Toprak', role: 'Sales' },
+  { id: 'u-1', name: 'Selim Boreas', role: 'Owner' },
+]
+
+/** The server's count over what the user may see (every sample quote closed within 12 months). */
+const winRateOf = (quotes: QuoteDetail[]): WinRate => {
+  const count = (status: QuoteStatus) => quotes.filter((q) => q.status === status)
+  const won = count('Won').length
+  const lost = count('Lost')
+  const abandoned = count('Abandoned').filter((q) => q.revisions[0]?.sentAt).length
+  const decided = won + lost.length + abandoned
+  return {
+    won,
+    lost: lost.length,
+    abandoned,
+    decided,
+    percent: decided === 0 ? null : Math.round((won * 100) / decided),
+    lossReasons: (['Price', 'Competitor', 'Timing', 'Other'] as const).map((reason) => ({
+      reason,
+      count: lost.filter((q) => q.lossReason === reason).length,
+    })),
+  }
+}
 
 const canWrite = () => backend.signedIn?.role === 'Owner' || backend.signedIn?.role === 'Sales'
 
@@ -350,9 +541,33 @@ export const handlers = [
     )
     return HttpResponse.json({
       summary: { openCount: open.length, openTotal: sum(open.map((q) => rowOf(q).amount)) },
+      winRate: winRateOf(mine),
       items,
       responsibles,
     })
+  }),
+  http.get('*/api/quotes/assignees', ({ request }) => {
+    if (!authorized(request)) return unauthorized()
+    backend.calls.push('assignees')
+    return backend.signedIn?.role === 'Owner' ? HttpResponse.json(assignees) : forbidden()
+  }),
+  http.post('*/api/quotes/:id/assign', async ({ request, params }) => {
+    if (!authorized(request)) return unauthorized()
+    if (backend.signedIn?.role !== 'Owner') return forbidden()
+    const quote = visible().find((q) => q.id === params.id)
+    if (!quote) return notFound()
+    const body = (await request.json()) as { version: number; userId: string }
+    backend.calls.push(`assign ${JSON.stringify(body)}`)
+    if (body.version !== quote.version) return changed()
+    const target = assignees.find((a) => a.id === body.userId)
+    if (!target)
+      return fieldErrors({
+        userId: ['Teklif yalnız kurumunuzdaki bir Sahip ya da Satış kullanıcısına devredilebilir.'],
+      })
+    quote.responsibleUserId = target.id
+    quote.responsibleName = target.name
+    quote.version += 1
+    return HttpResponse.json(quote)
   }),
   http.get('*/api/quotes/:id', ({ request, params }) => {
     if (!authorized(request)) return unauthorized()
@@ -470,6 +685,7 @@ export const handlers = [
       version: number
       outcome: 'Won' | 'Lost' | 'Abandoned'
       lossReason: QuoteDetail['lossReason']
+      plan?: RevenuePlanInput
     }
     backend.calls.push(`close ${JSON.stringify(body)}`)
     if (body.version !== quote.version) return changed()
@@ -479,6 +695,16 @@ export const handlers = [
     quote.ageDays = null
     quote.expired = false
     quote.version += 1
+    if (body.outcome === 'Won') {
+      const job = newJob(
+        { ...quote, quoteId: quote.id, quoteNumber: quote.number },
+        nextJob(),
+        quote.wonAmount ?? '0.00',
+        body.plan,
+      )
+      backend.jobs.unshift(job)
+      quote.job = { id: job.id, number: job.number }
+    }
     return HttpResponse.json(quote)
   }),
   http.post('*/api/quotes/:id/send', async ({ request, params }) => {
@@ -531,6 +757,104 @@ export const handlers = [
     Object.assign(customer, body)
     return HttpResponse.json(customer)
   }),
+  // Spec 0005: jobs and revenue plans.
+  http.get('*/api/jobs', ({ request }) => {
+    if (!authorized(request)) return unauthorized()
+    backend.calls.push(`jobs${new URL(request.url).search}`)
+    const params = new URL(request.url).searchParams
+    const status = params.get('status')
+    const search = fold(params.get('q') ?? '')
+    const items = backend.jobs
+      .filter((j) => !status || j.status.toLowerCase() === status)
+      .filter(
+        (j) =>
+          !search ||
+          [j.number, j.title, j.customerTitle].some((text) => fold(text).includes(search)),
+      )
+      .map(jobRowOf)
+    const activeCount = backend.jobs.filter((j) => j.status === 'Active').length
+    return HttpResponse.json({ summary: { activeCount }, items })
+  }),
+  http.get('*/api/jobs/openable-quotes', ({ request }) => {
+    if (!authorized(request)) return unauthorized()
+    return backend.signedIn?.role === 'Owner'
+      ? HttpResponse.json(backend.openableQuotes)
+      : forbidden()
+  }),
+  http.get('*/api/jobs/:id', ({ request, params }) => {
+    if (!authorized(request)) return unauthorized()
+    const job = backend.jobs.find((j) => j.id === params.id)
+    return job ? HttpResponse.json(job) : notFound()
+  }),
+  http.post('*/api/jobs', async ({ request }) => {
+    if (!authorized(request)) return unauthorized()
+    if (backend.signedIn?.role !== 'Owner') return forbidden()
+    const body = (await request.json()) as {
+      quoteId?: string
+      customerId?: string
+      title?: string
+      amount?: string
+      plan: RevenuePlanInput
+    }
+    backend.calls.push(`job-create ${JSON.stringify(body)}`)
+    const quote = backend.openableQuotes.find((q) => q.id === body.quoteId)
+    const customer = backend.customers.find((c) =>
+      quote ? c.title === quote.customerTitle : c.id === body.customerId,
+    )
+    if (!customer) return notFound()
+    const job = newJob(
+      {
+        title: quote?.title ?? body.title ?? '',
+        customerId: customer.id,
+        customerTitle: customer.title,
+        quoteId: quote?.id ?? null,
+        quoteNumber: quote?.number ?? null,
+      },
+      nextJob(),
+      quote?.amount ?? body.amount ?? '0.00',
+      body.plan,
+    )
+    backend.jobs.unshift(job)
+    backend.openableQuotes = backend.openableQuotes.filter((q) => q !== quote)
+    return HttpResponse.json(job, { status: 201 })
+  }),
+  http.put('*/api/jobs/:id/plan', ({ request, params }) =>
+    changeJob(request, params.id, 'plan', (job, body) => {
+      const added = (body.lines as PlanLine[]).map((line, i) => ({
+        ...line,
+        id: line.id ?? `line-new-${i}`,
+        status: 'Waiting' as const,
+      }))
+      job.lines = [...job.lines.filter((l) => l.status === 'Collected'), ...added].sort((a, b) =>
+        a.period.localeCompare(b.period),
+      )
+      job.planEdited = true
+      return undefined
+    }),
+  ),
+  http.post('*/api/jobs/:id/end', ({ request, params }) =>
+    changeJob(request, params.id, 'end', (job, body) => {
+      const lastMonth = body.lastMonth as string
+      job.lines = job.lines.filter((l) => l.status === 'Collected' || l.period <= lastMonth)
+      job.endMonth = lastMonth
+      job.plannedThrough = lastMonth
+      return undefined
+    }),
+  ),
+  http.post('*/api/jobs/:id/complete', ({ request, params }) =>
+    changeJob(request, params.id, 'complete', (job) => {
+      if (job.lines.some((l) => l.status === 'Waiting'))
+        return jobRefused('job_has_waiting_lines', 'Bekleyen satır varken iş tamamlanamaz.')
+      job.status = 'Completed'
+      return undefined
+    }),
+  ),
+  http.post('*/api/jobs/:id/cancel', ({ request, params }) =>
+    changeJob(request, params.id, 'cancel', (job) => {
+      job.status = 'Cancelled'
+      return undefined
+    }),
+  ),
 ]
 
 backend.reset()

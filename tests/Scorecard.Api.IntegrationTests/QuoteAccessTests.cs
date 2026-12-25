@@ -100,6 +100,51 @@ public sealed class QuoteAccessTests(ApiFactory api) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Assign_StaleVersion_IsRefused_NothingWritten()
+    {
+        // Spec 0004 AC-5: the quote changed after the owner opened the dialog.
+        var owner = await api.SignedInClientAsync(Seed.BoreasOwner);
+        var asli = await api.SignedInClientAsync(Seed.BoreasSales);
+        var ozanId = await (await api.SignedInClientAsync(Seed.BoreasSales2)).UserIdAsync();
+        var stale = await asli.DraftAsync(api);
+        var sent = await (await asli.SendAsync(stale.Id, stale.Version)).ReadQuoteAsync();
+
+        var response = await owner.AssignAsync(stale.Id, stale.Version, ozanId);
+
+        Assert.Equal((HttpStatusCode.Conflict, "quote_changed"), (response.StatusCode, await response.CodeAsync()));
+        var after = await owner.QuoteAsync(stale.Id);
+        Assert.Equal((stale.ResponsibleUserId, sent.Version), (after.ResponsibleUserId, after.Version));
+    }
+
+    [Fact]
+    public async Task Assignees_AreOwnOwnersAndSalesOnly()
+    {
+        // Spec 0004 AC-4, AC-6: the users table has no query filter, so the exact list is the proof.
+        var boreas = await api.SignedInClientAsync(Seed.BoreasOwner);
+        var kuzey = await api.SignedInClientAsync(Seed.KuzeyOwner);
+
+        Assert.Equal([("Aslı Demir", "Sales"), ("Ozan Çelik", "Sales"), ("Selim Boreas", "Owner")], (await boreas.AssigneesAsync()).Select(a => (a.Name, a.Role)));
+        Assert.Equal([("Elif Şahin", "Sales"), ("Kerem Kuzey", "Owner")], (await kuzey.AssigneesAsync()).Select(a => (a.Name, a.Role)));
+
+        var response = await boreas.GetAsync("/api/quotes/assignees", TestContext.Current.CancellationToken);
+        Assert.True(response.Headers.CacheControl?.NoStore);
+        Assert.DoesNotContain("@", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(Seed.BoreasSales)]
+    [InlineData(Seed.BoreasFinance)]
+    [InlineData(Seed.BoreasViewer)]
+    public async Task Assignees_ForbiddenForOtherRoles(string email)
+    {
+        var client = await api.SignedInClientAsync(email);
+
+        var response = await client.GetAsync("/api/quotes/assignees", TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
     public async Task Finance_ReadsAll_WritesForbidden()
     {
         var owner = await api.SignedInClientAsync(Seed.BoreasOwner);

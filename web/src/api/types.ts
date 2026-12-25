@@ -88,8 +88,26 @@ export interface QuoteRow {
   version: number
 }
 
+/** Spec 0004: the last 12 months; the percent is null when nothing was decided. */
+export interface WinRate {
+  won: number
+  lost: number
+  abandoned: number
+  decided: number
+  percent: number | null
+  lossReasons: { reason: LossReason; count: number }[]
+}
+
+/** Spec 0004: someone a quote may be handed to. */
+export interface Assignee {
+  id: string
+  name: string
+  role: Role
+}
+
 export interface Pipeline {
   summary: { openCount: number; openTotal: Money }
+  winRate: WinRate
   items: QuoteRow[]
   responsibles: { id: string; name: string }[]
 }
@@ -118,6 +136,8 @@ export interface QuoteDetail {
   expired: boolean
   version: number
   revisions: Revision[]
+  /** The job a won quote opened (spec 0005). */
+  job?: { id: string; number: string } | null
 }
 
 /** What the quote form sends: the amount as whole lira digits, the date as YYYY-MM-DD. */
@@ -133,4 +153,79 @@ export interface RevisionInput {
   amount: string
   validUntil: string
   scopeNote: string | null
+}
+
+// Spec 0005: jobs and revenue plans. Months travel as "YYYY-MM".
+export type AllocationKind = 'OneTime' | 'Installments' | 'Monthly' | 'OpenEnded'
+
+export type JobStatus = 'Active' | 'Completed' | 'Cancelled'
+
+export type JobStatusFilter = 'all' | 'active' | 'completed' | 'cancelled'
+
+export type RevenueLineStatus = 'Waiting' | 'Collected'
+
+export interface RevenuePlanInput {
+  kind: AllocationKind
+  firstMonth: string
+  installments: number | null
+  lastMonth: string | null
+}
+
+export interface JobRow {
+  id: string
+  number: string
+  title: string
+  customerId: string
+  customerTitle: string
+  /** An open-ended job's amount is each month's amount. */
+  contractAmount: Money
+  allocation: AllocationKind
+  installmentCount: number | null
+  planEdited: boolean
+  endMonth: string | null
+  status: JobStatus
+}
+
+export interface JobList {
+  summary: { activeCount: number }
+  items: JobRow[]
+}
+
+export interface JobLine {
+  id: string
+  period: string
+  amount: Money
+  status: RevenueLineStatus
+}
+
+export interface JobDetail extends JobRow {
+  quoteId: string | null
+  quoteNumber: string | null
+  firstMonth: string
+  /** Open-ended jobs: the last month planned so far. */
+  plannedThrough: string | null
+  /** A cancelled job's waiting lines are not in it. */
+  planTotal: Money
+  version: number
+  lines: JobLine[]
+}
+
+export interface OpenableQuote {
+  id: string
+  number: string
+  title: string
+  customerTitle: string
+  amount: Money
+}
+
+/** From a won quote, or directly from a customer, a title and an amount. */
+export type JobInput = { plan: RevenuePlanInput } & (
+  { quoteId: string } | { customerId: string; title: string; amount: string }
+)
+
+/** A waiting line to keep (with its id) or to add (without one). */
+export interface PlanLine {
+  id: string | null
+  period: string
+  amount: string
 }

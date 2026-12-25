@@ -1,16 +1,18 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { ApiError, SessionExpiredError } from '../api/client'
 import { getPipeline, getQuote, quoteKeys, sendQuote, type PipelineFilters } from '../api/quotes'
 import type { Pipeline, QuoteDetail, QuoteRow, StatusFilter } from '../api/types'
 import { useMe } from '../auth/AuthProvider'
 import { AppShell } from '../components/AppShell'
+import { AssignQuoteDialog } from '../components/AssignQuoteDialog'
 import { CloseQuoteDialog } from '../components/CloseQuoteDialog'
 import { RevisionChain } from '../components/RevisionChain'
 import { StatusBadge } from '../components/StatusBadge'
+import { WinRatePanel } from '../components/WinRatePanel'
 import { formatDate, formatMoney } from '../lib/format'
-import { canWriteQuotes } from '../sections'
+import { canAssignQuotes, canWriteQuotes } from '../sections'
 import { strings } from '../strings.tr'
 
 const t = strings.quotes
@@ -108,13 +110,29 @@ function QuoteTable({
   )
 }
 
-function ChainPanel({ id, canWrite }: { id: string; canWrite: boolean }) {
+function ChainPanel({
+  id,
+  canWrite,
+  canAssign,
+}: {
+  id: string
+  canWrite: boolean
+  canAssign: boolean
+}) {
   const queryClient = useQueryClient()
   const query = useQuery({ queryKey: quoteKeys.detail(id), queryFn: () => getQuote(id) })
   const closeButton = useRef<HTMLButtonElement>(null)
   const [closing, setClosing] = useState(false)
+  const assignButton = useRef<HTMLButtonElement>(null)
+  const [assigning, setAssigning] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  // Spec 0005: winning opened a job. The button that had focus is gone, so the message takes it.
+  const [openedJob, setOpenedJob] = useState<string | null>(null)
+  const openedMessage = useRef<HTMLParagraphElement>(null)
+  useEffect(() => {
+    if (openedJob) openedMessage.current?.focus()
+  }, [openedJob])
 
   if (query.isPending)
     return (
@@ -164,6 +182,19 @@ function ChainPanel({ id, canWrite }: { id: string; canWrite: boolean }) {
       {quote.wonAmount && (
         <p className="chain-sub strong">{t.wonAmount(formatMoney(quote.wonAmount))}</p>
       )}
+      {openedJob && (
+        <p ref={openedMessage} role="status" tabIndex={-1} className="alert alert-info job-opened">
+          {strings.jobs.openedFromQuote(openedJob)}
+        </p>
+      )}
+      {quote.job && (
+        <p className="chain-sub">
+          {strings.jobs.jobOfQuote}{' '}
+          <Link to={`/isler?is=${quote.job.id}`} className="text-link">
+            {strings.jobs.showJob(quote.job.number)}
+          </Link>
+        </p>
+      )}
       <RevisionChain quote={quote} />
       {failure && (
         <div role="alert" className="alert alert-error">
@@ -205,6 +236,16 @@ function ChainPanel({ id, canWrite }: { id: string; canWrite: boolean }) {
           >
             {t.close}
           </button>
+          {canAssign && (
+            <button
+              ref={assignButton}
+              type="button"
+              className="button-secondary button-tall"
+              onClick={() => setAssigning(true)}
+            >
+              {strings.assignDialog.open}
+            </button>
+          )}
         </div>
       )}
       <p className="chain-foot">{t.chainNote}</p>
@@ -217,7 +258,22 @@ function ChainPanel({ id, canWrite }: { id: string; canWrite: boolean }) {
           }}
           onClosed={(closed) => {
             setClosing(false)
+            setOpenedJob(closed.job?.number ?? null)
             void refresh(closed)
+          }}
+        />
+      )}
+      {assigning && (
+        <AssignQuoteDialog
+          quote={quote}
+          onClose={() => {
+            setAssigning(false)
+            assignButton.current?.focus()
+          }}
+          onAssigned={(assigned) => {
+            setAssigning(false)
+            assignButton.current?.focus()
+            void refresh(assigned)
           }}
         />
       )}
@@ -342,7 +398,12 @@ export function QuotePipelinePage() {
           </div>
           <section className="panel pipeline-side" aria-labelledby="chain-title">
             {selectedId ? (
-              <ChainPanel key={selectedId} id={selectedId} canWrite={canWrite} />
+              <ChainPanel
+                key={selectedId}
+                id={selectedId}
+                canWrite={canWrite}
+                canAssign={canAssignQuotes(me.role)}
+              />
             ) : (
               <p id="chain-title" className="panel-text">
                 {t.selectHint}
@@ -357,6 +418,7 @@ export function QuotePipelinePage() {
   return (
     <AppShell title={strings.sections.teklifler}>
       <Head data={query.isSuccess ? query.data : undefined} />
+      {query.isSuccess && <WinRatePanel rate={query.data.winRate} />}
       {body}
     </AppShell>
   )

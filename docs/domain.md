@@ -26,7 +26,7 @@ aktivite, pazarlama yok) ve muhasebe programı değildir (fatura, KDV, resmi def
 | Teklif (Quote) | `TKF-YYYY-NNN`; durumlu, sürümlü teklif | |
 | Revizyon (QuoteRevision) | Aynı teklifin sürümü (R0, R1, …): tutar, kapsam notu, tarih | Ayrı teklif değildir; silinmez |
 | Teklif Hattı (Pipeline) | Açık teklifler, durum ve yaşlarıyla | Önbelleğe alınmaz |
-| Kazanma oranı (Win rate) | Kazanılan / sonuçlanan teklifler | Kayıp nedenleri buradan raporlanır |
+| Kazanma oranı (Win rate) | Kazanılan / sonuçlanan teklifler, son 12 ay | Kayıp nedenleri buradan raporlanır; kural aşağıda |
 | İş (Job) | `İŞ-NNN`; kazanılan tekliften ya da doğrudan açılan sözleşme | |
 | Sözleşme tutarı | İşin tutarı; teklif kaynaklıysa son revizyonun tutarı | |
 | Dağıtım şablonu (Allocation template) | Tek seferlik · N eşit taksit · aylık tekrarlı (bitişli/süresiz) · elle | |
@@ -79,8 +79,36 @@ aktivite, pazarlama yok) ve muhasebe programı değildir (fatura, KDV, resmi def
   (Finans yalnız okur). Sorumluyu yalnız Sahip değiştirir, hedef aynı kurumda Sahip ya da Satış olur.
 - **Müşteri unvanı:** kurum içinde benzersizdir; karşılaştırma baştaki/sondaki boşluk atılmış,
   Türkçe kurala göre küçük harfe çevrilmiş anahtarla yapılır (`İ`→`i`, `I`→`ı`).
+- **Kazanma oranı (spec 0004):** kazanılan / sonuçlanan teklif; kapanış günü kurum saat diliminde
+  bugünden 12 ay öncesinden sonra olan teklifler sayılır (tam 12 ay önce bugün kapanan sayılmaz).
+  Sonuçlanan = KAZANILDI + KAYBEDİLDİ + gönderildikten sonra VAZGEÇİLDİ; hiç gönderilmeden vazgeçilen
+  taslak müşteri kararı içermez, sayılmaz. Yüzde tam sayıya, yarım yukarı yuvarlanır; sonuçlanan
+  yoksa oran yoktur ("—"). Satış yalnız kendi tekliflerinin oranını görür.
+- **Karnede açık hat (spec 0004):** açık tekliflerin geçerli tutarlarının toplamı ve sayısıdır;
+  kurumun tamamı için hesaplanır ve dört rol de aynı toplamı görür.
 - Her teklif geçişi (açılış, gönderim, revizyon, kapanış, devir) EventLog'a önce/sonra ve kimin
   yaptığıyla yazılır (BR-10).
+
+### İş kuralları (spec 0005)
+
+- **Numara:** `İŞ-NNN`; sıra kiracıda 001'den başlar, yıla göre sıfırlanmaz, numara bir daha verilmez.
+- **Açılış:** teklif KAZANILDI ile kapanınca iş ve planı aynı kayıtta açılır; müşteri ve başlık teklifin,
+  sözleşme tutarı son revizyonundur. İş açılamazsa teklif açık kalır. Dağıtım seçilmezse plan tek
+  seferlik ve içinde bulunulan aydır. Bir teklifin en çok bir işi olur; Sahip, işi olmayan kazanılmış
+  tekliften ya da teklifsiz iş açar.
+- **Dağıtım:** tek seferlik · eşit taksit (2–60, ardışık aylar) · aylık bitişli (en çok 60 ay) · aylık süresiz.
+  Bölünen tutar kuruşa aşağı yuvarlanır, kalan son satıra eklenir. Süresiz işte sözleşme tutarı her ayın
+  tutarıdır. Aylar 2000–2099 arasındadır; bölününce 0,00 kalan satır reddedilir.
+- **Süresiz plan:** içinde bulunulan aydan 12 ay ilerisine kadar uzar; ufka giren ay bir kez eklenir, elle
+  çıkarılan ay geri gelmez. Sahip bir kez son ay seçerek bitirir: sonraki bekleyen satırlar çıkar, tahsil
+  edilenler kalır, son ay ufkun ötesindeyse (en çok 60 ay) aradaki aylar eklenir.
+- **Plan düzenleme:** yalnız AKTİF işin BEKLİYOR satırları değişir; tahsil edilen + bekleyen toplamı sözleşme
+  tutarına kuruşu kuruşuna eşit değilse kaydedilmez (süresiz iş hariç).
+- **Kapanış:** TAMAMLANDI yalnız bekleyen satır kalmayınca (süresiz iş önce bitirilince) seçilir. İPTAL edilen
+  işin bekleyen satırları görünür, hiçbir toplama girmez. Kapalı iş değişmez, yeniden açılmaz.
+- **Görünürlük:** Satış ve Finans bütün işleri okur, yalnız Sahip yazar; Görüntüleyici görmez.
+- Açılış, plan düzenleme, bitirme, tamamlama ve iptal EventLog'a önce/sonra ve kimin yaptığıyla yazılır
+  (BR-10). Süresiz planın kendiliğinden uzaması olay yazmaz.
 
 ## Key domain invariants
 
