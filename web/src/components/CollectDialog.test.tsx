@@ -194,3 +194,25 @@ test('AC-1: collecting a line that is gone says so, not to try later', async () 
     await screen.findByText('Satır bulunamadı; bu arada silinmiş olabilir.'),
   ).toBeInTheDocument()
 })
+
+test('a failed reread keeps the list, the dialog and what was typed', async () => {
+  const { user } = await openDialog()
+  await user.type(note(), 'Havale')
+  let failed = 0
+  server.use(
+    http.get('*/api/collections', () => {
+      failed += 1
+      return HttpResponse.json({ status: 500 }, { status: 500 })
+    }),
+  )
+
+  act(() => onlineManager.setOnline(false))
+  act(() => onlineManager.setOnline(true))
+  await waitFor(() => {
+    expect(failed).toBe(1)
+  })
+  await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+
+  expect(screen.getByRole('table', { name: 'Geciken satırlar' })).toBeInTheDocument()
+  expect(note()).toHaveValue('Havale')
+})

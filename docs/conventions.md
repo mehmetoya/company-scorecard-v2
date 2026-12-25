@@ -85,7 +85,9 @@ Kesin patch sürümleri walking skeleton'da pinlenir. UI bileşen kütüphanesi 
 - TanStack Query açık bir formun altında sorguyu yeniden okur (bağlantı dönünce): alanlar açılışta kopyalanıp
   sürüm canlı sorgudan alınırsa eski satırlar yeni sürümle gider, sunucu 409 vermeden başkasının
   değişikliğini ezer — alanlar açılışta kopyalanıyorsa sürüm de aynı kopyadan gelir
-  (`const [job] = useState(opened)`); onay penceresi de açıldığı kaydı taşır — from spec 0005 review (M-1).
+  (`const [job] = useState(opened)`); onay penceresi de açıldığı kaydı taşır. Yeniden okuma başarısız
+  olursa `isError` olur ama eski veri durur: hata ekranı yalnız veri yokken (`!query.data`) gösterilir, yoksa açık
+  pencere ve yazılan kaybolur — from spec 0005 review (M-1), spec 0006 review (L-1).
 - Aynı milisaniyede üretilen iki UUID v7'nin sırası rastgeledir; "kimliğe göre sırala" sabit saatli testte ara sıra
   kırmızı olur — anlamlı bir alana göre sıralanır (bölünmede önce asıl satır, sonra kalanı), kimlik yalnız son
   ayırıcıdır — from spec 0006 build.

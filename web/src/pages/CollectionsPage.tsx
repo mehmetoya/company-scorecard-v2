@@ -124,7 +124,8 @@ export function CollectionsPage() {
         {t.loading}
       </p>
     )
-  } else if (query.isError) {
+  } else if (!query.data) {
+    // Only without data: a failed refetch keeps the list it had behind an open dialog.
     const traceId = query.error instanceof ApiError ? query.error.traceId : undefined
     body =
       query.error instanceof SessionExpiredError ? null : (
@@ -170,7 +171,7 @@ export function CollectionsPage() {
       <JobsTabs />
       <div className="page-head">
         <h1 ref={title} tabIndex={-1} className="page-title">
-          {query.isSuccess
+          {query.data
             ? t.headSummary(t.views[view].head, formatMoney(query.data.total), query.data.count)
             : t.headTitle}
         </h1>

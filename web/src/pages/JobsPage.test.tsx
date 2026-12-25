@@ -449,3 +449,29 @@ test('0006 AC-5: undoing a line that is gone says so, not to try later', async (
     await screen.findByText('Satır bulunamadı; bu arada silinmiş olabilir.'),
   ).toBeInTheDocument()
 })
+
+test('0006: a failed reread of the plan keeps the open dialog and what was typed', async () => {
+  signedInAs('Finance')
+  backend.jobs = overdueJobs()
+  const { panel, user } = await openJob('j-5', 'İŞ-005 — gelir planı')
+  await user.click(panel.getByRole('button', { name: 'Tahsil edildi: Kasım 2026, ₺10.000,00' }))
+  await user.type(screen.getByLabelText('Not (isteğe bağlı)'), 'Havale')
+  const failed: string[] = []
+  const broken = ({ request }: { request: Request }) => {
+    failed.push(new URL(request.url).pathname)
+    return HttpResponse.json({ status: 500, traceId: TRACE_ID }, { status: 500 })
+  }
+  server.use(http.get('*/api/jobs', broken), http.get('*/api/jobs/:id', broken))
+
+  reconnect()
+  await waitFor(() => {
+    expect(failed.toSorted()).toEqual(['/api/jobs', '/api/jobs/j-5'])
+  })
+  await user.click(screen.getByRole('button', { name: 'Kaydet' }))
+
+  await waitFor(() => {
+    expect(backend.calls.filter((c) => c.startsWith('collect '))).toEqual([
+      expect.stringContaining('"note":"Havale"'),
+    ])
+  })
+})
