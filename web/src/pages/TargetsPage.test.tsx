@@ -280,6 +280,34 @@ test('AC-1: a read that started before a save never puts the old values back', a
   expect(within(row('Yıl')).getByText('₺250')).toBeInTheDocument()
 })
 
+test('saving keeps the focus on Kaydet and cannot be sent twice', async () => {
+  let answer = () => {}
+  const held = new Promise<void>((resolve) => (answer = resolve))
+  const saves: string[] = []
+  server.use(
+    http.put('*/api/targets', async () => {
+      saves.push('put')
+      await held
+      return HttpResponse.json(targetYear(2026))
+    }),
+  )
+  const { user } = await open()
+
+  await user.click(save())
+  const button = await screen.findByRole('button', { name: 'Kaydediliyor…' })
+  // A disabled button would drop the keyboard focus to the page (verify round 1, L-2).
+  expect(button).toBeEnabled()
+  expect(button).toHaveAttribute('aria-disabled', 'true')
+  expect(button).toHaveFocus()
+  await user.click(button)
+
+  answer()
+  expect(await screen.findByText('Hedefler kaydedildi.')).toBeInTheDocument()
+  expect(save()).toHaveFocus()
+  expect(save()).not.toHaveAttribute('aria-disabled')
+  expect(saves).toHaveLength(1)
+})
+
 test('AC-2: a fiscal year from April names the calendar year of each month', async () => {
   server.use(
     http.get('*/api/targets', () =>

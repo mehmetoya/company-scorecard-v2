@@ -287,6 +287,7 @@ export function TargetsPage() {
 
   const submit = async (event: FormEvent, data: TargetYear) => {
     event.preventDefault()
+    if (busy || query.isPlaceholderData) return
     const draft = drafts[data.year] ?? toDraft(data)
     const found = check(draft)
     setErrors(found)
@@ -370,7 +371,12 @@ export function TargetsPage() {
               ))}
             </select>
           </div>
-          <button type="submit" className="button-primary" disabled={busy || loadingYear}>
+          {/* Not disabled: that would drop the keyboard focus while saving; submit() refuses instead. */}
+          <button
+            type="submit"
+            className="button-primary"
+            aria-disabled={busy || loadingYear ? true : undefined}
+          >
             {busy ? t.saving : t.save}
           </button>
         </div>
