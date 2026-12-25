@@ -8,7 +8,11 @@ public sealed class LoginThrottleEntry
 {
     public string EmailHash { get; set; } = string.Empty;
 
+    /// <summary>Attempts whose password was wrong.</summary>
     public int FailedCount { get; set; }
+
+    /// <summary>Attempts whose password is still being checked (spec 0011, R-3): not failures, but they hold a slot.</summary>
+    public int PendingCount { get; set; }
 
     public DateTimeOffset? LockedUntil { get; set; }
 

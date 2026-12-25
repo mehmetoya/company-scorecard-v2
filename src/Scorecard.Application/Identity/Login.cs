@@ -13,9 +13,16 @@ public sealed class LoginCommandValidator : AbstractValidator<LoginCommand>
 {
     public LoginCommandValidator()
     {
-        RuleFor(c => c.Email).NotEmpty().MaximumLength(256);
+        RuleFor(c => c.Email).NotEmpty().MaximumLength(256).Must(IsUsable).WithMessage("E-posta geçersiz.");
         RuleFor(c => c.Password).NotEmpty().MaximumLength(512);
     }
+
+    /// <summary>
+    /// No control character inside the e-mail: PostgreSQL refuses U+0000, and the failure would come
+    /// after an attempt was reserved. U+FFFE cannot be normalized (review round 1, L-3).
+    /// </summary>
+    private static bool IsUsable(string? email) =>
+        email is null || !email.Trim().Any(c => char.IsControl(c) || c == '\uFFFE');
 }
 
 public sealed class LoginCommandHandler(
@@ -29,6 +36,9 @@ public sealed class LoginCommandHandler(
 {
     public static readonly AppError InvalidCredentials = new(ErrorKind.Unauthorized, "invalid_credentials", "E-posta veya parola hatalı.");
 
+    /// <summary>Not a lock (spec 0011, R-3): the attempts in flight for this e-mail did not finish in time.</summary>
+    public static readonly AppError LoginBusy = new(ErrorKind.Conflict, "login_busy", "Giriş şu an yapılamadı. Biraz sonra tekrar deneyin.");
+
     public async ValueTask<Result<SignInResult>> Handle(LoginCommand command, CancellationToken cancellationToken)
     {
         var email = command.Email.Trim().ToLowerInvariant();
@@ -41,14 +51,19 @@ public sealed class LoginCommandHandler(
             return Result<SignInResult>.Fail(AccountLocked());
         }
 
-        if (state == LockState.JustUnlocked)
+        if (state == LockState.Busy)
         {
-            await RecordAsync(SecurityEventKind.AccountUnlocked, email, cancellationToken).ConfigureAwait(false);
+            return Result<SignInResult>.Fail(LoginBusy);
         }
 
         // The attempt is reserved: from here on it must close (failure or success) even if the
         // client hangs up, or the reservation stays behind (review round 2, H-1; Known trap).
         var closing = CancellationToken.None;
+        if (state == LockState.JustUnlocked)
+        {
+            await RecordAsync(SecurityEventKind.AccountUnlocked, email, closing).ConfigureAwait(false);
+        }
+
         var user = await identity.FindByCredentialsAsync(email, command.Password, closing).ConfigureAwait(false);
         if (user is null)
         {

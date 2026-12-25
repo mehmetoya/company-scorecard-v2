@@ -98,15 +98,80 @@ public sealed class LockoutTests : IAsyncLifetime
     [Fact]
     public async Task ParallelFailures_StillLock()
     {
-        // Review round 1, H-1: parallel guesses cannot get past the limit.
-        var responses = await Task.WhenAll(Enumerable.Range(0, 12).Select(_ => api.LoginAsync(Seed.BoreasFinance, Wrong)));
+        // Review round 1, H-1: parallel guesses cannot get past the limit. The long wait keeps a
+        // starved machine from answering "login_busy" (spec 0011, review round 2, I-2).
+        await using var patient = await PatientApi.StartAsync();
+        var responses = await Task.WhenAll(Enumerable.Range(0, 12).Select(_ => patient.LoginAsync(Seed.BoreasFinance, Wrong)));
         var codes = await Task.WhenAll(responses.Select(r => r.CodeAsync()));
 
-        var locked = await api.LoginAsync(Seed.BoreasFinance, ApiFactory.Password);
+        var locked = await patient.LoginAsync(Seed.BoreasFinance, ApiFactory.Password);
 
         Assert.True(codes.Count(c => c == "invalid_credentials") <= 5, string.Join(",", codes));
         Assert.All(codes, c => Assert.True(c is "invalid_credentials" or "account_locked", c));
         Assert.Equal("account_locked", await locked.CodeAsync());
+    }
+
+    // Spec 0011, AC-3 (B-15). The wait for a free slot is long here, so a slow machine cannot
+    // turn a waiting request into "login_busy".
+    [Fact]
+    public async Task FourFailures_ThenParallelCorrectLogins_AllSucceed()
+    {
+        await using var patient = await PatientApi.StartAsync();
+        for (var i = 0; i < 4; i++)
+        {
+            await patient.LoginAsync(Seed.BoreasOwner, Wrong);
+        }
+
+        var codes = await ParallelAsync(patient, Enumerable.Repeat(ApiFactory.Password, 8));
+
+        Assert.All(codes, c => Assert.Equal("ok", c));
+    }
+
+    [Fact]
+    public async Task TwentyParallelFailures_CheckAtMostFivePasswords()
+    {
+        await using var patient = await PatientApi.StartAsync();
+
+        var codes = await ParallelAsync(patient, Enumerable.Repeat(Wrong, 20));
+
+        // "invalid_credentials" is the only answer given after a password was checked.
+        Assert.Equal(5, codes.Count(c => c == "invalid_credentials"));
+        Assert.Equal(15, codes.Count(c => c == "account_locked"));
+    }
+
+    [Fact]
+    public async Task TwentyParallelCorrectLogins_AreNeverReportedLocked()
+    {
+        await using var patient = await PatientApi.StartAsync();
+
+        var codes = await ParallelAsync(patient, Enumerable.Repeat(ApiFactory.Password, 20));
+
+        Assert.All(codes, c => Assert.Equal("ok", c));
+    }
+
+    [Fact]
+    public async Task MixedParallelLogins_StayWithinTheLimit()
+    {
+        await using var patient = await PatientApi.StartAsync();
+        for (var round = 0; round < 5; round++)
+        {
+            var codes = await ParallelAsync(patient, Enumerable.Range(0, 20).Select(i => i % 5 == 0 ? ApiFactory.Password : Wrong));
+            var successes = codes.Count(c => c == "ok");
+
+            // At most five wrong passwords between two successes; no other answer appears.
+            Assert.InRange(codes.Count(c => c == "invalid_credentials"), 0, 5 * (successes + 1));
+            Assert.All(codes, c => Assert.True(c is "ok" or "invalid_credentials" or "account_locked", c));
+
+            // No slot leaked and no failure was lost: five more wrong passwords always end in a lock.
+            for (var i = 0; i < 5; i++)
+            {
+                await patient.LoginAsync(Seed.BoreasOwner, Wrong);
+            }
+
+            Assert.Equal("account_locked", await (await patient.LoginAsync(Seed.BoreasOwner, ApiFactory.Password)).CodeAsync());
+            patient.Clock.Advance(TimeSpan.FromMinutes(15));
+            Assert.Equal(HttpStatusCode.OK, (await patient.LoginAsync(Seed.BoreasOwner, ApiFactory.Password)).StatusCode);
+        }
     }
 
     [Fact]
@@ -167,6 +232,25 @@ public sealed class LockoutTests : IAsyncLifetime
     {
         using var body = System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         return body.RootElement.GetProperty("detail").GetString();
+    }
+
+    private static async Task<string[]> ParallelAsync(ApiFactory target, IEnumerable<string> passwords)
+    {
+        var responses = await Task.WhenAll(passwords.Select(p => target.LoginAsync(Seed.BoreasOwner, p)));
+        return await Task.WhenAll(responses.Select(async r => r.IsSuccessStatusCode ? "ok" : await r.CodeAsync() ?? "none"));
+    }
+
+    private sealed class PatientApi : ApiFactory
+    {
+        protected override IReadOnlyDictionary<string, string> Settings { get; } =
+            new Dictionary<string, string> { ["Auth:AttemptWait"] = "00:01:00" };
+
+        public static async Task<PatientApi> StartAsync()
+        {
+            var api = new PatientApi();
+            await api.InitializeAsync();
+            return api;
+        }
     }
 
     private sealed class TwoAttemptsApi : ApiFactory
