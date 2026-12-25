@@ -1367,6 +1367,15 @@ body {
 .projection-table .num {
   white-space: nowrap;
 }
+/* Beside the menu, ten-digit totals still fit the box (B-41); wider amounts scroll in it. */
+@media (min-width: 768px) and (max-width: 1100px) {
+  .projection-table tr > :not(:first-child) {
+    padding-left: 8px;
+  }
+  .projection-table tr > :not(:last-child) {
+    padding-right: 8px;
+  }
+}
 .plain-list .list-total {
   border-bottom: 0;
   font-weight: 700;
