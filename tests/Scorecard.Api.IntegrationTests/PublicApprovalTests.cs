@@ -1,0 +1,283 @@
+using System.Net;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Npgsql;
+using Scorecard.Api.IntegrationTests.Infrastructure;
+using Scorecard.Application.Common;
+using Scorecard.Application.Jobs;
+using Scorecard.Domain.Common;
+using Scorecard.Domain.Quotes;
+using Scorecard.Infrastructure.Persistence;
+using Scorecard.Infrastructure.Seeding;
+
+namespace Scorecard.Api.IntegrationTests;
+
+/// <summary>Spec 0009 AC-4, AC-5, AC-6 (R-3…R-5, R-7): an approval wins the quote and opens one job, once.</summary>
+[Trait("Category", "Integration")]
+public sealed class PublicApprovalTests(PublicApi api) : IClassFixture<PublicApi>
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task Approve_WinsQuote_OpensOneJob_WithDefaultPlan()
+    {
+        var sales = await api.SignedInClientAsync(Seed.BoreasSales);
+        var quote = await sales.SentAsync(api, "480000");
+        var link = await sales.NewLinkAsync(quote.Id);
+        var at = api.Clock.GetUtcNow();
+
+        var approved = await (await api.ApproveAsync(link.Key, 0, "  Deniz Örnek ")).ReadPublicAsync();
+
+        Assert.Equal(("Approved", 0, "480000.00", new PublicApprovalDto("Deniz Örnek", at)), (approved.State, approved.Revision, approved.Amount, approved.Approval));
+        Assert.Equal(approved, await (await api.OpenAsync(link.Key)).ReadPublicAsync());
+        var won = await sales.LinkedQuoteAsync(quote.Id);
+        Assert.Equal("Won", won.Status);
+        var job = await sales.JobAsync(won.Job!.Id);
+        Assert.Equal((quote.CustomerId, quote.Title, quote.Id, "480000.00", "OneTime"), (job.CustomerId, job.Title, job.QuoteId, job.ContractAmount, job.Allocation));
+        Assert.Equal([(api.Month(), "480000.00")], job.Plan());
+    }
+
+    [Fact]
+    public async Task Name_IsRequired_AtMost200()
+    {
+        var sales = await api.SignedInClientAsync(Seed.BoreasSales);
+        var quote = await sales.SentAsync(api);
+        var link = await sales.NewLinkAsync(quote.Id);
+
+        foreach (var name in new[] { null, "", "   ", new string('a', 201) })
+        {
+            var refused = await api.ApproveAsync(link.Key, 0, name);
+            Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+            Assert.Equal(["name"], (await refused.FieldErrorsAsync()).Keys);
+        }
+
+        Assert.Equal(["revision"], (await (await api.ApproveAsync(link.Key, null)).FieldErrorsAsync()).Keys);
+        Assert.Equal("Sent", (await sales.QuoteAsync(quote.Id)).Status);
+        Assert.Equal(200, (await (await api.ApproveAsync(link.Key, 0, new string('a', 200))).ReadPublicAsync()).Approval!.Name.Length);
+    }
+
+    [Fact]
+    public async Task SecondApproval_IsRefused_OneJob()
+    {
+        var sales = await api.SignedInClientAsync(Seed.BoreasSales);
+        var quote = await sales.SentAsync(api);
+        var link = await sales.NewLinkAsync(quote.Id);
+        await (await api.ApproveAsync(link.Key)).ReadPublicAsync();
+
+        var second = await api.ApproveAsync(link.Key, 0, "Başka Biri");
+
+        Assert.Equal((HttpStatusCode.Conflict, "approval_closed"), (second.StatusCode, await second.CodeAsync()));
+        Assert.Equal("Deniz Örnek", (await (await api.OpenAsync(link.Key)).ReadPublicAsync()).Approval!.Name);
+        Assert.Equal((1, 1), await CountsAsync(quote.Id));
+    }
+
+    [Fact]
+    public async Task ParallelApprovals_OneWins_OneJob()
+    {
+        var sales = await api.SignedInClientAsync(Seed.BoreasSales);
+        var quote = await sales.SentAsync(api);
+        var link = await sales.NewLinkAsync(quote.Id);
+
+        var responses = await Task.WhenAll(Enumerable.Range(0, 8).Select(i => api.ApproveAsync(link.Key, 0, $"Kişi {i}")));
+
+        Assert.Single(responses, r => r.StatusCode == HttpStatusCode.OK);
+        Assert.Equal(7, responses.Count(r => r.StatusCode == HttpStatusCode.Conflict));
+        Assert.Equal((1, 1), await CountsAsync(quote.Id));
+    }
+
+    [Fact]
+    public async Task JobCannotBeSaved_NothingIsWritten()
+    {
+        await using var broken = new SameNumberApi();
+        await broken.InitializeAsync();
+        var owner = await broken.SignedInClientAsync(Seed.BoreasOwner);
+        await owner.NewJobAsync("1000");
+        var quote = await owner.SentAsync(broken);
+        var link = await owner.NewLinkAsync(quote.Id);
+
+        // The database refuses the job's number; quote, approval, job and events are one transaction.
+        var failed = await broken.ApproveAsync(link.Key);
+
+        Assert.Equal(HttpStatusCode.InternalServerError, failed.StatusCode);
+        var after = await owner.QuoteAsync(quote.Id);
+        Assert.Equal(("Sent", quote.Version, null), (after.Status, after.Version, after.WonAmount));
+        await using var db = broken.Db(DevSeed.BoreasId);
+        Assert.False(await db.QuoteApprovals.AnyAsync(Ct));
+        Assert.False(await db.EventLog.AnyAsync(e => e.EventType == "quote.approved", Ct));
+        Assert.Equal("Open", (await (await broken.OpenAsync(link.Key)).ReadPublicAsync()).State);
+    }
+
+    [Fact]
+    public async Task StaleRevision_IsRefused_ThenShowsTheNewOne()
+    {
+        var sales = await api.SignedInClientAsync(Seed.BoreasSales);
+        var quote = await sales.SentAsync(api, "100000");
+        var link = await sales.NewLinkAsync(quote.Id);
+        Assert.Equal(0, (await (await api.OpenAsync(link.Key)).ReadPublicAsync()).Revision);
+        var revised = await (await sales.AddRevisionAsync(quote.Id, quote.Version, "120000", api.Today().AddDays(30))).ReadQuoteAsync();
+        await (await sales.SendAsync(revised.Id, revised.Version)).ReadQuoteAsync();
+
+        var stale = await api.ApproveAsync(link.Key, 0);
+
+        Assert.Equal((HttpStatusCode.Conflict, "quote_changed"), (stale.StatusCode, await stale.CodeAsync()));
+        Assert.Equal((0, 0), await CountsAsync(quote.Id));
+        var current = await (await api.OpenAsync(link.Key)).ReadPublicAsync();
+        Assert.Equal(("Open", 1, "120000.00"), (current.State, current.Revision, current.Amount));
+        Assert.Equal("120000.00", (await (await api.ApproveAsync(link.Key, 1)).ReadPublicAsync()).Amount);
+    }
+
+    [Fact]
+    public async Task InRevisionExpiredOrClosed_CannotBeApproved()
+    {
+        var sales = await api.SignedInClientAsync(Seed.BoreasSales);
+        var inRevision = await sales.SentAsync(api);
+        var closed = await sales.SentAsync(api);
+        var expiring = await sales.SentAsync(api, validDays: 1);
+        var links = new List<(Guid QuoteId, string Key)>();
+        foreach (var quote in new[] { inRevision, closed, expiring })
+        {
+            links.Add((quote.Id, (await sales.NewLinkAsync(quote.Id)).Key));
+        }
+
+        await (await sales.AddRevisionAsync(inRevision.Id, inRevision.Version, "90000", api.Today().AddDays(30))).ReadQuoteAsync();
+        await (await sales.CloseAsync(closed.Id, closed.Version, "Abandoned")).ReadQuoteAsync();
+        api.Clock.Advance(TimeSpan.FromDays(2));
+
+        foreach (var (quoteId, key) in links)
+        {
+            foreach (var revision in new[] { 0, 1 })
+            {
+                Assert.Equal(HttpStatusCode.Conflict, (await api.ApproveAsync(key, revision)).StatusCode);
+            }
+
+            Assert.Equal((0, 0), await CountsAsync(quoteId));
+        }
+    }
+
+    [Fact]
+    public async Task RevokedDuringApproval_IsNotSaved()
+    {
+        await using var racing = new RevokingApi();
+        await racing.InitializeAsync();
+        var sales = await racing.SignedInClientAsync(Seed.BoreasSales);
+        var quote = await sales.SentAsync(racing);
+        var link = await sales.NewLinkAsync(quote.Id);
+
+        // The link is revoked after the approval has read it and before it saves.
+        var late = await racing.ApproveAsync(link.Key);
+
+        Assert.Equal(HttpStatusCode.Conflict, late.StatusCode);
+        Assert.Equal("Sent", (await sales.QuoteAsync(quote.Id)).Status);
+        await using var db = racing.Db(DevSeed.BoreasId);
+        Assert.False(await db.QuoteApprovals.AnyAsync(Ct));
+        Assert.False(await db.Jobs.AnyAsync(j => j.QuoteId == quote.Id, Ct));
+        Assert.Equal(HttpStatusCode.NotFound, (await racing.OpenAsync(link.Key)).StatusCode);
+    }
+
+    [Fact]
+    public async Task ApprovalRecord_RejectsUpdateDeleteTruncate()
+    {
+        var sales = await api.SignedInClientAsync(Seed.BoreasSales);
+        var quote = await sales.SentAsync(api);
+        await (await api.ApproveAsync((await sales.NewLinkAsync(quote.Id)).Key)).ReadPublicAsync();
+        await using var db = api.Db(DevSeed.BoreasId);
+
+        var update = await Assert.ThrowsAsync<PostgresException>(() =>
+            db.QuoteApprovals.Where(a => a.QuoteId == quote.Id).ExecuteUpdateAsync(u => u.SetProperty(a => a.ApproverName, "Başka"), Ct));
+        var delete = await Assert.ThrowsAsync<PostgresException>(() => db.QuoteApprovals.Where(a => a.QuoteId == quote.Id).ExecuteDeleteAsync(Ct));
+        var truncate = await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlAsync($"TRUNCATE quote_approvals", Ct));
+
+        Assert.All([update, delete, truncate], e => Assert.Contains("append-only", e.MessageText, StringComparison.Ordinal));
+        Assert.Equal("Deniz Örnek", (await db.QuoteApprovals.AsNoTracking().SingleAsync(a => a.QuoteId == quote.Id, Ct)).ApproverName);
+    }
+
+    [Fact]
+    public async Task ViewAndApproval_AreLogged_WithIpAndTime()
+    {
+        var sales = await api.SignedInClientAsync(Seed.BoreasSales);
+        var quote = await sales.SentAsync(api, "250000");
+        var link = await sales.NewLinkAsync(quote.Id);
+        api.Clock.Advance(TimeSpan.FromMinutes(1));
+        var viewedAt = api.Clock.GetUtcNow();
+        await (await api.OpenAsync(link.Key, "198.51.100.4")).ReadPublicAsync();
+        api.Clock.Advance(TimeSpan.FromMinutes(1));
+        var approvedAt = api.Clock.GetUtcNow();
+        await (await api.ApproveAsync(link.Key, ip: "::ffff:198.51.100.5")).ReadPublicAsync();
+
+        await using var db = api.Db(DevSeed.BoreasId);
+        var events = await db.EventLog.Where(e => e.EntityId == quote.Id && e.IpAddress != null).OrderBy(e => e.OccurredAt).ToListAsync(Ct);
+        Assert.Equal(
+            [
+                ("quote.viewed", null, "Sent R0", "198.51.100.4", viewedAt),
+                ("quote.approved", "Sent R0", "Won R0 250000.00", "198.51.100.5", approvedAt),
+            ],
+            events.Select(e => (e.EventType, e.Before, e.After, e.IpAddress, e.OccurredAt)).ToList());
+        Assert.All(events, e => Assert.Equal((EventLogEntry.PublicActor, DevSeed.BoreasId, "Quote"), (e.ActorUserId, e.TenantId, e.EntityType)));
+        var record = await db.QuoteApprovals.SingleAsync(a => a.QuoteId == quote.Id, Ct);
+        Assert.Equal((0, new Money(250_000m), "Deniz Örnek", "198.51.100.5", approvedAt), (record.RevisionNumber, record.Amount, record.ApproverName, record.IpAddress, record.ApprovedAt));
+        Assert.Equal(1, await db.EventLog.CountAsync(e => e.EventType == "job.opened" && e.ActorUserId == EventLogEntry.PublicActor && e.OccurredAt == approvedAt, Ct));
+    }
+
+    [Fact]
+    public async Task Approval_WritesOnlyInTheLinksTenant()
+    {
+        var kuzey = await api.SignedInClientAsync(Seed.KuzeyOwner);
+        var boreas = await api.SignedInClientAsync(Seed.BoreasOwner);
+        var before = await boreas.GetStringAsync("/api/jobs", Ct);
+        var quote = await kuzey.SentAsync(api);
+        await (await api.ApproveAsync((await kuzey.NewLinkAsync(quote.Id)).Key)).ReadPublicAsync();
+
+        Assert.Equal(before, await boreas.GetStringAsync("/api/jobs", Ct));
+        Assert.Contains((await kuzey.JobsAsync()).Items, j => j.Title == quote.Title);
+        await using var db = api.Db(DevSeed.BoreasId);
+        Assert.False(await db.QuoteApprovals.AnyAsync(a => a.QuoteId == quote.Id, Ct));
+        Assert.False(await db.EventLog.AnyAsync(e => e.EntityId == quote.Id, Ct));
+        await using var own = api.Db(DevSeed.KuzeyId);
+        Assert.True(await own.QuoteApprovals.AnyAsync(a => a.QuoteId == quote.Id, Ct));
+    }
+
+    private async Task<(int Approvals, int Jobs)> CountsAsync(Guid quoteId)
+    {
+        await using var db = api.Db(DevSeed.BoreasId);
+        return (await db.QuoteApprovals.CountAsync(a => a.QuoteId == quoteId, Ct), await db.Jobs.CountAsync(j => j.QuoteId == quoteId, Ct));
+    }
+
+    /// <summary>An API whose job counter is broken: every job gets number 1.</summary>
+    private sealed class SameNumberApi : PublicApi
+    {
+        protected override void ConfigureTestServices(IServiceCollection services)
+        {
+            base.ConfigureTestServices(services);
+            services.RemoveAll<IJobNumbers>();
+            services.AddSingleton<IJobNumbers, AlwaysOne>();
+        }
+
+        private sealed class AlwaysOne : IJobNumbers
+        {
+            public Task<int> NextAsync(CancellationToken cancellationToken) => Task.FromResult(1);
+        }
+    }
+
+    /// <summary>An API where the company revokes the link in the middle of the approval.</summary>
+    private sealed class RevokingApi : PublicApi
+    {
+        protected override void ConfigureTestServices(IServiceCollection services)
+        {
+            base.ConfigureTestServices(services);
+            services.RemoveAll<IWonQuoteJobs>();
+            services.AddScoped<WonQuoteJobs>();
+            services.AddScoped<IWonQuoteJobs>(sp => new RevokeFirst(sp.GetRequiredService<WonQuoteJobs>(), sp.GetRequiredService<DbContextOptions<ScorecardDbContext>>(), sp.GetRequiredService<ITenantContext>()));
+        }
+
+        private sealed class RevokeFirst(WonQuoteJobs jobs, DbContextOptions<ScorecardDbContext> options, ITenantContext tenant) : IWonQuoteJobs
+        {
+            public async Task<AppError?> AddAsync(Quote quote, RevenuePlanInput? plan, Guid actorUserId, OrganizationNow now, CancellationToken cancellationToken)
+            {
+                await using var other = new ScorecardDbContext(options, tenant);
+                Assert.Equal(1, await other.QuoteApprovalLinks.Where(l => l.QuoteId == quote.Id).ExecuteUpdateAsync(u => u.SetProperty(l => l.RevokedAt, now.Instant), cancellationToken));
+                return await jobs.AddAsync(quote, plan, actorUserId, now, cancellationToken);
+            }
+        }
+    }
+}
