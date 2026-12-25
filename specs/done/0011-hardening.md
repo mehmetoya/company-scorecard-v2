@@ -1,6 +1,6 @@
 # Spec 0011 — Sertleştirme paketi (B-11, B-14…B-19, B-21, B-23)
 
-- Status: In progress
+- Status: Shipped
 - Mode: lite
 - Plan: `specs/plans/0011-plan.md`
 - Self-critique: done
@@ -38,24 +38,24 @@ backlog maddeleri silinir ve her biri bir testle korunur. Kapsam dışı: B-13 (
 - Out of scope: B-13, B-1…B-7.
 
 ## Acceptance criteria
-- [ ] AC-1 — Yanıt gövdesiz 502 ya da ağ hatasında "Sunucuya ulaşılamadı" metni görünür, boş destek kodu görünmez (S-1).
-- [ ] AC-2 — Temizlik süresi dolmuş yenileme anahtarını ve eski sayacı siler; geçerli anahtar, süren kilit ve
+- [x] AC-1 — Yanıt gövdesiz 502 ya da ağ hatasında "Sunucuya ulaşılamadı" metni görünür, boş destek kodu görünmez (S-1).
+- [x] AC-2 — Temizlik süresi dolmuş yenileme anahtarını ve eski sayacı siler; geçerli anahtar, süren kilit ve
   süresi dolmamış zincirin kullanılmış anahtarları kalır, yeniden kullanım tespiti temizlikten sonra da çalışır.
-- [ ] AC-3 — 4 hatalı deneme ve sonuçlanmamış paralel denemeler kilit oluşturmaz; 5 hatalı deneme oluşturur; 20 paralel
+- [x] AC-3 — 4 hatalı deneme ve sonuçlanmamış paralel denemeler kilit oluşturmaz; 5 hatalı deneme oluşturur; 20 paralel
   yanlış denemede en çok 5'inin parolası denenir; paralel doğru girişler kilitli yanıtı almaz; doğru ve yanlış girişler
   karışık geldiğinde de sınır aşılmaz; açılma olayı paralel istekte de bir kez yazılır.
-- [ ] AC-4 — Depolama hata verirken erişim anahtarı dolunca sekmedeki oturum yenilenir; açılışta güvenli varsayılan değişmez.
-- [ ] AC-5 — B-17, B-18 ve B-19'daki üç davranışın testi vardır ve davranış bozulunca kırmızı olur.
-- [ ] AC-6 — Production ve Development'ta bozuk JSON ve geçersiz kimlik 400 ProblemDetails ve `code` döner, iç ayrıntı yoktur.
-- [ ] AC-7 — Teklif ve revizyon formunda "1.5", "120000.50" ve "1.00.000" alan hatası alır ve istek gitmez; "120.000" ve
+- [x] AC-4 — Depolama hata verirken erişim anahtarı dolunca sekmedeki oturum yenilenir; açılışta güvenli varsayılan değişmez.
+- [x] AC-5 — B-17, B-18 ve B-19'daki üç davranışın testi vardır ve davranış bozulunca kırmızı olur.
+- [x] AC-6 — Production ve Development'ta bozuk JSON ve geçersiz kimlik 400 ProblemDetails ve `code` döner, iç ayrıntı yoktur.
+- [x] AC-7 — Teklif ve revizyon formunda "1.5", "120000.50" ve "1.00.000" alan hatası alır ve istek gitmez; "120.000" ve
   "120000" 120.000 TL olarak kaydedilir.
 
 ## Definition of Done
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
-- [ ] Docs / ADRs updated if behavior or architecture changed
-- [ ] Spec moved to `specs/done/` (it becomes immutable there)
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
+- [x] Docs / ADRs updated if behavior or architecture changed
+- [x] Spec moved to `specs/done/` (it becomes immutable there)
 
 ## Scorecard (fill at ship — honest numbers make the process improvable)
 | Metric | Value |
