@@ -49,14 +49,14 @@ public sealed class LoginCommandHandler(
             return Result<SignInResult>.Fail(LoginBusy);
         }
 
-        if (state == LockState.JustUnlocked)
-        {
-            await RecordAsync(SecurityEventKind.AccountUnlocked, email, cancellationToken).ConfigureAwait(false);
-        }
-
         // The attempt is reserved: from here on it must close (failure or success) even if the
         // client hangs up, or the reservation stays behind (review round 2, H-1; Known trap).
         var closing = CancellationToken.None;
+        if (state == LockState.JustUnlocked)
+        {
+            await RecordAsync(SecurityEventKind.AccountUnlocked, email, closing).ConfigureAwait(false);
+        }
+
         var user = await identity.FindByCredentialsAsync(email, command.Password, closing).ConfigureAwait(false);
         if (user is null)
         {
