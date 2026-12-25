@@ -74,8 +74,11 @@ public sealed class InvitationTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.NotFound, (await api.SetPasswordAsync(invitation.Key)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await owner.PostUserAsync(invitation.User.Id, "cancel-invitation")).StatusCode);
         await using var db = api.DbOf(DevSeed.BoreasId);
-        var last = await db.EventLog.Where(e => e.EntityId == invitation.User.Id).OrderBy(e => e.Id).LastAsync(TestContext.Current.CancellationToken);
-        Assert.Equal(("user.invitation_cancelled", "Invited Sales", null, ownerId), (last.EventType, last.Before, last.After, last.ActorUserId));
+        // The clock stands still, so the two events of this user have no order; one of each is the claim.
+        var events = await db.EventLog.Where(e => e.EntityId == invitation.User.Id).ToListAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(["user.invitation_cancelled", "user.invited"], events.Select(e => e.EventType).Order(StringComparer.Ordinal));
+        var last = events.Single(e => e.EventType == "user.invitation_cancelled");
+        Assert.Equal(("Invited Sales", null, ownerId), (last.Before, last.After, last.ActorUserId));
 
         Assert.Equal(HttpStatusCode.Created, (await neighbor.PostInviteAsync(email)).StatusCode);
     }
