@@ -1,6 +1,6 @@
 # Spec 0006 — Tahsilat ve geciken satırlar
 
-- Status: In progress
+- Status: Shipped
 - Mode: lite
 - Plan: `specs/plans/0006-plan.md`
 - Self-critique: done
@@ -44,29 +44,29 @@ fatura, banka eşleştirme, hatırlatma e-postası.
 - Out of scope: fatura, banka eşleştirme, toplu işaretleme, bölünmüş satırları birleştirme, karne önbelleği.
 
 ## Acceptance criteria
-- [ ] AC-1 — Finans satırı bugünün tarihiyle tahsil eder; satır TAHSIL_EDILDI olur; yarının tarihi, 501
+- [x] AC-1 — Finans satırı bugünün tarihiyle tahsil eder; satır TAHSIL_EDILDI olur; yarının tarihi, 501
   karakter not, satırdan 0,01 büyük, 0 ve negatif tutar reddedilir ve alanın yanında görünür (S-3, S-5).
-- [ ] AC-2 — 10.000'lik satırdan 4.000,50 tahsil edilince 4.000,50 TAHSIL_EDILDI ve aynı ayda bağlı
+- [x] AC-2 — 10.000'lik satırdan 4.000,50 tahsil edilince 4.000,50 TAHSIL_EDILDI ve aynı ayda bağlı
   5.999,50 BEKLIYOR oluşur; işin plan toplamı değişmez (S-4, S-6).
-- [ ] AC-3 — Ocak satırı 3 Şubat'ta tahsil edilirse gerçekleşme Şubat'a yazılır; karnenin çeyrek
+- [x] AC-3 — Ocak satırı 3 Şubat'ta tahsil edilirse gerçekleşme Şubat'a yazılır; karnenin çeyrek
   gerçekleşmesi, ay geliri ve serisi bunu gösterir (S-8).
-- [ ] AC-4 — Kasım satırı 30 Kasım 23:59'da gecikmiş değildir, 1 Aralık 00:00'da (kurum saati) 1 gün
+- [x] AC-4 — Kasım satırı 30 Kasım 23:59'da gecikmiş değildir, 1 Aralık 00:00'da (kurum saati) 1 gün
   gecikmiştir; karnedeki tutar, sayı ve gün aynıdır; iptal edilen işin satırı listede yoktur.
-- [ ] AC-5 — Geri al satırı BEKLIYOR yapar ve gerçekleşmeden düşer, geçen ayın tahsilatında da çalışır;
+- [x] AC-5 — Geri al satırı BEKLIYOR yapar ve gerçekleşmeden düşer, geçen ayın tahsilatında da çalışır;
   kapalı (TAMAMLANDI/İPTAL) işte tahsilat ve geri alma reddedilir.
-- [ ] AC-6 — Aynı satırı iki kişi aynı anda tahsil ederse biri kaydolur, diğeri "iş bu arada değişti" alır;
+- [x] AC-6 — Aynı satırı iki kişi aynı anda tahsil ederse biri kaydolur, diğeri "iş bu arada değişti" alır;
   gerçekleşme iki kez yazılmaz.
-- [ ] AC-7 — Sahip ve Finans tahsil eder; Satış yalnız okur (S-7); Görüntüleyici yetkisizdir; başka kurumun
+- [x] AC-7 — Sahip ve Finans tahsil eder; Satış yalnız okur (S-7); Görüntüleyici yetkisizdir; başka kurumun
   satırı "bulunamadı" alır ve değişmez.
-- [ ] AC-8 — Tahsilat ve geri alma EventLog'dadır.
-- [ ] AC-9 — Süzgeçler ve toplamları doğrudur; boş süzgeç S-2'yi gösterir.
+- [x] AC-8 — Tahsilat ve geri alma EventLog'dadır.
+- [x] AC-9 — Süzgeçler ve toplamları doğrudur; boş süzgeç S-2'yi gösterir.
 
 ## Definition of Done
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
-- [ ] Docs / ADRs updated if behavior or architecture changed
-- [ ] Spec moved to `specs/done/` (it becomes immutable there)
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
+- [x] Docs / ADRs updated if behavior or architecture changed
+- [x] Spec moved to `specs/done/` (it becomes immutable there)
 
 ## Scorecard (fill at ship — honest numbers make the process improvable)
 | Metric | Value |
