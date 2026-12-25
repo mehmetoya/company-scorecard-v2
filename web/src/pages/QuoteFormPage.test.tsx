@@ -54,6 +54,40 @@ test.each([
   expect(screen.getByLabelText('Tutar (₺, KDV hariç)')).toHaveAccessibleDescription(message)
 })
 
+// Spec 0011, R-7 (B-23): a dot counts only as a thousands separator in its place.
+test.each([
+  ['1.5', 'Tutar kuruşsuz, tam lira olmalı.'],
+  ['120000.50', 'Tutar kuruşsuz, tam lira olmalı.'],
+  ['1.00.000', 'Tutar sayı olmalı.'],
+])('spec 0011 AC-7: "%s" is refused on the field and nothing is sent', async (typed, message) => {
+  const { user } = await openForm()
+  const amount = screen.getByLabelText('Tutar (₺, KDV hariç)')
+
+  await user.selectOptions(screen.getByLabelText('Müşteri'), 'Doruk Gıda')
+  await user.type(screen.getByLabelText('Başlık'), 'Noktalı tutar')
+  await user.type(amount, typed)
+  setDate('2027-01-31')
+  await user.click(screen.getByRole('button', { name: 'Taslak olarak kaydet' }))
+
+  expect(amount).toHaveAttribute('aria-invalid', 'true')
+  expect(amount).toHaveAccessibleDescription(message)
+  expect(amount).toHaveValue(typed)
+  expect(backend.calls.some((c) => c.startsWith('create'))).toBe(false)
+})
+
+test.each(['120.000', '120000'])('spec 0011 AC-7: "%s" is sent as 120000', async (typed) => {
+  const { user } = await openForm()
+
+  await user.selectOptions(screen.getByLabelText('Müşteri'), 'Doruk Gıda')
+  await user.type(screen.getByLabelText('Başlık'), 'Noktalı tutar')
+  await user.type(screen.getByLabelText('Tutar (₺, KDV hariç)'), typed)
+  setDate('2027-01-31')
+  await user.click(screen.getByRole('button', { name: 'Taslak olarak kaydet' }))
+
+  await screen.findByRole('region', { name: /revizyon zinciri$/ })
+  expect(backend.calls.find((c) => c.startsWith('create'))).toContain('"amount":"120000"')
+})
+
 test('AC-1/AC-2: a valid form opens a draft and shows it in the pipeline', async () => {
   const { user, router } = await openForm()
 

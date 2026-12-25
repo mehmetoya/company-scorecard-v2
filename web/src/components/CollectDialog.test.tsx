@@ -1,6 +1,7 @@
 import { onlineManager } from '@tanstack/react-query'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { HttpResponse, http } from 'msw'
+import { strings } from '../strings.tr'
 import { backend, overdueJobs } from '../test/handlers'
 import { renderApp, signedInAs } from '../test/renderApp'
 import { server } from '../test/server'
@@ -108,6 +109,7 @@ test('AC-1/S-5: every wrong field is said at once, on the field, and nothing is 
 test.each([
   ['0', "Tutar 0'dan büyük olmalı."],
   ['-5', "Tutar 0'dan büyük olmalı."],
+  ['0.500', strings.jobForm.amountErrors.notNumber],
 ])('AC-1/S-5: the amount %s is refused on the field', async (typed, message) => {
   const { user } = await openDialog()
 

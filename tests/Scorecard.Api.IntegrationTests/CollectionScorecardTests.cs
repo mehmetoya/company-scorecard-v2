@@ -47,6 +47,23 @@ public sealed class CollectionScorecardTests : IAsyncLifetime
         Assert.Equal([("2027-03", "2500.25"), ("2027-04", "7499.75")], card.LastSixMonths.TakeLast(2).Select(m => (m.Period, m.Actual)));
     }
 
+    /// <summary>Spec 0007 AC-8 over real collections: its own suite had to supply them.</summary>
+    [Fact]
+    public async Task QuarterPercent_FollowsRealCollections()
+    {
+        var owner = await api.SignedInClientAsync(Seed.BoreasOwner);
+        await (await owner.SaveTargetsAsync(null, TargetCalls.Months((11, "20000"), (12, "10000")))).ReadTargetsAsync();
+        var job = await owner.NewJobAsync("20000");
+
+        var part = await owner.CollectedAsync(api, job, "10000.50");
+        var third = await owner.ScorecardAsync();
+        await (await owner.CollectAsync(job.Id, part.Version, part.Lines.Single(l => l.IsRemainder).Id, api.Today(), "9999.50")).ReadCollectedAsync();
+        var twoThirds = await owner.ScorecardAsync();
+
+        Assert.Equal(("30000.00", "10000.50", 33L), (third.QuarterTarget, third.QuarterActual, third.QuarterPercent));
+        Assert.Equal(("30000.00", "20000.00", 67L), (twoThirds.QuarterTarget, twoThirds.QuarterActual, twoThirds.QuarterPercent));
+    }
+
     [Fact]
     public async Task CancelledJob_KeepsItsCollectedMoney()
     {

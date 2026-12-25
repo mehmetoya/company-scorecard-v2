@@ -19,6 +19,10 @@ public readonly record struct FiscalQuarter(int FiscalYear, int Quarter, Period 
         return new FiscalQuarter(fiscalYear, quarter, first);
     }
 
+    /// <summary>The four quarters of fiscal year <paramref name="fiscalYear"/>, in order.</summary>
+    public static IReadOnlyList<FiscalQuarter> OfYear(int fiscalYear, int fiscalYearStartMonth) =>
+        [.. Enumerable.Range(0, 4).Select(q => Containing(new Period(fiscalYear, fiscalYearStartMonth).AddMonths(q * 3), fiscalYearStartMonth))];
+
     public bool Contains(Period period) => period >= FirstMonth && period <= LastMonth;
 
     public override string ToString() => $"{FiscalYear} Q{Quarter}";

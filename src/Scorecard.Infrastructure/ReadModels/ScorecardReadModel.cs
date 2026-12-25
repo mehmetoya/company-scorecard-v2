@@ -11,12 +11,13 @@ namespace Scorecard.Infrastructure.ReadModels;
 /// <summary>Read through the tenant filter only; the open quotes are never cached (docs/architecture.md).</summary>
 internal sealed class ScorecardReadModel(ScorecardDbContext db, IOpenEndedPlans plans, ICurrentOrganization organization, TimeProvider clock) : IScorecardReadModel
 {
-    // No expense or target tables yet; their specs replace the empty lists.
+    // No expense table yet; its spec replaces the empty list.
     public async Task<ScorecardSources> GetSourcesAsync(Period first, Period last, CancellationToken cancellationToken)
     {
+        var targets = await TargetsAsync(first, last, cancellationToken).ConfigureAwait(false);
         var (collections, openLines) = await RevenueLinesAsync(first, last, cancellationToken).ConfigureAwait(false);
         var openQuotes = await db.Quotes.AsNoTracking().WhereOpen().CurrentAmounts().ToListAsync(cancellationToken).ConfigureAwait(false);
-        return new ScorecardSources([], collections, [], openQuotes, openLines);
+        return new ScorecardSources(targets, collections, [], openQuotes, openLines);
     }
 
     /// <summary>
@@ -45,4 +46,12 @@ internal sealed class ScorecardReadModel(ScorecardDbContext db, IOpenEndedPlans 
             [.. rows.Where(r => r.CollectedOn is not null).Select(r => new AmountInPeriod(new Period(r.CollectedOn!.Value.Year, r.CollectedOn.Value.Month), r.Amount))],
             [.. rows.Where(r => r.CollectedOn is null).Select(r => new OpenRevenueLine(r.Title, r.Period, r.Amount))]);
     }
+
+    /// <summary>Month targets only: the quarter typed by hand never reaches the scorecard (BR-7, spec 0007 R-3).</summary>
+    private async Task<IReadOnlyList<AmountInPeriod>> TargetsAsync(Period first, Period last, CancellationToken cancellationToken) =>
+        await db.MonthTargets
+            .Where(m => m.Period >= first && m.Period <= last && m.Amount != null)
+            .Select(m => new AmountInPeriod(m.Period, m.Amount!.Value))
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
 }

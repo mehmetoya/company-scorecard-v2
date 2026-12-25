@@ -1,8 +1,10 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { Link } from 'react-router'
+import { ApiError } from '../api/client'
 import { rereadIfStale, storeJob, undoCollection } from '../api/collections'
 import { cancelJob, completeJob, endJob, getJob, jobKeys } from '../api/jobs'
+import { shownData } from '../api/shownData'
 import type { JobDetail, JobLine, JobStatus } from '../api/types'
 import { useMe } from '../auth/AuthProvider'
 import { contractLabel } from '../lib/allocation'
@@ -118,13 +120,13 @@ export function JobPlanPanel({ id, canWrite }: { id: string; canWrite: boolean }
       </p>
     )
   // A failed refetch keeps the plan it had: an open dialog and the month chosen in it stay.
-  if (!query.data)
+  const job = shownData(query)
+  if (!job)
     return (
       <p id="plan-title" role="alert" className="panel-text">
-        {t.planFailed}
+        {query.error instanceof ApiError && query.error.status === 404 ? t.notFound : t.planFailed}
       </p>
     )
-  const job = query.data
   const active = job.status === 'Active'
   const running = job.allocation === 'OpenEnded' && job.endMonth === null
   const blocked = running || job.lines.some((line) => line.status === 'Waiting')

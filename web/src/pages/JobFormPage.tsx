@@ -38,6 +38,13 @@ function check(source: Source, values: Values): Errors {
   return errors
 }
 
+/** The errors without the allocation's: those belong to the choice that was just changed. */
+function ownErrors(errors: Errors): Errors {
+  const kept: Errors = {}
+  for (const field of ownFields) if (errors[field]) kept[field] = errors[field]
+  return kept
+}
+
 function serverErrors(error: ApiError): Errors {
   const errors: Errors = allocationErrors(error.fields)
   for (const field of ownFields) {
@@ -239,7 +246,10 @@ function JobForm({ quotes, quotesFailed }: { quotes: OpenableQuote[]; quotesFail
         idPrefix="plan"
         values={allocation}
         errors={errors}
-        onChange={setAllocation}
+        onChange={(next) => {
+          setAllocation(next)
+          setErrors(ownErrors(errors))
+        }}
       />
       <p className="chain-foot">{strings.allocation.rounding}</p>
       <div className="actions">

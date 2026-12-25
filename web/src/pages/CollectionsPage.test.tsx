@@ -1,3 +1,4 @@
+import { onlineManager } from '@tanstack/react-query'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { HttpResponse, http } from 'msw'
 import { TRACE_ID, backend, overdueJobs } from '../test/handlers'
@@ -185,5 +186,26 @@ test('Back to another filter closes the dialog, and it does not come back with F
 
   await act(() => router.navigate(1))
   expect(await screen.findByRole('button', collect)).toBeInTheDocument()
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+})
+
+test('a list the server refuses on a later read does not stay on the screen, nor its dialog', async () => {
+  signedInAs('Finance')
+  backend.jobs = overdueJobs()
+  const { user } = renderApp('/isler/tahsilat')
+  await user.click(
+    await screen.findByRole('button', { name: 'Tahsil edildi: İŞ-005, Kasım 2026, ₺10.000' }),
+  )
+  server.use(
+    http.get('*/api/collections', () =>
+      HttpResponse.json({ status: 403, traceId: TRACE_ID }, { status: 403 }),
+    ),
+  )
+
+  act(() => onlineManager.setOnline(false))
+  act(() => onlineManager.setOnline(true))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(TRACE_ID)
+  expect(screen.queryByRole('table', { name: 'Geciken satırlar' })).not.toBeInTheDocument()
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 })

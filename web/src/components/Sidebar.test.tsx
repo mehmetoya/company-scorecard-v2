@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react'
 import { renderApp, signedInAs } from '../test/renderApp'
 
-test('AC-6/R-9, spec 0003 AC-7: the owner sees seven items; Karne, Teklif Hattı, Müşteriler and İşler (spec 0005) are links, the rest passive', async () => {
+test('AC-6/R-9, spec 0003 AC-7, spec 0005 AC-7, spec 0007 AC-5: the owner sees seven items; Karne, Teklif Hattı, Müşteriler, İşler ve Gelir and Hedefler are links, the rest passive', async () => {
   signedInAs('Owner')
   renderApp('/')
 
@@ -15,7 +15,7 @@ test('AC-6/R-9, spec 0003 AC-7: the owner sees seven items; Karne, Teklif Hattı
     'Müşteriler',
     'İşler ve Gelir',
     'Giderler yakında',
-    'Hedefler yakında',
+    'Hedefler',
     'Ayarlar yakında',
   ])
   expect(within(nav).getByRole('link', { name: 'Karne' })).toHaveAttribute('aria-current', 'page')
@@ -31,7 +31,8 @@ test('AC-6/R-9, spec 0003 AC-7: the owner sees seven items; Karne, Teklif Hattı
     'href',
     '/isler',
   )
-  for (const name of ['Giderler', 'Hedefler', 'Ayarlar']) {
+  expect(within(nav).getByRole('link', { name: 'Hedefler' })).toHaveAttribute('href', '/hedefler')
+  for (const name of ['Giderler', 'Ayarlar']) {
     const item = within(nav).getByRole('button', { name: `${name} yakında` })
     expect(item).toBeDisabled()
   }
@@ -47,6 +48,7 @@ test('AC-6/R-9: the viewer sees Karne only', async () => {
   expect(within(nav).getByRole('link', { name: 'Karne' })).toBeInTheDocument()
   expect(within(nav).queryByText('Teklif Hattı')).not.toBeInTheDocument()
   expect(within(nav).queryByText('Müşteriler')).not.toBeInTheDocument()
+  expect(within(nav).queryByText(/Hedefler/)).not.toBeInTheDocument()
 })
 
 test.each([
@@ -62,6 +64,7 @@ test.each([
     expect(within(nav).getAllByRole('listitem')).toHaveLength(count)
     expect(within(nav).getByRole('link', { name: 'Teklif Hattı' })).toBeInTheDocument()
     expect(within(nav).getByRole('link', { name: 'Müşteriler' })).toBeInTheDocument()
+    expect(within(nav).queryByText(/Hedefler/)).not.toBeInTheDocument()
   },
 )
 

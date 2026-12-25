@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { ApiError, SessionExpiredError } from '../api/client'
 import { getJobs, jobKeys, type JobFilters } from '../api/jobs'
+import { shownData } from '../api/shownData'
 import type { JobRow, JobStatusFilter } from '../api/types'
 import { useMe } from '../auth/AuthProvider'
 import { AppShell } from '../components/AppShell'
@@ -105,7 +106,8 @@ export function JobsPage() {
     placeholderData: (previous) => previous,
   })
   const filtered = filters.status !== 'all' || filters.search !== ''
-  const none = query.data && query.data.items.length === 0 && !filtered
+  const data = shownData(query)
+  const none = data && data.items.length === 0 && !filtered
 
   let body
   if (query.isPending) {
@@ -115,7 +117,7 @@ export function JobsPage() {
       </p>
     )
     // A failed refetch keeps the list it had, and with it the open plan and its dialog.
-  } else if (!query.data) {
+  } else if (!data) {
     body =
       query.error instanceof SessionExpiredError ? null : (
         <Failed
@@ -167,11 +169,11 @@ export function JobsPage() {
         </div>
         <div className="pipeline">
           <div className="pipeline-list">
-            {query.data.items.length === 0 ? (
+            {data.items.length === 0 ? (
               <p className="panel panel-text">{t.noMatch}</p>
             ) : (
               <JobTable
-                items={query.data.items}
+                items={data.items}
                 selectedId={selectedId}
                 onSelect={(id) => setParams({ is: id })}
               />
@@ -196,9 +198,9 @@ export function JobsPage() {
       <JobsTabs />
       <div className="page-head">
         <h1 className="page-title">
-          {query.data && !none ? t.headSummary(query.data.summary.activeCount) : t.headTitle}
+          {data && !none ? t.headSummary(data.summary.activeCount) : t.headTitle}
         </h1>
-        {query.data && !none && <p className="small muted">{t.headNote}</p>}
+        {data && !none && <p className="small muted">{t.headNote}</p>}
       </div>
       {body}
     </AppShell>

@@ -67,6 +67,29 @@ public sealed class LoginRateLimitTests
         Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
     }
 
+    [Fact]
+    public async Task RefreshAndLogout_AreNotCounted()
+    {
+        // Spec 0002, R-6 (B-18): with the sign-in limit used up, renewing and signing out still work.
+        await using var api = await StartAsync(new LimitedApi(1, "00:10:00"));
+        var cookie = await api.SignInCookieAsync(Seed.BoreasOwner);
+        var limited = await api.LoginAsync(Seed.BoreasOwner, ApiFactory.Password);
+
+        for (var i = 0; i < 3; i++)
+        {
+            var (status, next) = await api.RefreshAsync(cookie);
+            Assert.Equal(HttpStatusCode.OK, status);
+            cookie = next!;
+        }
+
+        using var logout = new HttpRequestMessage(HttpMethod.Post, "/api/auth/logout");
+        logout.Headers.Add("Cookie", cookie);
+        var loggedOut = await api.CreateHttpsClient(handleCookies: false).SendAsync(logout, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, loggedOut.StatusCode);
+    }
+
     private static async Task<LimitedApi> StartAsync(LimitedApi api)
     {
         await api.InitializeAsync();

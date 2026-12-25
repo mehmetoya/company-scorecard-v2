@@ -46,12 +46,6 @@ internal sealed record CollectionListDto(DateOnly Today, string View, string Tot
 
 internal sealed record OverdueItemDto(string JobTitle, string Period, string Amount, int DaysOverdue);
 
-internal sealed record MonthActualDto(string Period, string Actual);
-
-internal sealed record ScorecardDto(
-    string QuarterLabel, string QuarterActual, string MonthIncome, string MonthNet, string Overdue, int OverdueCount,
-    IReadOnlyList<MonthActualDto> LastSixMonths, IReadOnlyList<OverdueItemDto> OverdueItems);
-
 /// <summary>Job API calls and direct set-ups for the spec 0005 suites.</summary>
 internal static class JobCalls
 {
@@ -130,9 +124,6 @@ internal static class JobCalls
 
     public static async Task<CollectionListDto> CollectionsAsync(this HttpClient client, string view) =>
         (await client.GetFromJsonAsync<CollectionListDto>($"/api/collections?view={view}", QuoteCalls.Json, Ct))!;
-
-    public static async Task<ScorecardDto> ScorecardAsync(this HttpClient client) =>
-        (await client.GetFromJsonAsync<ScorecardDto>("/api/scorecard", QuoteCalls.Json, Ct))!;
 
     /// <summary>The scorecard's actual for one of its last six months.</summary>
     public static async Task<string> ActualOfAsync(this HttpClient client, string period) =>

@@ -321,6 +321,37 @@ test('AC-10: when the refetches after a reconnect fail, the open dialog keeps th
   })
 })
 
+// Review round 2, L-2: 403 and 404 are answers, not faults of the network.
+test('AC-9: a job that is gone when it is read again leaves the panel, with its buttons', async () => {
+  signedInAs('Owner')
+  await openJob('j-3', 'İŞ-003 — gelir planı')
+  server.use(http.get('*/api/jobs/:id', () => HttpResponse.json({ status: 404 }, { status: 404 })))
+
+  act(() => onlineManager.setOnline(false))
+  act(() => onlineManager.setOnline(true))
+
+  expect(await screen.findByText('İş bulunamadı.')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Süresiz işi bitir' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'İşi iptal et' })).not.toBeInTheDocument()
+})
+
+test('AC-9: a list the server refuses on a later read does not stay on the screen', async () => {
+  signedInAs('Owner')
+  renderApp('/isler')
+  await screen.findByRole('table', { name: 'İşler' })
+  server.use(
+    http.get('*/api/jobs', () =>
+      HttpResponse.json({ status: 403, traceId: TRACE_ID }, { status: 403 }),
+    ),
+  )
+
+  act(() => onlineManager.setOnline(false))
+  act(() => onlineManager.setOnline(true))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(TRACE_ID)
+  expect(screen.queryByRole('table', { name: 'İşler' })).not.toBeInTheDocument()
+})
+
 // Spec 0006: collecting in the job's plan.
 test('0006 AC-2, AC-5/S-6: a line is collected in part from the plan and undone after a question', async () => {
   signedInAs('Finance')

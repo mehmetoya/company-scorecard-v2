@@ -11,7 +11,7 @@ export type KurusCheck =
 export function parseKurus(input: string): KurusCheck {
   const text = input.replace(/\s/g, '')
   if (text === '') return { ok: false, reason: 'required' }
-  const match = /^(-?)(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d*))?$/.exec(text)
+  const match = /^(-?)([1-9]\d{0,2}(?:\.\d{3})+|\d+)(?:,(\d*))?$/.exec(text)
   if (!match) return { ok: false, reason: 'notNumber' }
   const fraction = match[3] ?? ''
   if (fraction.length > 2) return { ok: false, reason: 'cents' }

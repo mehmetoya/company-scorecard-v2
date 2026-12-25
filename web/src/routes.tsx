@@ -13,6 +13,7 @@ import { QuoteFormPage } from './pages/QuoteFormPage'
 import { QuotePipelinePage } from './pages/QuotePipelinePage'
 import { RevisionPage } from './pages/RevisionPage'
 import { ScorecardPage } from './pages/ScorecardPage'
+import { TargetsPage } from './pages/TargetsPage'
 import type { Role } from './api/types'
 import { canWriteJobs, canWriteQuotes, sections, type Section } from './sections'
 
@@ -54,6 +55,7 @@ function section(key: Section['key']): Section {
 const quotes = section('teklifler')
 const customers = section('musteriler')
 const jobs = section('isler')
+const targets = section('hedefler')
 
 export const routes: RouteObject[] = [
   { path: '/giris', element: <LoginPage /> },
@@ -130,6 +132,14 @@ export const routes: RouteObject[] = [
         element: (
           <Allowed section={jobs} only={canWriteJobs}>
             <PlanEditPage />
+          </Allowed>
+        ),
+      },
+      {
+        path: '/hedefler',
+        element: (
+          <Allowed section={targets}>
+            <TargetsPage />
           </Allowed>
         ),
       },

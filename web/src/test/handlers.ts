@@ -15,6 +15,9 @@ import type {
   RevenuePlanInput,
   Role,
   ScorecardSummary,
+  TargetHistoryItem,
+  TargetYear,
+  TargetsInput,
   WinRate,
 } from '../api/types'
 import { fromKurus, splitKurus, toKurus } from '../lib/money'
@@ -72,7 +75,10 @@ export const backend = {
   /** Spec 0005: the organization's jobs, and the won quotes without one. */
   jobs: [] as JobDetail[],
   openableQuotes: [] as OpenableQuote[],
+  /** Spec 0007: stored targets per fiscal year (January start); a year without an entry has none. */
+  targets: {} as Record<number, StoredTargets>,
   reset() {
+    this.targets = {}
     this.customers = sampleCustomers()
     this.quotes = sampleQuotes()
     this.jobs = sampleJobs()
@@ -331,6 +337,58 @@ function jobRowOf(job: JobDetail): JobRow {
   }
 }
 
+export interface StoredTargets {
+  version: number
+  months: (string | null)[]
+  quarters: (string | null)[]
+  history: TargetHistoryItem[]
+}
+
+/** A stored year from whole lira amounts; missing ones are "no target". */
+export function storedTargets(
+  months: (number | null)[],
+  quarters: (number | null)[] = [],
+  history: TargetHistoryItem[] = [],
+): StoredTargets {
+  const cells = (count: number, amounts: (number | null)[]) =>
+    Array.from({ length: count }, (_, i) => {
+      const amount = amounts[i]
+      return amount === null || amount === undefined ? null : `${amount}.00`
+    })
+  return { version: 1, months: cells(12, months), quarters: cells(4, quarters), history }
+}
+
+export function targetYear(year: number): TargetYear {
+  const stored = backend.targets[year]
+  const { months, quarters, history } = stored ?? storedTargets([])
+  const total = (amounts: (string | null)[]) => {
+    const given = amounts.filter((a) => a !== null)
+    return given.length === 0 ? null : sum(given)
+  }
+  return {
+    year,
+    years: [2025, 2026, 2027],
+    version: stored?.version ?? null,
+    months: months.map((amount, i) => ({
+      period: `${year}-${String(i + 1).padStart(2, '0')}`,
+      amount,
+    })),
+    quarters: quarters.map((manual, i) => {
+      const monthsTotal = total(months.slice(i * 3, i * 3 + 3))
+      const difference =
+        Number.parseInt(manual ?? '0', 10) - Number.parseInt(monthsTotal ?? '0', 10)
+      return {
+        quarter: i + 1,
+        monthsTotal,
+        manual,
+        difference: manual === null || difference === 0 ? null : `${difference}.00`,
+      }
+    }),
+    total: total(months),
+    history,
+  }
+}
+
 const openStatuses: QuoteStatus[] = ['Draft', 'Sent', 'InRevision']
 const fold = (text: string) => text.trim().toLocaleLowerCase('tr-TR')
 
@@ -464,6 +522,7 @@ export const emptyScorecard: ScorecardSummary = {
   month: '2026-12',
   quarterTarget: null,
   quarterActual: '0.00',
+  quarterPercent: null,
   openPipeline: '0.00',
   openQuoteCount: 0,
   monthIncome: '0.00',
@@ -530,6 +589,46 @@ export const handlers = [
   http.get('*/api/scorecard', ({ request }) => {
     backend.calls.push('scorecard')
     return authorized(request) ? HttpResponse.json(emptyScorecard) : unauthorized()
+  }),
+  http.get('*/api/targets', ({ request }) => {
+    if (!authorized(request)) return unauthorized()
+    if (backend.signedIn?.role !== 'Owner') return forbidden()
+    const year = new URL(request.url).searchParams.get('year')
+    backend.calls.push(`targets ${year ?? 'current'}`)
+    return HttpResponse.json(targetYear(Number(year ?? 2026)))
+  }),
+  http.put('*/api/targets', async ({ request }) => {
+    if (!authorized(request)) return unauthorized()
+    if (backend.signedIn?.role !== 'Owner') return forbidden()
+    const body = (await request.json()) as TargetsInput
+    backend.calls.push(`targets-save ${JSON.stringify(body)}`)
+    const stored = backend.targets[body.year]
+    if ((stored?.version ?? null) !== body.version)
+      return HttpResponse.json(
+        {
+          status: 409,
+          code: 'targets_changed',
+          detail: 'Hedefler bu arada değişti; sayfayı yenileyip tekrar deneyin.',
+          traceId: TRACE_ID,
+        },
+        { status: 409 },
+      )
+    const wire = (amount: string | null) => (amount === null ? null : `${amount}.00`)
+    const months = body.months.map(wire)
+    const changes = months.flatMap((after, i): TargetHistoryItem[] => {
+      const before = stored?.months[i] ?? null
+      if (before === after) return []
+      const period = `${body.year}-${String(i + 1).padStart(2, '0')}`
+      const by = backend.signedIn?.displayName ?? null
+      return [{ at: '2026-12-20T09:00:00Z', by, period, quarter: null, before, after }]
+    })
+    backend.targets[body.year] = {
+      version: (stored?.version ?? 0) + 1,
+      months,
+      quarters: body.quarters.map(wire),
+      history: [...changes.reverse(), ...(stored?.history ?? [])],
+    }
+    return HttpResponse.json(targetYear(body.year))
   }),
   http.get('*/api/quotes', ({ request }) => {
     if (!authorized(request)) return unauthorized()

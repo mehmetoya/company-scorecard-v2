@@ -28,6 +28,7 @@ function Loading() {
   )
 }
 
+// Every error the API writes carries a traceId; without one the server was not reached (spec 0011, S-1).
 function Failed({ traceId, onRetry }: { traceId: string | undefined; onRetry: () => void }) {
   return (
     <div role="alert" className="panel panel-center panel-error">
@@ -44,9 +45,15 @@ function Failed({ traceId, onRetry }: { traceId: string | undefined; onRetry: ()
         <path d="M20 12v10" />
         <path d="M20 27v1" />
       </svg>
-      <div className="panel-title-sm">{t.errorTitle}</div>
+      <div className="panel-title-sm">{traceId ? t.errorTitle : strings.unreachable.title}</div>
       <p className="panel-body">
-        {t.errorBody} {traceId && <code className="trace-id">{traceId}</code>}
+        {traceId ? (
+          <>
+            {t.errorBody} <code className="trace-id">{traceId}</code>
+          </>
+        ) : (
+          strings.unreachable.body
+        )}
       </p>
       <button type="button" className="button-primary" onClick={onRetry}>
         {t.retry}
@@ -65,9 +72,21 @@ function Summary({ data }: { data: ScorecardSummary }) {
           emphasis
           label={t.targetLabel(q)}
           value={`${data.quarterTarget === null ? '—' : formatMoney(data.quarterTarget)} → ${formatMoney(data.quarterActual)}`}
-          detail={data.quarterTarget === null ? t.noTarget : ''}
+          detail={
+            data.quarterTarget === null
+              ? t.noTarget
+              : data.quarterPercent === null
+                ? t.noPercent
+                : t.percent(data.quarterPercent)
+          }
         >
-          <div className="progress-track" aria-hidden="true" />
+          {data.quarterTarget === null && <div className="hero-detail">{t.noPercent}</div>}
+          <div className="progress-track" aria-hidden="true">
+            <div
+              className="progress-fill"
+              style={{ width: `${Math.min(data.quarterPercent ?? 0, 100)}%` }}
+            />
+          </div>
         </HeroCard>
         <HeroCard
           label={t.pipelineLabel}

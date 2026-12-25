@@ -3,6 +3,7 @@ import { useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { ApiError, SessionExpiredError } from '../api/client'
 import { collectionKey, getCollections, storeJob } from '../api/collections'
+import { shownData } from '../api/shownData'
 import type { CollectionItem, CollectionList, CollectionView } from '../api/types'
 import { useMe } from '../auth/AuthProvider'
 import { AppShell } from '../components/AppShell'
@@ -121,6 +122,7 @@ export function CollectionsPage() {
   if (open && open.view !== view) setOpen(null)
   const [saved, setSaved] = useState<string | null>(null)
 
+  const data = shownData(query)
   let body
   if (query.isPending) {
     body = (
@@ -128,8 +130,7 @@ export function CollectionsPage() {
         {t.loading}
       </p>
     )
-  } else if (!query.data) {
-    // Only without data: a failed refetch keeps the list it had behind an open dialog.
+  } else if (!data) {
     const traceId = query.error instanceof ApiError ? query.error.traceId : undefined
     body =
       query.error instanceof SessionExpiredError ? null : (
@@ -146,7 +147,7 @@ export function CollectionsPage() {
           </button>
         </div>
       )
-  } else if (query.data.items.length === 0) {
+  } else if (data.items.length === 0) {
     body = (
       <div className="panel panel-center">
         <h2 className="panel-title-sm">{t.views[view].emptyTitle}</h2>
@@ -157,7 +158,7 @@ export function CollectionsPage() {
     body = (
       <LineTable
         view={view}
-        list={query.data}
+        list={data}
         onCollect={
           mayCollect && view !== 'collected'
             ? (line, trigger) => {
@@ -175,8 +176,8 @@ export function CollectionsPage() {
       <JobsTabs />
       <div className="page-head">
         <h1 ref={title} tabIndex={-1} className="page-title">
-          {query.data
-            ? t.headSummary(t.views[view].head, formatMoney(query.data.total), query.data.count)
+          {data
+            ? t.headSummary(t.views[view].head, formatMoney(data.total), data.count)
             : t.headTitle}
         </h1>
         <p className="small muted">{t.headNote}</p>
@@ -199,10 +200,10 @@ export function CollectionsPage() {
       <div role="status">{saved && <p className="alert alert-info job-opened">{saved}</p>}</div>
       {body}
       {!mayCollect && <p className="small muted">{t.readOnly}</p>}
-      {open && query.data && (
+      {open && data && (
         <CollectDialog
           line={open.line}
-          today={query.data.today}
+          today={data.today}
           onCollected={(job, amount) => {
             storeJob(queryClient, job)
             setSaved(t.saved(job.number, formatMoney(amount)))
