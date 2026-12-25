@@ -41,6 +41,7 @@ public static class DependencyInjection
         services.AddSingleton(sp => sp.GetRequiredService<IOptions<LoginProtectionOptions>>().Value);
         services.AddScoped<IRefreshTokenStore, RefreshTokenStore>();
         services.AddScoped<ILoginThrottle, LoginThrottle>();
+        services.AddScoped<IdentityCleanup>();
         services.AddSingleton<ISecurityEvents, SecurityEventLog>();
         services.AddSingleton<IAccessTokenIssuer, AccessTokenIssuer>();
         services.AddScoped<ICurrentOrganization, CurrentOrganization>();

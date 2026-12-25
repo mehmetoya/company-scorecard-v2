@@ -94,6 +94,29 @@ test('AC-4/S-6: a failure shows the full traceId and Tekrar dene recovers', asyn
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })
 
+test.each([
+  ['an empty 502 from a proxy', () => new HttpResponse(null, { status: 502 })],
+  ['a network error', () => HttpResponse.error()],
+])('spec 0011 AC-1/S-1: %s says the server was not reached, without a code', async (_, answer) => {
+  let down = true
+  server.use(
+    http.get('*/api/scorecard', () => (down ? answer() : HttpResponse.json(emptyScorecard))),
+  )
+  signedInAs('Owner')
+  const { user } = renderApp('/')
+
+  const alert = await screen.findByRole('alert')
+  expect(within(alert).getByText('Sunucuya ulaşılamadı')).toBeInTheDocument()
+  expect(alert).toHaveTextContent('İnternet bağlantınızı kontrol edip tekrar deneyin.')
+  expect(alert).not.toHaveTextContent(/kod/i)
+  expect(alert.querySelector('code')).toBeNull()
+  expect(within(alert).queryByText('Karne şu an yüklenemedi')).not.toBeInTheDocument()
+
+  down = false
+  await user.click(within(alert).getByRole('button', { name: 'Tekrar dene' }))
+  expect(await screen.findByText('— → ₺0')).toBeInTheDocument()
+})
+
 test('AC-7/S-3: a session that cannot be renewed returns to sign-in with the expiry message', async () => {
   signedInAs('Owner')
   const { router } = renderApp('/')

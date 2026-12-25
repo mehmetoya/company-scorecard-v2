@@ -57,6 +57,11 @@ export const strings = {
     Finance: 'Finans',
     Viewer: 'Görüntüleyici',
   } satisfies Record<Role, string>,
+  // Spec 0011, S-1: the answer did not come from our server, so there is no support code to show.
+  unreachable: {
+    title: 'Sunucuya ulaşılamadı',
+    body: 'İnternet bağlantınızı kontrol edip tekrar deneyin. Bağlantınız çalışıyorsa sorun bizdedir; birkaç dakika sonra yeniden deneyin.',
+  },
   scorecard: {
     headerTitle: (quarter: string) => `Karne — ${quarter}`,
     title: 'Çeyreğin durumu',

@@ -1,5 +1,10 @@
 using System.Net;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.DependencyInjection;
 using Scorecard.Api.IntegrationTests.Infrastructure;
+using Scorecard.Application.Identity;
+using Scorecard.Infrastructure.Persistence;
 
 namespace Scorecard.Api.IntegrationTests;
 
@@ -121,5 +126,54 @@ public sealed class RefreshRotationTests : IAsyncLifetime
         var (expired, _) = await api.RefreshAsync(cookie);
 
         Assert.Equal(HttpStatusCode.Unauthorized, expired);
+    }
+
+    [Fact]
+    public async Task RevokedDuringRefresh_NewTokenDoesNotOutliveTheFamily()
+    {
+        // Spec 0002 review round 1, L-1 (B-17): the chain is revoked just before the refresh inserts
+        // its new token, so the revocation could not see that row.
+        await using var racing = new RacingApi();
+        await racing.InitializeAsync();
+        var cookie = await racing.SignInCookieAsync(Seed.BoreasOwner);
+        racing.Race.RevokeBeforeNextSave(async () =>
+        {
+            await using var scope = racing.Services.CreateAsyncScope();
+            await scope.ServiceProvider.GetRequiredService<IRefreshTokenStore>().RevokeFamilyAsync(cookie.Split('=')[1], CancellationToken.None);
+        });
+
+        var (status, _) = await racing.RefreshAsync(cookie);
+
+        await using var check = racing.Services.CreateAsyncScope();
+        var tokens = await check.ServiceProvider.GetRequiredService<ScorecardDbContext>().RefreshTokens.AsNoTracking().ToListAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.Unauthorized, status);
+        Assert.Equal(2, tokens.Count);
+        Assert.All(tokens, t => Assert.NotNull(t.RevokedAt));
+    }
+
+    private sealed class RacingApi : ApiFactory
+    {
+        public RaceInterceptor Race { get; } = new();
+
+        protected override void ConfigureTestServices(IServiceCollection services) =>
+            services.ConfigureDbContext<ScorecardDbContext>(o => o.AddInterceptors(Race));
+    }
+
+    /// <summary>Runs one other request's work right before the next save.</summary>
+    private sealed class RaceInterceptor : SaveChangesInterceptor
+    {
+        private Func<Task>? other;
+
+        public void RevokeBeforeNextSave(Func<Task> work) => other = work;
+
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            if (Interlocked.Exchange(ref other, null) is { } work)
+            {
+                await work();
+            }
+
+            return result;
+        }
     }
 }

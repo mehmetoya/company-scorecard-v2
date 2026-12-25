@@ -74,6 +74,7 @@ Mimari testler (ArchUnitNET) bunları `scripts/check` içinde doğrular:
    Tek liste okuması teklif devri içindir (spec 0004): `UserDirectory.AssignableAsync` çağıranın
    kiracısındaki Sahip ve Satış kullanıcılarını, kiracı koşulu açıkça yazılarak okur; kimlik, ad ve
    rol döner, e-posta dönmez.
+   Günlük temizlik (`IdentityCleanup`, spec 0011) satırları yalnız sürelerine göre siler, içeriğini okumaz.
    `LoginThrottleEntry` kiracı taşımaz (var olmayan e-postalar için de tutulur, spec 0002). Mimari
    test bu üç tipi adıyla ayırır.
 5. Bir feature başka bir feature'ın iç tiplerine (handler, entity yapılandırması) referans vermez.
