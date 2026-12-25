@@ -48,7 +48,7 @@
 | Public onay POST'u | token başına 5 istek/saat |
 | Login | IP başına 10 istek/dk + hesap kilidi |
 | Bağlantı açma ve parola belirleme (`/api/auth/link`, `/api/auth/password`) | Login ile aynı sayaç: IP başına toplam 10 istek/dk |
-| İç API | kullanıcı başına 300 istek/dk |
+| İç API | kullanıcı başına 300 istek/dk — henüz yapılmadı (B-33) |
 
 - **Güvenlik olayları** EventLog'a: başarısız girişler, yetki ihlali denemeleri, public uç anomalileri (A09).
 
