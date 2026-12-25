@@ -1,6 +1,6 @@
 # Spec 0007 — Hedef: aylık, çeyrek ve yıl
 
-- Status: In progress
+- Status: Shipped
 - Mode: lite
 - Plan: `specs/plans/0007-plan.md`
 - Self-critique: done
@@ -39,24 +39,24 @@ gerçekleşmeyle yan yana gösterir ve hedefin sonradan nasıl değiştiği gör
 - Out of scope: ek metrikler (B-3), kişi/ekip hedefi, hedefi geçen yıldan kopyalama.
 
 ## Acceptance criteria
-- [ ] AC-1 — Ay hedefleri kaydedilir ve geri okunur; -1, kuruşlu ve sayı olmayan değer reddedilir ve
+- [x] AC-1 — Ay hedefleri kaydedilir ve geri okunur; -1, kuruşlu ve sayı olmayan değer reddedilir ve
   alanında görünür (S-4); 0 ve boş farklı saklanır.
-- [ ] AC-2 — Çeyrek ve yıl toplamı ayların toplamıdır; mali yılı Nisan'da başlayan kurumda Q1 Nisan–Haziran'dır.
-- [ ] AC-3 — Elle girilen çeyrek hedefi toplamdan 1 farklıysa uyarı fark tutarıyla görünür, eşitse
+- [x] AC-2 — Çeyrek ve yıl toplamı ayların toplamıdır; mali yılı Nisan'da başlayan kurumda Q1 Nisan–Haziran'dır.
+- [x] AC-3 — Elle girilen çeyrek hedefi toplamdan 1 farklıysa uyarı fark tutarıyla görünür, eşitse
   görünmez; karne toplamı kullanır (S-3).
-- [ ] AC-4 — 100'den 120'ye değişiklik kim, ne zaman, eski, yeni ile tarihçede görünür; değişmeyen aylar
+- [x] AC-4 — 100'den 120'ye değişiklik kim, ne zaman, eski, yeni ile tarihçede görünür; değişmeyen aylar
   görünmez; tarihçe değiştirilemez (S-5).
-- [ ] AC-5 — Satış, Finans ve Görüntüleyici Hedefler'i menüde görmez, isteği yetkisizdir; karnede hedefi görür.
-- [ ] AC-6 — Başka kurumun hedefi görünmez ve değişmez; iki kurum aynı ayı bağımsız tutar.
-- [ ] AC-7 — Eski sürümle ya da paralel kaydetmede biri kaydolur, diğeri R-6 mesajını alır (S-7).
-- [ ] AC-8 — Karnede çeyrek hedefi ve yüzdesi doğrudur; hedef 0 ya da yoksa yüzde "—" görünür (S-6).
+- [x] AC-5 — Satış, Finans ve Görüntüleyici Hedefler'i menüde görmez, isteği yetkisizdir; karnede hedefi görür.
+- [x] AC-6 — Başka kurumun hedefi görünmez ve değişmez; iki kurum aynı ayı bağımsız tutar.
+- [x] AC-7 — Eski sürümle ya da paralel kaydetmede biri kaydolur, diğeri R-6 mesajını alır (S-7).
+- [x] AC-8 — Karnede çeyrek hedefi ve yüzdesi doğrudur; hedef 0 ya da yoksa yüzde "—" görünür (S-6).
 
 ## Definition of Done
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
-- [ ] Docs / ADRs updated if behavior or architecture changed
-- [ ] Spec moved to `specs/done/` (it becomes immutable there)
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
+- [x] Docs / ADRs updated if behavior or architecture changed
+- [x] Spec moved to `specs/done/` (it becomes immutable there)
 
 ## Scorecard (fill at ship — honest numbers make the process improvable)
 | Metric | Value |
