@@ -1,28 +1,39 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { Link } from 'react-router'
+import { storeJob, undoCollection } from '../api/collections'
 import { cancelJob, completeJob, endJob, getJob, jobKeys } from '../api/jobs'
-import type { JobDetail, JobStatus, RevenueLineStatus } from '../api/types'
+import type { JobDetail, JobLine, JobStatus } from '../api/types'
+import { useMe } from '../auth/AuthProvider'
 import { contractLabel } from '../lib/allocation'
 import { formatExact } from '../lib/money'
 import { formatPeriod } from '../lib/period'
+import { canCollect } from '../sections'
 import { strings } from '../strings.tr'
+import { CollectDialog } from './CollectDialog'
 import { ConfirmDialog } from './ConfirmDialog'
 import { EndJobDialog } from './EndJobDialog'
+import { LineStatus } from './LineStatus'
 
 const t = strings.jobs
 const d = strings.jobDialogs
+const c = strings.collections
 
 /** The status is read as text, never by colour alone (spec 0005, Accessibility). */
 export function JobStatusBadge({ status }: { status: JobStatus }) {
   return <span className={`status status-${status.toLowerCase()}`}>{t.statuses[status]}</span>
 }
 
-function LineStatusBadge({ status }: { status: RevenueLineStatus }) {
-  return <span className={`status status-${status.toLowerCase()}`}>{t.lineStatuses[status]}</span>
-}
+const lineName = (line: JobLine) => c.line(formatPeriod(line.period), formatExact(line.amount))
 
-function PlanTable({ job }: { job: JobDetail }) {
+function PlanTable({
+  job,
+  onLine,
+}: {
+  job: JobDetail
+  /** Collects a waiting line or undoes a collected one (spec 0006); absent for a reader or a closed job. */
+  onLine: ((line: JobLine, trigger: HTMLButtonElement) => void) | undefined
+}) {
   return (
     <div className="plan-scroll">
       <table className="plan-table">
@@ -34,16 +45,34 @@ function PlanTable({ job }: { job: JobDetail }) {
               {t.colAmount}
             </th>
             <th scope="col">{t.colStatus}</th>
+            {onLine && <th scope="col">{c.colAction}</th>}
           </tr>
         </thead>
         <tbody>
           {job.lines.map((line) => (
             <tr key={line.id}>
-              <td>{formatPeriod(line.period)}</td>
+              <td>
+                {formatPeriod(line.period)}
+                {line.isRemainder && <div className="row-sub">{c.remainder}</div>}
+              </td>
               <td className="num">{formatExact(line.amount)}</td>
               <td>
-                <LineStatusBadge status={line.status} />
+                <LineStatus line={line} />
               </td>
+              {onLine && (
+                <td>
+                  <button
+                    type="button"
+                    className="button-secondary button-tall"
+                    aria-label={(line.status === 'Waiting' ? c.collectLabel : c.undoLabel)(
+                      lineName(line),
+                    )}
+                    onClick={(e) => onLine(line, e.currentTarget)}
+                  >
+                    {line.status === 'Waiting' ? c.collect : c.undo}
+                  </button>
+                </td>
+              )}
             </tr>
           ))}
         </tbody>
@@ -51,7 +80,7 @@ function PlanTable({ job }: { job: JobDetail }) {
           <tr>
             <th scope="row">{t.total}</th>
             <td className="num">{formatExact(job.planTotal)}</td>
-            <td />
+            <td colSpan={onLine ? 2 : 1} />
           </tr>
         </tfoot>
       </table>
@@ -61,13 +90,19 @@ function PlanTable({ job }: { job: JobDetail }) {
 
 /** Which dialog is open, and the button that opened it: it gets focus back on Vazgeç. */
 interface OpenDialog {
-  which: 'end' | 'complete' | 'cancel'
+  which: 'end' | 'complete' | 'cancel' | 'collect' | 'undo'
   trigger: HTMLButtonElement
+  /** The line a collection or its undoing is about. */
+  line?: JobLine
 }
 
-/** The selected job's revenue plan (S-1); the owner's buttons act on an active job only (R-8). */
+/**
+ * The selected job's revenue plan (S-1); the owner's buttons act on an active job only (R-8). The
+ * owner and Finance also collect its lines and undo that (spec 0006, S-6).
+ */
 export function JobPlanPanel({ id, canWrite }: { id: string; canWrite: boolean }) {
   const queryClient = useQueryClient()
+  const mayCollect = canCollect(useMe().role)
   const query = useQuery({ queryKey: jobKeys.detail(id), queryFn: () => getJob(id), staleTime: 0 })
   const title = useRef<HTMLHeadingElement>(null)
   const [dialog, setDialog] = useState<OpenDialog | null>(null)
@@ -94,8 +129,7 @@ export function JobPlanPanel({ id, canWrite }: { id: string; canWrite: boolean }
     dialog?.trigger.focus()
   }
   const save = async (change: Promise<JobDetail>) => {
-    queryClient.setQueryData(jobKeys.detail(id), await change)
-    void queryClient.invalidateQueries({ queryKey: jobKeys.all })
+    storeJob(queryClient, await change)
   }
   // The button that opened the dialog may be gone after the change, so the panel's title takes focus.
   const done = () => {
@@ -116,8 +150,19 @@ export function JobPlanPanel({ id, canWrite }: { id: string; canWrite: boolean }
           t.contract(contractLabel(job)),
         ].join(' · ')}
       </p>
-      <PlanTable job={job} />
+      <PlanTable
+        job={job}
+        onLine={
+          mayCollect && active
+            ? (line, trigger) =>
+                setDialog({ which: line.status === 'Waiting' ? 'collect' : 'undo', trigger, line })
+            : undefined
+        }
+      />
       {job.lines.length === 0 && <p className="panel-text">{t.noLines}</p>}
+      {mayCollect && active && job.lines.some((l) => l.status === 'Collected' || l.isRemainder) && (
+        <p className="chain-foot">{c.splitNote}</p>
+      )}
       {job.status === 'Cancelled' && <p className="chain-foot">{t.cancelledNote}</p>}
       {canWrite && active && (
         <>
@@ -159,6 +204,37 @@ export function JobPlanPanel({ id, canWrite }: { id: string; canWrite: boolean }
         </>
       )}
       {!canWrite && <p className="chain-foot">{t.readOnly}</p>}
+      {dialog?.which === 'collect' && dialog.line && (
+        <CollectDialog
+          line={{
+            jobId: job.id,
+            jobNumber: job.number,
+            jobTitle: job.title,
+            jobVersion: job.version,
+            lineId: dialog.line.id,
+            period: dialog.line.period,
+            amount: dialog.line.amount,
+          }}
+          today={job.today}
+          onCollected={(changed) => {
+            storeJob(queryClient, changed)
+            done()
+          }}
+          onClose={close}
+        />
+      )}
+      {dialog?.which === 'undo' && dialog.line && (
+        <ConfirmDialog
+          title={c.undoTitle}
+          body={c.undoBody(lineName(dialog.line))}
+          submitLabel={c.undoSubmit}
+          dismissLabel={c.dismiss}
+          failed={c.undoFailed}
+          onConfirm={() => save(undoCollection(job.id, dialog.line?.id ?? '', job.version))}
+          onDone={done}
+          onClose={close}
+        />
+      )}
       {dialog?.which === 'end' && (
         <EndJobDialog
           job={job}

@@ -7,6 +7,7 @@ import type { JobRow, JobStatusFilter } from '../api/types'
 import { useMe } from '../auth/AuthProvider'
 import { AppShell } from '../components/AppShell'
 import { JobPlanPanel, JobStatusBadge } from '../components/JobPlanPanel'
+import { JobsTabs } from '../components/JobsTabs'
 import { allocationLabel, contractLabel } from '../lib/allocation'
 import { canWriteJobs } from '../sections'
 import { strings } from '../strings.tr'
@@ -175,7 +176,7 @@ export function JobsPage() {
               />
             )}
           </div>
-          <section className="panel pipeline-side" aria-labelledby="plan-title">
+          <section className="panel pipeline-side pipeline-side-wide" aria-labelledby="plan-title">
             {selectedId ? (
               <JobPlanPanel key={selectedId} id={selectedId} canWrite={canWrite} />
             ) : (
@@ -191,6 +192,7 @@ export function JobsPage() {
 
   return (
     <AppShell title={strings.sections.isler}>
+      <JobsTabs />
       <div className="page-head">
         <h1 className="page-title">
           {query.isSuccess && !none ? t.headSummary(query.data.summary.activeCount) : t.headTitle}

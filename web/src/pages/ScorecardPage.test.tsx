@@ -98,3 +98,46 @@ test('AC-7/S-3: a session that cannot be renewed returns to sign-in with the exp
   )
   expect(router.state.location.pathname).toBe('/giris')
 })
+
+test('0006 AC-3, AC-4/S-8: actuals and overdue lines, each with its planned month and days', async () => {
+  const item = (jobTitle: string, period: string, amount: string, daysOverdue: number) => ({
+    jobTitle,
+    period,
+    amount,
+    daysOverdue,
+  })
+  server.use(
+    http.get('*/api/scorecard', () =>
+      HttpResponse.json({
+        ...emptyScorecard,
+        quarterActual: '414000.50',
+        monthIncome: '99000.50',
+        monthNet: '99000.50',
+        overdue: '66000.00',
+        overdueCount: 3,
+        lastSixMonths: emptyScorecard.lastSixMonths.map((m) =>
+          m.period === '2026-12' ? { ...m, actual: '99000.50' } : m,
+        ),
+        overdueItems: [
+          item('Barkod Entegrasyonu', '2026-10', '60000.00', 55),
+          // A split and undone line leaves two rows of one job and month.
+          item('Saha Veri Toplama', '2026-11', '3000.00', 25),
+          item('Saha Veri Toplama', '2026-11', '3000.00', 25),
+        ],
+      }),
+    ),
+  )
+  signedInAs('Viewer')
+  renderApp('/')
+
+  expect(await screen.findByText('— → ₺414.000,50')).toBeInTheDocument()
+  expect(screen.getByText('gelir ₺99.000,50 · gider ₺0')).toBeInTheDocument()
+  expect(screen.getByText('3 kalem')).toBeInTheDocument()
+  expect(screen.getByRole('row', { name: 'ARALIK — ₺99.000,50' })).toBeInTheDocument()
+  const overdue = within(screen.getByRole('region', { name: 'GECİKEN TAHSİLATLAR' }))
+  expect(overdue.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+    'Barkod EntegrasyonuEkim 2026 · 55 gün₺60.000',
+    'Saha Veri ToplamaKasım 2026 · 25 gün₺3.000',
+    'Saha Veri ToplamaKasım 2026 · 25 gün₺3.000',
+  ])
+})

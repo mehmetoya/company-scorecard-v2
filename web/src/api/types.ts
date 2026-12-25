@@ -178,6 +178,13 @@ export interface JobLine {
   period: string
   amount: Money
   status: RevenueLineStatus
+  /** Spec 0006: 0 unless the line waits in an active job and its month has passed (BR-5). */
+  daysOverdue: number
+  collectedOn: string | null
+  collectedByName: string | null
+  note: string | null
+  /** What was left over when its line was partly collected (BR-13). */
+  isRemainder: boolean
 }
 
 export interface JobDetail extends JobRow {
@@ -189,6 +196,8 @@ export interface JobDetail extends JobRow {
   /** A cancelled job's waiting lines are not in it. */
   planTotal: Money
   version: number
+  /** The organization's day, YYYY-MM-DD. */
+  today: string
   lines: JobLine[]
 }
 
@@ -210,4 +219,32 @@ export interface PlanLine {
   id: string | null
   period: string
   amount: string
+}
+
+// Spec 0006: collections.
+export type CollectionView = 'overdue' | 'thisMonth' | 'upcoming' | 'collected'
+
+/** A revenue line with its job; `jobVersion` is what a change of it sends back. */
+export interface CollectionItem extends Omit<JobLine, 'id'> {
+  jobId: string
+  jobNumber: string
+  jobTitle: string
+  customerTitle: string
+  jobVersion: number
+  lineId: string
+}
+
+export interface CollectionList {
+  /** The organization's day, YYYY-MM-DD. */
+  today: string
+  total: Money
+  count: number
+  items: CollectionItem[]
+}
+
+export interface CollectionInput {
+  version: number
+  collectedOn: string
+  amount: Money
+  note: string | null
 }

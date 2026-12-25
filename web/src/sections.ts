@@ -34,6 +34,11 @@ export function canWriteJobs(role: Role): boolean {
   return role === 'Owner'
 }
 
+/** Spec 0006, R-1: who marks a line collected and undoes it (Sales reads only). */
+export function canCollect(role: Role): boolean {
+  return role === 'Owner' || role === 'Finance'
+}
+
 export function sectionsFor(role: Role): Section[] {
   return sections.filter((s) => s.roles.includes(role))
 }

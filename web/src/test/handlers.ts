@@ -1,7 +1,9 @@
 import { HttpResponse, http } from 'msw'
 import type {
+  CollectionItem,
   Customer,
   JobDetail,
+  JobLine,
   JobRow,
   Me,
   OpenableQuote,
@@ -193,6 +195,21 @@ export function sampleQuotes(): QuoteDetail[] {
 // Spec 0005: jobs and revenue plans.
 const MONTH = '2026-12'
 
+// Spec 0006: a line nothing has been collected of yet, on the server's fixed day.
+export const TODAY = '2026-12-25'
+const waiting = {
+  status: 'Waiting' as const,
+  daysOverdue: 0,
+  collectedOn: null,
+  collectedByName: null,
+  note: null,
+  isRemainder: false,
+}
+const daysOverdue = (period: string) => {
+  const [year = 0, month = 0] = period.split('-').map(Number)
+  return Math.max(0, (Date.parse(TODAY) - Date.UTC(year, month, 0)) / 86_400_000)
+}
+
 /** The plan the server would make; the default is the whole amount in the current month (R-2). */
 function planLines(plan: RevenuePlanInput | undefined, amount: string): JobDetail['lines'] {
   const first = plan?.firstMonth ?? MONTH
@@ -210,7 +227,7 @@ function planLines(plan: RevenuePlanInput | undefined, amount: string): JobDetai
     id: `line-${period}`,
     period,
     amount: fromKurus(amounts[i] ?? 0n),
-    status: 'Waiting',
+    ...waiting,
   }))
 }
 
@@ -246,6 +263,7 @@ function newJob(
     status: 'Active',
     planTotal: planTotal({ status: 'Active', lines }),
     version: 1,
+    today: TODAY,
     lines,
   }
 }
@@ -366,9 +384,10 @@ async function changeJob(
   id: unknown,
   name: string,
   change: (job: JobDetail, body: Record<string, unknown>) => Response | undefined,
+  roles: Role[] = ['Owner'],
 ) {
   if (!authorized(request)) return unauthorized()
-  if (backend.signedIn?.role !== 'Owner') return forbidden()
+  if (!backend.signedIn || !roles.includes(backend.signedIn.role)) return forbidden()
   const body = (await request.json()) as Record<string, unknown>
   backend.calls.push(`${name} ${JSON.stringify(body)}`)
   const job = backend.jobs.find((j) => j.id === id)
@@ -768,9 +787,9 @@ export const handlers = [
   http.put('*/api/jobs/:id/plan', ({ request, params }) =>
     changeJob(request, params.id, 'plan', (job, body) => {
       const added = (body.lines as PlanLine[]).map((line, i) => ({
+        ...waiting,
         ...line,
         id: line.id ?? `line-new-${i}`,
-        status: 'Waiting' as const,
       }))
       job.lines = [...job.lines.filter((l) => l.status === 'Collected'), ...added].sort((a, b) =>
         a.period.localeCompare(b.period),
@@ -802,6 +821,112 @@ export const handlers = [
       return undefined
     }),
   ),
+  // Spec 0006: collections.
+  http.get('*/api/collections', ({ request }) => {
+    if (!authorized(request)) return unauthorized()
+    const view = new URL(request.url).searchParams.get('view') ?? 'overdue'
+    backend.calls.push(`collections ${view}`)
+    const items = backend.jobs
+      .flatMap((job) => job.lines.map((line) => collectionItem(job, line)))
+      .filter((line) => {
+        if (view === 'collected') return line.status === 'Collected'
+        const job = backend.jobs.find((j) => j.id === line.jobId)
+        if (line.status !== 'Waiting' || job?.status !== 'Active') return false
+        if (view === 'overdue') return line.period < MONTH
+        return view === 'thisMonth' ? line.period === MONTH : line.period > MONTH
+      })
+      .sort((a, b) => a.period.localeCompare(b.period))
+    const total = fromKurus(items.reduce((sum, line) => sum + toKurus(line.amount), 0n))
+    return HttpResponse.json({ today: TODAY, view, total, count: items.length, items })
+  }),
+  http.post('*/api/jobs/:id/lines/:lineId/collect', ({ request, params }) =>
+    changeJob(
+      request,
+      params.id,
+      'collect',
+      (job, body) => {
+        const line = job.lines.find((l) => l.id === params.lineId)
+        if (!line) return notFound()
+        const rest = toKurus(line.amount) - toKurus(body.amount as string)
+        const at = job.lines.indexOf(line)
+        const collected = {
+          ...line,
+          amount: body.amount as string,
+          status: 'Collected' as const,
+          daysOverdue: 0,
+          collectedOn: body.collectedOn as string,
+          collectedByName: backend.signedIn?.displayName ?? null,
+          note: body.note as string | null,
+        }
+        const remainder = { ...line, id: `${line.id}-rest`, amount: fromKurus(rest) }
+        job.lines = job.lines.toSpliced(
+          at,
+          1,
+          collected,
+          ...(rest > 0n ? [{ ...remainder, isRemainder: true }] : []),
+        )
+        return undefined
+      },
+      ['Owner', 'Finance'],
+    ),
+  ),
+  http.post('*/api/jobs/:id/lines/:lineId/undo-collection', ({ request, params }) =>
+    changeJob(
+      request,
+      params.id,
+      'undo',
+      (job) => {
+        job.lines = job.lines.map((line) =>
+          line.id === params.lineId
+            ? {
+                ...line,
+                ...waiting,
+                isRemainder: line.isRemainder,
+                daysOverdue: daysOverdue(line.period),
+              }
+            : line,
+        )
+        return undefined
+      },
+      ['Owner', 'Finance'],
+    ),
+  ),
 ]
+
+function collectionItem(job: JobDetail, { id, ...line }: JobLine): CollectionItem {
+  return {
+    ...line,
+    lineId: id,
+    jobId: job.id,
+    jobNumber: job.number,
+    jobTitle: job.title,
+    customerTitle: job.customerTitle,
+    jobVersion: job.version,
+  }
+}
+
+/** Spec 0006: jobs whose plans have overdue lines, as the S-1 and S-6 screens show them. */
+export function overdueJobs(): JobDetail[] {
+  const source = (title: string, customerTitle: string) => ({
+    title,
+    customerTitle,
+    customerId: 'c-1',
+    quoteId: null,
+    quoteNumber: null,
+  })
+  const plan = (firstMonth: string, installments: number) => ({
+    kind: 'Installments' as const,
+    firstMonth,
+    installments,
+    lastMonth: null,
+  })
+  return [
+    newJob(source('Barkod Entegrasyonu', 'Atlas Tekstil'), 6, '60000.00', plan('2026-10', 1)),
+    newJob(source('Saha Veri Toplama', 'Meridyen Tarım'), 5, '20000.00', plan('2026-11', 2)),
+  ].map((job) => ({
+    ...job,
+    lines: job.lines.map((line) => ({ ...line, daysOverdue: daysOverdue(line.period) })),
+  }))
+}
 
 backend.reset()
