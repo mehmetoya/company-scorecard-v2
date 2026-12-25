@@ -5,11 +5,16 @@ using Scorecard.Infrastructure.Persistence;
 
 namespace Scorecard.Infrastructure.ReadModels;
 
+/// <summary>Read through the tenant filter only; the open quotes are never cached (docs/architecture.md).</summary>
 internal sealed class ScorecardReadModel(ScorecardDbContext db) : IScorecardReadModel
 {
-    // Sources without a table yet stay empty; their specs replace these.
-    public async Task<ScorecardSources> GetSourcesAsync(Period first, Period last, CancellationToken cancellationToken) =>
-        new(await TargetsAsync(first, last, cancellationToken).ConfigureAwait(false), [], [], [], []);
+    // No job, revenue line or expense tables yet; their specs replace the empty lists.
+    public async Task<ScorecardSources> GetSourcesAsync(Period first, Period last, CancellationToken cancellationToken)
+    {
+        var targets = await TargetsAsync(first, last, cancellationToken).ConfigureAwait(false);
+        var openQuotes = await db.Quotes.AsNoTracking().WhereOpen().CurrentAmounts().ToListAsync(cancellationToken).ConfigureAwait(false);
+        return new ScorecardSources(targets, [], [], openQuotes, []);
+    }
 
     /// <summary>Month targets only: the quarter typed by hand never reaches the scorecard (BR-7, spec 0007 R-3).</summary>
     private async Task<IReadOnlyList<AmountInPeriod>> TargetsAsync(Period first, Period last, CancellationToken cancellationToken) =>

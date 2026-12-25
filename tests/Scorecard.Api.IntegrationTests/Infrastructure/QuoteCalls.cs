@@ -14,7 +14,13 @@ internal sealed record PipelineSummaryDto(int OpenCount, string OpenTotal);
 
 internal sealed record ResponsibleDto(Guid Id, string Name);
 
-internal sealed record PipelineDto(PipelineSummaryDto Summary, IReadOnlyList<QuoteRowDto> Items, IReadOnlyList<ResponsibleDto> Responsibles);
+internal sealed record LossReasonCountDto(string Reason, int Count);
+
+internal sealed record WinRateDto(int Won, int Lost, int Abandoned, int Decided, int? Percent, IReadOnlyList<LossReasonCountDto> LossReasons);
+
+internal sealed record AssigneeDto(Guid Id, string Name, string Role);
+
+internal sealed record PipelineDto(PipelineSummaryDto Summary, WinRateDto WinRate, IReadOnlyList<QuoteRowDto> Items, IReadOnlyList<ResponsibleDto> Responsibles);
 
 internal sealed record RevisionDto(int Number, string Amount, DateOnly ValidUntil, string? ScopeNote, DateTimeOffset CreatedAt, DateTimeOffset? SentAt);
 
@@ -59,6 +65,23 @@ internal static class QuoteCalls
     {
         var draft = await client.DraftAsync(api, amount, validDays);
         return await (await client.SendAsync(draft.Id, draft.Version)).ReadQuoteAsync();
+    }
+
+    /// <summary>A quote that was sent and then closed with the given outcome.</summary>
+    public static async Task<QuoteDto> ClosedAsync(this HttpClient client, ApiFactory api, string outcome, string? lossReason = null)
+    {
+        var sent = await client.SentAsync(api);
+        return await (await client.CloseAsync(sent.Id, sent.Version, outcome, lossReason)).ReadQuoteAsync();
+    }
+
+    public static async Task<IReadOnlyList<AssigneeDto>> AssigneesAsync(this HttpClient client) =>
+        (await client.GetFromJsonAsync<List<AssigneeDto>>("/api/quotes/assignees", Json, Ct))!;
+
+    /// <summary>The scorecard's open pipeline: total and count (spec 0004 R-3).</summary>
+    public static async Task<(string Total, int Count)> OpenPipelineAsync(this HttpClient client)
+    {
+        using var scorecard = JsonDocument.Parse(await client.GetStringAsync("/api/scorecard", Ct));
+        return (scorecard.RootElement.GetProperty("openPipeline").GetString()!, scorecard.RootElement.GetProperty("openQuoteCount").GetInt32());
     }
 
     public static Task<HttpResponseMessage> PostCustomerAsync(this HttpClient client, string? title, string? contactName = null, string? email = null, string? phone = null) =>
