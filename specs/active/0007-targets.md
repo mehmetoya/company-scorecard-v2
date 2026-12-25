@@ -1,6 +1,6 @@
 # Spec 0007 — Hedef: aylık, çeyrek ve yıl
 
-- Status: Draft
+- Status: Approved
 - Mode: lite
 - Plan: `specs/plans/0007-plan.md`
 - Self-critique: done
