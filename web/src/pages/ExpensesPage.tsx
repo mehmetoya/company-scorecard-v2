@@ -3,6 +3,7 @@ import { useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { ApiError, SessionExpiredError } from '../api/client'
 import { deleteExpense, expenseKeys, getCategories, getExpenses } from '../api/expenses'
+import { shownData } from '../api/shownData'
 import type { ExpenseList, ExpenseRow } from '../api/types'
 import { AppShell } from '../components/AppShell'
 import { ConfirmDialog } from '../components/ConfirmDialog'
@@ -136,7 +137,8 @@ export function ExpensesPage() {
   })
   // Another category keeps the old rows until its own arrive; another month must not (its name,
   // total and dates would describe the wrong one).
-  const data = query.data?.month === month ? query.data : undefined
+  const shown = shownData(query)
+  const data = shown?.month === month ? shown : undefined
 
   let body
   if (!data && !query.isError) {
@@ -145,7 +147,8 @@ export function ExpensesPage() {
         {t.loading}
       </p>
     )
-  } else if (!data || query.isError) {
+    // A failed re-read keeps the list it had; a 403 is an answer and takes it away.
+  } else if (!data) {
     body =
       query.error instanceof SessionExpiredError ? null : (
         <Failed
@@ -225,7 +228,7 @@ export function ExpensesPage() {
         {notice}
       </p>
       {body}
-      {deleting && (
+      {data && deleting && (
         <ConfirmDialog
           title={t.deleteTitle}
           body={t.deleteBody(
@@ -236,16 +239,10 @@ export function ExpensesPage() {
           submitLabel={t.deleteTitle}
           dismissLabel={t.dismiss}
           failed={t.deleteFailed}
+          missing={t.gone}
           danger
           onConfirm={async () => {
-            try {
-              await deleteExpense(deleting.id, deleting.version)
-            } catch (error) {
-              // The dialog shows the text of a 409 only; someone else's delete is as much a conflict.
-              throw error instanceof ApiError && error.status === 404
-                ? new ApiError(409, error.code, error.traceId, t.gone)
-                : error
-            }
+            await deleteExpense(deleting.id, deleting.version)
           }}
           onDone={() => {
             setDeleting(null)

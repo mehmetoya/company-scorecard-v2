@@ -232,3 +232,35 @@ test('S-1: while another month is on its way, nothing of the old month stands un
     await screen.findByRole('heading', { name: 'Giderler — Ocak 2027, ₺0' }),
   ).toBeInTheDocument()
 })
+
+// docs/conventions.md, Known traps (shownData): a fault keeps what is on screen, an answer does not.
+async function readAgain(status: number) {
+  const app = await openList()
+  let reads = 0
+  server.use(
+    http.get('*/api/expenses', () => {
+      reads += 1
+      return HttpResponse.json({ status, traceId: TRACE_ID }, { status })
+    }),
+  )
+  act(() => onlineManager.setOnline(false))
+  act(() => onlineManager.setOnline(true))
+  await vi.waitFor(() => expect(reads).toBeGreaterThan(0))
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+  return app
+}
+
+test('a list that cannot be read again for now stays on screen', async () => {
+  await readAgain(500)
+
+  expect(screen.getByRole('table', { name: 'Aralık 2026 giderleri' })).toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+})
+
+test('AC-6: once the role is gone, so are the expenses and their total', async () => {
+  await readAgain(403)
+
+  expect(screen.getByRole('alert')).toHaveTextContent('Giderler yüklenemedi')
+  expect(screen.queryByRole('table')).not.toBeInTheDocument()
+  expect(screen.getByRole('heading', { level: 1, name: 'Giderler' })).toBeInTheDocument()
+})

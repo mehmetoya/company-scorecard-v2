@@ -9,6 +9,7 @@ import {
   getExpense,
   updateExpense,
 } from '../api/expenses'
+import { shownData } from '../api/shownData'
 import type { ExpenseCategory, ExpenseDetail, ExpenseRecurrence } from '../api/types'
 import { AppShell } from '../components/AppShell'
 import { CategoryDialog } from '../components/CategoryDialog'
@@ -299,9 +300,10 @@ export function ExpenseFormPage() {
     staleTime: 0,
     gcTime: 0,
   })
-  const found = expense.data ?? null
+  const offered = shownData(categories)
+  const found = shownData(expense) ?? null
   // Only what is missing stops the page: a failed re-read must not take the open form away.
-  const failed = (!categories.data && categories.error) || (!found && expense.error)
+  const failed = (!offered && categories.error) || (!found && expense.error)
 
   let body
   if (failed) {
@@ -315,14 +317,14 @@ export function ExpenseFormPage() {
           </Link>
         </div>
       )
-  } else if (!categories.data || (id !== undefined && !found)) {
+  } else if (!offered || (id !== undefined && !found)) {
     body = (
       <p role="status" className="small muted">
         {t.loading}
       </p>
     )
   } else {
-    body = <ExpenseForm expense={found} categories={categories.data} listMonth={listMonth} />
+    body = <ExpenseForm expense={found} categories={offered} listMonth={listMonth} />
   }
 
   return (

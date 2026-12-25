@@ -281,3 +281,19 @@ test('AC-2: a last month picked for a monthly expense is not sent once it is one
     'expense-create {"date":"2026-12-15","categoryId":"cat-2","amount":"18000.00","description":null,"recurrence":"None","lastMonth":null}',
   )
 })
+
+// docs/conventions.md, Known traps (shownData): a 403 or 404 is the server's answer, not a fault.
+test.each([
+  [403, 'Gider formu yüklenemedi.'],
+  [404, 'Gider bulunamadı.'],
+])('AC-6: a %i for the open expense takes the form away', async (status, message) => {
+  await openForm('/giderler/e-2/duzenle')
+  server.use(http.get('*/api/expenses/:id', () => HttpResponse.json({ status }, { status })))
+
+  act(() => onlineManager.setOnline(false))
+  act(() => onlineManager.setOnline(true))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(message)
+  expect(screen.queryByLabelText('Tarih')).not.toBeInTheDocument()
+  expect(screen.queryByText('Fuar standı · Pazarlama')).not.toBeInTheDocument()
+})
