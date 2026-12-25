@@ -51,6 +51,16 @@ export function formatInstantDate(isoInstant: string): string {
   })
 }
 
+/** An instant as the organization's day and time: "26.12.2026 14:30". */
+export function formatInstantDateTime(isoInstant: string): string {
+  const time = new Date(isoInstant).toLocaleTimeString('tr-TR', {
+    timeZone: 'Europe/Istanbul',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+  return `${formatInstantDate(isoInstant)} ${time}`
+}
+
 /**
  * What the user typed as a whole-lira amount: "450.000" or "450 000" → "450000".
  * A comma means kuruş, which quotes do not take (spec 0003, R-2).

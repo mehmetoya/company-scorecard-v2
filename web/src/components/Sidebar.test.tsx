@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react'
 import { renderApp, signedInAs } from '../test/renderApp'
 
-test('AC-6/R-9, spec 0003 AC-7: the owner sees seven items; Karne, Teklif Hattı and Müşteriler are links, the rest passive', async () => {
+test('AC-6/R-9, spec 0003 AC-7: the owner sees seven items; Karne, Teklif Hattı, Müşteriler and Ayarlar are links, the rest passive', async () => {
   signedInAs('Owner')
   renderApp('/')
 
@@ -16,7 +16,7 @@ test('AC-6/R-9, spec 0003 AC-7: the owner sees seven items; Karne, Teklif Hattı
     'İşler ve Gelir yakında',
     'Giderler yakında',
     'Hedefler yakında',
-    'Ayarlar yakında',
+    'Ayarlar',
   ])
   expect(within(nav).getByRole('link', { name: 'Karne' })).toHaveAttribute('aria-current', 'page')
   expect(within(nav).getByRole('link', { name: 'Teklif Hattı' })).toHaveAttribute(
@@ -27,7 +27,9 @@ test('AC-6/R-9, spec 0003 AC-7: the owner sees seven items; Karne, Teklif Hattı
     'href',
     '/musteriler',
   )
-  for (const name of ['İşler ve Gelir', 'Giderler', 'Hedefler', 'Ayarlar']) {
+  // Spec 0010: Ayarlar is built.
+  expect(within(nav).getByRole('link', { name: 'Ayarlar' })).toHaveAttribute('href', '/ayarlar')
+  for (const name of ['İşler ve Gelir', 'Giderler', 'Hedefler']) {
     const item = within(nav).getByRole('button', { name: `${name} yakında` })
     expect(item).toBeDisabled()
   }

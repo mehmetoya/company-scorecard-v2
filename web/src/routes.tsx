@@ -9,6 +9,8 @@ import { QuoteFormPage } from './pages/QuoteFormPage'
 import { QuotePipelinePage } from './pages/QuotePipelinePage'
 import { RevisionPage } from './pages/RevisionPage'
 import { ScorecardPage } from './pages/ScorecardPage'
+import { SetPasswordPage } from './pages/SetPasswordPage'
+import { UsersPage } from './pages/UsersPage'
 import { canWriteQuotes, sections, type Section } from './sections'
 
 /** Not permitted → S-7; permitted but not built yet → back to the scorecard (R-10). */
@@ -41,13 +43,25 @@ function section(key: Section['key']): Section {
 }
 const quotes = section('teklifler')
 const customers = section('musteriler')
+const settings = section('ayarlar')
 
 export const routes: RouteObject[] = [
   { path: '/giris', element: <LoginPage /> },
+  // Spec 0010: one-time links, the key in the fragment.
+  { path: '/davet', element: <SetPasswordPage /> },
+  { path: '/parola-sifirla', element: <SetPasswordPage /> },
   {
     element: <RequireAuth />,
     children: [
       { index: true, element: <ScorecardPage /> },
+      {
+        path: '/ayarlar',
+        element: (
+          <Allowed section={settings}>
+            <UsersPage />
+          </Allowed>
+        ),
+      },
       {
         path: '/teklifler',
         element: (

@@ -1,0 +1,91 @@
+import { useRef, useState, type FormEvent } from 'react'
+import { ApiError } from '../api/client'
+import type { Role, UserAccount } from '../api/types'
+import { changeUserRole } from '../api/users'
+import { strings } from '../strings.tr'
+import { useModalDialog } from './useModalDialog'
+
+const t = strings.users
+const roles = Object.keys(strings.roles) as Role[]
+
+/** S-7 (spec 0010, R-4). The server keeps the last active Owner; its reason is shown here. */
+export function ChangeRoleDialog({
+  user,
+  onClose,
+  onChanged,
+}: {
+  user: UserAccount
+  onClose: () => void
+  onChanged: (changed: UserAccount) => void
+}) {
+  const select = useRef<HTMLSelectElement>(null)
+  const { dialogProps, dismiss, leave } = useModalDialog(select, onClose)
+  const [role, setRole] = useState<Role>(user.role)
+  const [failure, setFailure] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault()
+    setBusy(true)
+    setFailure(null)
+    try {
+      const changed = await changeUserRole(user.id, role)
+      leave()
+      onChanged(changed)
+    } catch (error) {
+      setFailure((error instanceof ApiError && error.detail) || t.failed)
+      setBusy(false)
+    }
+  }
+
+  return (
+    <dialog
+      {...dialogProps}
+      className="dialog"
+      aria-labelledby="role-title"
+      aria-describedby="role-body"
+    >
+      <form noValidate onSubmit={(e) => void submit(e)} className="dialog-form">
+        <h2 id="role-title" className="dialog-title">
+          {t.roleDialog.title}
+        </h2>
+        <p id="role-body" className="muted small">
+          {t.roleDialog.body(user.displayName, strings.roles[user.role])}
+        </p>
+        {failure && (
+          <div role="alert" id="role-failure" className="alert alert-error">
+            {failure}
+          </div>
+        )}
+        <div className="field">
+          <label htmlFor="new-role">{t.roleDialog.newRole}</label>
+          <select
+            id="new-role"
+            ref={select}
+            value={role}
+            onChange={(e) => setRole(e.target.value as Role)}
+            aria-invalid={failure ? true : undefined}
+            aria-describedby={failure ? 'role-failure' : 'new-role-hint'}
+          >
+            {roles.map((r) => (
+              <option key={r} value={r}>
+                {strings.roles[r]}
+              </option>
+            ))}
+          </select>
+          <span id="new-role-hint" className="small muted">
+            {t.form.roleHints[role]}
+          </span>
+        </div>
+        <div className="actions">
+          <button type="submit" className="button-primary" disabled={busy}>
+            {t.roleDialog.submit}
+          </button>
+          <button type="button" className="button-secondary button-tall" onClick={dismiss}>
+            {t.cancel}
+          </button>
+        </div>
+      </form>
+    </dialog>
+  )
+}

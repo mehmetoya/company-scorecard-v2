@@ -7,6 +7,8 @@ import type {
   QuoteStatus,
   Role,
   ScorecardSummary,
+  UserAccount,
+  UserLink,
 } from '../api/types'
 
 export const PASSWORD = 'dogru-parola'
@@ -58,7 +60,12 @@ export const backend = {
   /** Spec 0003: the organization's customers and quotes (a fresh copy per test). */
   customers: [] as Customer[],
   quotes: [] as QuoteDetail[],
+  /** Spec 0010: the organization's users, and the user each open link's key belongs to. */
+  users: [] as UserAccount[],
+  links: {} as Record<string, string>,
   reset() {
+    this.users = sampleUsers()
+    this.links = {}
     this.customers = sampleCustomers()
     this.quotes = sampleQuotes()
     this.signedIn = null
@@ -85,6 +92,30 @@ const revision = (
   createdAt: sentAt ?? '2026-12-18T07:00:00Z',
   sentAt,
 })
+
+/** Spec 0010: the people above, one waiting invitation and one closed user. */
+export function sampleUsers(): UserAccount[] {
+  const user = (id: string, displayName: string, email: string, role: Role): UserAccount => ({
+    id,
+    displayName,
+    email,
+    role,
+    status: 'Active',
+    linkExpiresAt: null,
+    linkExpired: false,
+  })
+  return [
+    user('u-2', 'Aslı Demir', 'asli@boreas.test', 'Sales'),
+    { ...user('u-6', 'Can Toprak', 'can.toprak@boreas.test', 'Sales'), status: 'Closed' },
+    {
+      ...user('u-5', 'Mert Ilgaz', 'mert@boreas.test', 'Viewer'),
+      status: 'Invited',
+      linkExpiresAt: '2026-12-25T09:00:00Z',
+    },
+    user('u-3', 'Murat Kaya', 'murat@boreas.test', 'Finance'),
+    user('u-1', 'Selim Boreas', 'selim@boreas.test', 'Owner'),
+  ]
+}
 
 export function sampleCustomers(): Customer[] {
   return [
@@ -268,7 +299,126 @@ export const emptyScorecard: ScorecardSummary = {
   expenseBreakdown: [],
 }
 
+// Spec 0010
+const conflict = (code: string, detail: string) =>
+  HttpResponse.json({ status: 409, code, detail, traceId: TRACE_ID }, { status: 409 })
+const lastOwner = (user: UserAccount) =>
+  user.role === 'Owner' &&
+  user.status === 'Active' &&
+  backend.users.filter((u) => u.role === 'Owner' && u.status === 'Active').length === 1
+const lastOwnerAnswer = () =>
+  conflict(
+    'last_owner',
+    'Kurumda en az bir etkin Sahip kalmalı. Önce başka bir kullanıcıya Sahip rolü verin.',
+  )
+/** A new link replaces the user's earlier one. */
+const linkFor = (user: UserAccount): UserLink => {
+  const key = `anahtar-${user.id}-${backend.calls.length}`
+  backend.links = Object.fromEntries(
+    Object.entries(backend.links).filter(([, id]) => id !== user.id),
+  )
+  backend.links[key] = user.id
+  const hours = user.status === 'Invited' ? 7 * 24 : 24
+  const expiresAt = new Date(Date.now() + hours * 3_600_000).toISOString()
+  if (user.status === 'Invited') user.linkExpiresAt = expiresAt
+  return { user, key, expiresAt }
+}
+const linkedUser = (key: string) => backend.users.find((u) => u.id === backend.links[key])
+const linkInvalid = () =>
+  HttpResponse.json(
+    {
+      status: 404,
+      code: 'link_invalid',
+      detail: 'Bağlantı geçersiz ya da süresi dolmuş.',
+      traceId: TRACE_ID,
+    },
+    { status: 404 },
+  )
+const tooMany = () =>
+  HttpResponse.json(
+    { status: 429, code: 'rate_limited', traceId: TRACE_ID },
+    { status: 429, headers: { 'Retry-After': String(backend.retryAfter) } },
+  )
+
+const userHandlers = [
+  http.get('*/api/users', ({ request }) => {
+    if (!authorized(request)) return unauthorized()
+    return backend.signedIn?.role === 'Owner' ? HttpResponse.json(backend.users) : forbidden()
+  }),
+  http.post('*/api/users', async ({ request }) => {
+    if (!authorized(request)) return unauthorized()
+    const body = (await request.json()) as { displayName: string; email: string; role: Role }
+    backend.calls.push(`invite ${JSON.stringify(body)}`)
+    const email = body.email.toLowerCase()
+    // "kuzey.test" stands for an e-mail another organization has.
+    if (email.endsWith('@kuzey.test') || backend.users.some((u) => u.email === email))
+      return conflict('email_unavailable', 'Bu e-posta kullanılamıyor.')
+    const user: UserAccount = {
+      id: `u-${backend.users.length + 10}`,
+      displayName: body.displayName,
+      email,
+      role: body.role,
+      status: 'Invited',
+      linkExpiresAt: null,
+      linkExpired: false,
+    }
+    backend.users.push(user)
+    return HttpResponse.json(linkFor(user), { status: 201 })
+  }),
+  http.put('*/api/users/:id/role', async ({ request, params }) => {
+    if (!authorized(request)) return unauthorized()
+    const { role } = (await request.json()) as { role: Role }
+    backend.calls.push(`role ${String(params.id)} ${role}`)
+    const user = backend.users.find((u) => u.id === params.id)
+    if (!user) return notFound()
+    if (role !== user.role && lastOwner(user)) return lastOwnerAnswer()
+    user.role = role
+    return HttpResponse.json(user)
+  }),
+  http.post('*/api/users/:id/:action', ({ request, params }) => {
+    if (!authorized(request)) return unauthorized()
+    backend.calls.push(`${String(params.action)} ${String(params.id)}`)
+    const user = backend.users.find((u) => u.id === params.id)
+    if (!user) return notFound()
+    if (params.action === 'close') {
+      if (lastOwner(user)) return lastOwnerAnswer()
+      user.status = 'Closed'
+      return HttpResponse.json(user)
+    }
+    if (params.action === 'reopen') {
+      user.status = 'Active'
+      return HttpResponse.json(user)
+    }
+    return HttpResponse.json(linkFor(user))
+  }),
+  http.post('*/api/auth/link', async ({ request }) => {
+    const { key } = (await request.json()) as { key: string }
+    backend.calls.push(`open-link ${key}`)
+    if (backend.retryAfter !== null) return tooMany()
+    const user = linkedUser(key)
+    if (!user) return linkInvalid()
+    return HttpResponse.json({
+      purpose: user.status === 'Invited' ? 'Invitation' : 'PasswordReset',
+      email: user.email,
+      organizationName: 'Boreas Mühendislik A.Ş.',
+      invitedBy: 'Selim Boreas',
+      role: user.role,
+    })
+  }),
+  http.post('*/api/auth/password', async ({ request }) => {
+    const { key, password } = (await request.json()) as { key: string; password: string }
+    backend.calls.push(`set-password ${key} ${password}`)
+    if (backend.retryAfter !== null) return tooMany()
+    const user = linkedUser(key)
+    if (!user) return linkInvalid()
+    backend.links = {}
+    user.status = 'Active'
+    return new HttpResponse(null, { status: 204 })
+  }),
+]
+
 export const handlers = [
+  ...userHandlers,
   http.post('*/api/auth/login', async ({ request }) => {
     backend.calls.push('login')
     const body = (await request.json()) as { email: string; password: string }
