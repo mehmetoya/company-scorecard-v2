@@ -43,6 +43,20 @@ test('AC-3: values come from the API, not from the page', async () => {
   expect(screen.getByRole('heading', { name: 'GİDER DAĞILIMI — OCAK' })).toBeInTheDocument()
 })
 
+test('0004 AC-3/S-5: a viewer reads the open pipeline total and count', async () => {
+  server.use(
+    http.get('*/api/scorecard', () =>
+      HttpResponse.json({ ...emptyScorecard, openPipeline: '1855000.00', openQuoteCount: 4 }),
+    ),
+  )
+  signedInAs('Viewer')
+  renderApp('/')
+
+  const card = (await screen.findByText('AÇIK TEKLİF HATTI')).parentElement
+  expect(within(card as HTMLElement).getByText('₺1.855.000')).toBeInTheDocument()
+  expect(within(card as HTMLElement).getByText('4 açık teklif')).toBeInTheDocument()
+})
+
 test('AC-4/S-5: loading is announced while the scorecard is on its way', async () => {
   server.use(
     http.get('*/api/scorecard', async () => {
