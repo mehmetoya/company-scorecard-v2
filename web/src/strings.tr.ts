@@ -173,10 +173,12 @@ export const strings = {
     newNote:
       'Kaydedince teklif TASLAK olarak açılır ve numarasını alır. Gönderene kadar değiştirebilirsiniz.',
     editTitle: (number: string) => `${number} · taslağı düzenle`,
+    editLoading: 'Taslağı düzenle',
     editNote: 'Taslak müşteriye gitmediği için R0 yerinde değişir; yeni sürüm açılmaz.',
     summary: (count: number) => `Teklif kaydedilmedi: ${count} alan düzeltilmeli.`,
     customer: 'Müşteri',
     customerPlaceholder: 'Müşteri seçin',
+    customersFailed: 'Müşteriler yüklenemedi; sayfayı yenileyin.',
     addCustomer: 'Yeni müşteri ekle',
     title: 'Başlık',
     amount: 'Tutar (₺, KDV hariç)',
