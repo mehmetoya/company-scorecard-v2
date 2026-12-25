@@ -133,13 +133,18 @@ internal sealed class UserLinks(
     /// one would open a colleague's account after either is gone (plan 0010, R-19, R-21). The caller
     /// holds the organization's lock, so no link is being used or created meanwhile.
     /// </summary>
-    internal static Task<int> EndCreatedByAsync(ScorecardDbContext db, Guid tenantId, Guid creatorId, CancellationToken cancellationToken) =>
-        db.Users.Where(u => u.TenantId == tenantId && u.LinkCreatedByUserId == creatorId)
+    internal static Task<int> EndCreatedByAsync(ScorecardDbContext db, Guid tenantId, Guid creatorId, CancellationToken cancellationToken)
+    {
+        // Without a new stamp an Identity write that read the row before would bring the link back.
+        var concurrency = UserAccounts.NewStamp();
+        return db.Users.Where(u => u.TenantId == tenantId && u.LinkCreatedByUserId == creatorId)
             .ExecuteUpdateAsync(
                 s => s.SetProperty(u => u.LinkKeyHash, (string?)null)
                     .SetProperty(u => u.LinkExpiresAt, (DateTimeOffset?)null)
-                    .SetProperty(u => u.LinkCreatedByUserId, (Guid?)null),
+                    .SetProperty(u => u.LinkCreatedByUserId, (Guid?)null)
+                    .SetProperty(u => u.ConcurrencyStamp, concurrency),
                 cancellationToken);
+    }
 
     private static IQueryable<AppUser> Valid(ScorecardDbContext db, string hash, DateTimeOffset now) =>
         db.Users.Where(u => u.LinkKeyHash == hash && u.LinkExpiresAt > now && u.ClosedAt == null);

@@ -140,8 +140,11 @@ internal sealed class UserAccounts(ScorecardDbContext db, ITenantContext caller,
     /// still an active Owner: the access token of a demoted Owner lives up to 15 minutes more and
     /// must not be enough to take the role back (plan 0010, R-3). Being an Owner is not enough either:
     /// after a password reset, a stolen token would turn its last minutes into a link that opens the
-    /// account for good, so the token's session must still be the current one (R-20). The client
-    /// answers a 401 with a refresh, which only a session that still lives survives.
+    /// account for good, so the stamp in the token must still be the user's current one (R-20). The
+    /// stamp changes when all sessions of the user end together (role change, closing, new password),
+    /// not when a single session does: after a sign-out or a detected refresh reuse the token still
+    /// passes here until it expires (B-39). The client answers a 401 with a refresh, which only a
+    /// session that still lives survives.
     /// </summary>
     private async Task<AppError?> LockAsActiveOwnerAsync(CancellationToken cancellationToken)
     {

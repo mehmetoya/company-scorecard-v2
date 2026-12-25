@@ -121,6 +121,24 @@ public sealed class LostAuthorityTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task EndedLink_DoesNotComeBack_WithAStaleIdentityWrite()
+    {
+        // Identity writes every column of the user it read: only the concurrency stamp stops it.
+        var (owner, secondId, second) = await TwoOwnersAsync();
+        var key = await LinkAsync(second, "reset");
+        await using var scope = api.Services.CreateAsyncScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
+        var stale = await users.FindByEmailAsync(Seed.BoreasSales);
+        Assert.NotNull(stale?.LinkKeyHash);
+
+        await TakeAuthorityAsync(owner, secondId, "demote");
+        var written = await users.UpdateAsync(stale);
+
+        Assert.Equal(["ConcurrencyFailure"], written.Errors.Select(e => e.Code));
+        Assert.Equal(HttpStatusCode.NotFound, (await api.OpenLinkAsync(key)).StatusCode);
+    }
+
+    [Fact]
     public async Task LinkInUse_WhenItsCreatorsPasswordIsReset_DoesNotSucceed()
     {
         var (owner, secondId, second) = await TwoOwnersAsync();
