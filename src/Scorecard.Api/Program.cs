@@ -77,7 +77,17 @@ builder.Services.AddProblemDetails(o => o.CustomizeProblemDetails = c =>
 {
     // The support code users see (spec 0001, R-12): the full trace id, nothing internal.
     c.ProblemDetails.Extensions["traceId"] = Activity.Current?.TraceId.ToString() ?? c.HttpContext.TraceIdentifier;
+
+    // A request that could not be read (broken JSON, malformed id) never reaches a handler, so it has
+    // no code of its own (spec 0011, R-6). Field errors keep their shape: errors, no code.
+    if (c.ProblemDetails is { Status: StatusCodes.Status400BadRequest } and not HttpValidationProblemDetails)
+    {
+        c.ProblemDetails.Extensions.TryAdd("code", "bad_request");
+    }
 });
+
+// Off in every environment: Development would otherwise throw and answer 500 (B-21).
+builder.Services.Configure<RouteHandlerOptions>(o => o.ThrowOnBadRequest = false);
 
 builder.Services.AddLoginRateLimit();
 builder.Services.AddHostedService<IdentityCleanupJob>();
