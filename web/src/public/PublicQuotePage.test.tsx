@@ -51,7 +51,7 @@ test('AC-4/S-4/S-5: the customer confirms with a name and gets the record', asyn
   await user.type(screen.getByRole('textbox', { name: 'Ad soyad' }), '  Deniz Örnek {Enter}')
 
   const done = await screen.findByRole('heading', { level: 1, name: 'Teklif onaylandı' })
-  expect(done).toHaveFocus()
+  await waitFor(() => expect(done).toHaveFocus())
   expect(screen.getByText('ONAYLANDI')).toBeInTheDocument()
   expect(
     screen.getByText(
@@ -174,7 +174,7 @@ test.each([
 
     const reason = await screen.findByRole('alert')
     expect(reason).toHaveTextContent(`Onayınız alınmadı. ${title}`)
-    expect(reason).toHaveFocus()
+    await waitFor(() => expect(reason).toHaveFocus())
     expect(await approveButton()).toHaveAttribute('aria-disabled', 'true')
   },
 )
