@@ -22,6 +22,11 @@ test.each([
   // A dot that is not a thousands separator is never dropped: 1.5 is not 15.
   ['1.5', 'cents'],
   ['120000.50', 'cents'],
+  // The same dot rule as the quote amount (spec 0011, B-23).
+  ['0.500', 'notNumber'],
+  ['1.00.000', 'notNumber'],
+  ['1.5000', 'notNumber'],
+  ['120.', 'notNumber'],
   ['yüz kırk', 'notNumber'],
   ['12a', 'notNumber'],
   ['-', 'notNumber'],

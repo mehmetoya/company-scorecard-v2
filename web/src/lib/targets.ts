@@ -1,23 +1,27 @@
 // Spec 0007: reading what the user typed, and the live preview of the totals. The saved totals come
 // from the API; this preview works in whole kuruş (BigInt), so no JavaScript number holds money.
 import type { Money, TargetYear } from '../api/types'
-import { monthName } from './format'
+import { monthName, parseWholeLira } from './format'
 
 export type TargetProblem = 'notNumber' | 'negative' | 'cents' | 'tooLarge'
 
 export type TargetCheck = { ok: true; digits: string | null } | { ok: false; reason: TargetProblem }
 
-/** "120.000" → "120000", blank → null ("no target"), "0" stays "0". Dots count only as thousands. */
+/**
+ * "120.000" → "120000", blank → null ("no target"), "0" stays "0". The amount itself is read by
+ * parseWholeLira, so a dot means the same here as on a quote; only blank and zero differ.
+ */
 export function parseTarget(input: string): TargetCheck {
-  const text = input.replace(/\s/g, '')
-  if (text === '') return { ok: true, digits: null }
-  if (/^-\d[\d.,]*$/.test(text)) return { ok: false, reason: 'negative' }
-  if (/^(\d+|\d{1,3}(\.\d{3})+)$/.test(text)) {
-    const digits = text.replace(/\./g, '').replace(/^0+(?=\d)/, '')
-    return digits.length > 12 ? { ok: false, reason: 'tooLarge' } : { ok: true, digits }
-  }
-  if (/^\d[\d.]*[.,]\d*$/.test(text)) return { ok: false, reason: 'cents' }
-  return { ok: false, reason: 'notNumber' }
+  if (/^-\d[\d.,]*$/.test(input.replace(/\s/g, ''))) return { ok: false, reason: 'negative' }
+  const amount = parseWholeLira(input)
+  if (amount.ok)
+    return amount.digits.length > 12
+      ? { ok: false, reason: 'tooLarge' }
+      : { ok: true, digits: amount.digits }
+  if (amount.reason === 'required') return { ok: true, digits: null }
+  // Negative amounts are refused above, so zero is the only amount left that a quote refuses.
+  if (amount.reason === 'notPositive') return { ok: true, digits: '0' }
+  return { ok: false, reason: amount.reason }
 }
 
 export interface QuarterFigures {
