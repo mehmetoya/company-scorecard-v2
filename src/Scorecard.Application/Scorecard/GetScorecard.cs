@@ -70,7 +70,7 @@ public sealed class GetScorecardQueryHandler(ICurrentOrganization currentOrganiz
             month.ToString(),
             quarterTarget,
             quarterActual,
-            Money.Sum(sources.OpenQuotes.Select(q => q.Amount)),
+            Money.Sum(sources.OpenQuotes),
             sources.OpenQuotes.Count,
             monthIncome,
             monthExpense,

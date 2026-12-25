@@ -29,6 +29,11 @@ export function canWriteQuotes(role: Role): boolean {
   return role === 'Owner' || role === 'Sales'
 }
 
+/** Spec 0004, R-4: only the Owner hands a quote over. */
+export function canAssignQuotes(role: Role): boolean {
+  return role === 'Owner'
+}
+
 /** Spec 0005, R-8: only the owner opens jobs and changes plans; Sales and Finance read. */
 export function canWriteJobs(role: Role): boolean {
   return role === 'Owner'

@@ -36,6 +36,13 @@ internal static class QuoteEndpoints
             })
             .WithTenancy(Tenancy.TenantImplicit);
 
+        quotes.MapGet("/assignees", async (IMediator mediator, HttpContext http, CancellationToken ct) =>
+            {
+                http.Response.Headers.CacheControl = "no-store";
+                return (await mediator.Send(new ListAssigneesQuery(), ct)).ToHttp();
+            })
+            .WithTenancy(Tenancy.TenantImplicit);
+
         quotes.MapPost("", async (QuoteBody body, IMediator mediator, CancellationToken ct) =>
                 (await mediator.Send(new CreateQuoteCommand(body.CustomerId, body.Title, body.Amount, body.ValidUntil, body.ScopeNote), ct))
                 .ToHttp(qd => Results.Created($"/api/quotes/{qd.Id}", qd)))

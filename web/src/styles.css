@@ -909,6 +909,67 @@ body {
   width: 18px;
   height: 18px;
 }
+/* Win rate and assignee dialog (spec 0004) */
+.win-rate {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.win-rate .hero-label,
+.win-rate .hero-detail,
+.win-rate-none,
+.alert-text {
+  margin: 0;
+}
+.win-rate .hero-label {
+  font-weight: 400;
+}
+.win-rate .hero-detail {
+  line-height: 1.5;
+}
+.win-rate-figure {
+  flex: 1 1 300px;
+}
+.win-rate-reasons {
+  flex: 2 1 480px;
+  min-width: 0;
+}
+.win-rate-value {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+.win-rate-none {
+  font-size: 14px;
+}
+.reason-counts {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 12px;
+}
+.reason-counts > div {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.reason-counts dt {
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.reason-counts dd {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+}
+.field-hint {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.alert-text {
+  margin-bottom: 8px;
+}
 @media (max-width: 767px) {
   .pipeline-list,
   .pipeline-side,
