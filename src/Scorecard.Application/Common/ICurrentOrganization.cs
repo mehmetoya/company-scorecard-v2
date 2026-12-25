@@ -1,3 +1,4 @@
+using Scorecard.Domain.Common;
 using Scorecard.Domain.Organizations;
 
 namespace Scorecard.Application.Common;
@@ -11,6 +12,8 @@ public interface ICurrentOrganization
 /// <summary>"Now" as the organization sees it: the instant, its calendar day and year in the organization's time zone.</summary>
 public sealed record OrganizationNow(DateTimeOffset Instant, DateOnly Today, TimeZoneInfo TimeZone)
 {
+    public Period Month => new(Today.Year, Today.Month);
+
     public static OrganizationNow Of(TimeProvider clock, TimeZoneInfo timeZone)
     {
         ArgumentNullException.ThrowIfNull(clock);

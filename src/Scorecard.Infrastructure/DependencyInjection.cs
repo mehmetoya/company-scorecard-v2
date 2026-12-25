@@ -6,6 +6,7 @@ using Microsoft.Extensions.Options;
 using Scorecard.Application.Common;
 using Scorecard.Application.Customers;
 using Scorecard.Application.Identity;
+using Scorecard.Application.Jobs;
 using Scorecard.Application.Quotes;
 using Scorecard.Application.Scorecard;
 using Scorecard.Infrastructure.Identity;
@@ -47,6 +48,12 @@ public static class DependencyInjection
         services.AddScoped<IQuoteNumbers, QuoteNumbers>();
         services.AddScoped<ICustomerStore, CustomerStore>();
         services.AddScoped<IQuoteStore, QuoteStore>();
+
+        // Spec 0005: jobs and revenue plans.
+        services.AddScoped<IJobNumbers, JobNumbers>();
+        services.AddScoped<IJobStore, JobStore>();
+        services.AddScoped<IOpenEndedPlans, OpenEndedPlans>();
+        services.AddScoped<IWonQuoteJobs, WonQuoteJobs>();
         return services;
     }
 }

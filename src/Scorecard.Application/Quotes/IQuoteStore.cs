@@ -19,6 +19,9 @@ public sealed record QuoteListItem(
     Guid Id, string Number, int Revision, string Title, Guid CustomerId, string CustomerTitle, Guid ResponsibleUserId,
     Money Amount, DateOnly ValidUntil, QuoteStatus Status, LossReason? LossReason, DateTimeOffset CreatedAt, DateTimeOffset? FirstSentAt, uint Version);
 
+/// <summary>The job a won quote opened (spec 0005, R-2).</summary>
+public sealed record QuoteJob(Guid Id, string Number);
+
 /// <summary>
 /// Quotes of the caller's organization only (tenant filter). <c>visibleTo</c> narrows to one
 /// responsible user (Sales, R-7); a quote outside it is "not found", exactly like a missing one.
@@ -37,6 +40,9 @@ public interface IQuoteStore
 
     /// <summary>The customer's title, or null when the organization has no such customer.</summary>
     Task<string?> CustomerTitleAsync(Guid customerId, CancellationToken cancellationToken);
+
+    /// <summary>The job opened from the quote, if there is one.</summary>
+    Task<QuoteJob?> JobOfAsync(Guid quoteId, CancellationToken cancellationToken);
 
     void Add(Quote quote);
 

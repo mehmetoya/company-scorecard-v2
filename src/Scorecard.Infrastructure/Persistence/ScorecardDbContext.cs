@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Scorecard.Application.Common;
 using Scorecard.Domain.Common;
 using Scorecard.Domain.Customers;
+using Scorecard.Domain.Jobs;
 using Scorecard.Domain.Organizations;
 using Scorecard.Domain.Quotes;
 using Scorecard.Infrastructure.Identity;
@@ -36,11 +37,21 @@ public sealed class ScorecardDbContext(DbContextOptions<ScorecardDbContext> opti
 
     public DbSet<QuoteSequence> QuoteSequences => Set<QuoteSequence>();
 
+    public DbSet<Job> Jobs => Set<Job>();
+
+    public DbSet<RevenueLine> RevenueLines => Set<RevenueLine>();
+
+    public DbSet<JobSequence> JobSequences => Set<JobSequence>();
+
     /// <summary>Append-only (BR-10): the migration's trigger refuses UPDATE, DELETE and TRUNCATE.</summary>
     public DbSet<EventLogEntry> EventLog => Set<EventLogEntry>();
 
     private static readonly Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<Money, decimal> MoneyConverter =
         new(m => m.Amount, d => new Money(d));
+
+    /// <summary>A month is stored as its first day, so it sorts and compares in SQL.</summary>
+    private static readonly Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<Period, DateOnly> PeriodConverter =
+        new(p => new DateOnly(p.Year, p.Month, 1), d => new Period(d.Year, d.Month));
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -144,10 +155,57 @@ public sealed class ScorecardDbContext(DbContextOptions<ScorecardDbContext> opti
             e.HasKey(x => x.Id);
             e.Property(x => x.EntityType).HasMaxLength(32).IsRequired();
             e.Property(x => x.EventType).HasMaxLength(64).IsRequired();
-            e.Property(x => x.Before).HasMaxLength(256);
-            e.Property(x => x.After).HasMaxLength(256);
+
+            // Unbounded: a plan of 60 lines is logged whole (plan 0005, R-10).
+            e.Property(x => x.Before);
+            e.Property(x => x.After);
             e.HasIndex(x => new { x.TenantId, x.EntityId });
         });
+
+        // Spec 0005: jobs and revenue plans.
+        builder.Entity<Job>(e =>
+        {
+            e.HasKey(j => j.Id);
+            e.Property(j => j.Number).HasMaxLength(16).IsRequired();
+            e.Property(j => j.Title).HasMaxLength(Job.TitleMaxLength).IsRequired();
+            e.Property(j => j.SearchText).HasMaxLength(Job.TitleMaxLength + 32).IsRequired();
+            e.Property(j => j.ContractAmount).HasConversion(MoneyConverter).HasPrecision(18, 2);
+            e.Property(j => j.Allocation).HasConversion<string>().HasMaxLength(16);
+            e.Property(j => j.Status).HasConversion<string>().HasMaxLength(16);
+            e.Property(j => j.FirstMonth).HasConversion(PeriodConverter);
+            e.Property(j => j.PlannedThrough).HasConversion(PeriodConverter);
+            e.Property(j => j.EndMonth).HasConversion(PeriodConverter);
+            e.Property(j => j.Version).IsRowVersion();
+            e.HasOne<Customer>().WithMany().HasForeignKey(j => j.CustomerId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Quote>().WithMany().HasForeignKey(j => j.QuoteId).OnDelete(DeleteBehavior.Restrict);
+
+            // Cascade only so that a line taken out of the plan is deleted; jobs themselves never are.
+            e.HasMany(j => j.Lines).WithOne().HasForeignKey(l => l.JobId).OnDelete(DeleteBehavior.Cascade);
+            e.Navigation(j => j.Lines).HasField("lines").UsePropertyAccessMode(PropertyAccessMode.Field);
+            e.Ignore(j => j.IsActive);
+            e.Ignore(j => j.IsOpenEnded);
+            e.Ignore(j => j.PlanTotal);
+
+            // BR-11: a number is given once per organization; R-2: a quote opens one job.
+            e.HasIndex(j => new { j.TenantId, j.Number }).IsUnique();
+            e.HasIndex(j => new { j.TenantId, j.Sequence }).IsUnique();
+            e.HasIndex(j => new { j.TenantId, j.QuoteId }).IsUnique().HasDatabaseName(JobStore.OneJobPerQuoteIndex);
+            e.HasIndex(j => new { j.TenantId, j.Status });
+        });
+
+        builder.Entity<RevenueLine>(e =>
+        {
+            e.HasKey(l => l.Id);
+            e.Property(l => l.Id).ValueGeneratedNever();
+            e.Property(l => l.Period).HasConversion(PeriodConverter);
+            e.Property(l => l.Amount).HasConversion(MoneyConverter).HasPrecision(18, 2);
+            e.Property(l => l.Status).HasConversion<string>().HasMaxLength(16);
+            e.Ignore(l => l.IsWaiting);
+            e.ToTable(t => t.HasCheckConstraint("ck_revenue_lines_amount_positive", "amount > 0"));
+            e.HasIndex(l => new { l.TenantId, l.Status, l.Period });
+        });
+
+        builder.Entity<JobSequence>(e => e.HasKey(s => s.TenantId));
 
         foreach (var entityType in builder.Model.GetEntityTypes().Where(t => typeof(ITenantOwned).IsAssignableFrom(t.ClrType)))
         {
