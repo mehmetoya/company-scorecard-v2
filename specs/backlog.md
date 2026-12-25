@@ -16,19 +16,19 @@ fix-2 lands here with `Deferred by: auto`). Nothing lands here without that deci
 -->
 
 - **B-1** — Gerçekleşme esası: tahakkuk (hak ediş) esası kurum parametresi olsun mu? — Source: bootstrap 2026-12-20 — Severity: Info
-  — Recommendation: v1 nakit esasıyla sabit; pilot geri bildirimiyle karar ver — Deferred by: human, 2026-12-20, pilot verisi yok
+  — Recommendation: v1 nakit esasıyla sabit; pilot geri bildirimiyle karar ver — Deferred by: human, 2026-12-20, pilot verisi yok — Karar notu: `specs/kararlar.md`
 - **B-2** — Ay kapanışı kilidi: geçmiş ay kilitlensin mi? v1 serbest + EventLog (BR-14) — Source: bootstrap 2026-12-20 — Severity: Info
-  — Recommendation: pilotun 4 haftasından sonra düzeltme sıklığına bakarak karar ver — Deferred by: human, 2026-12-20, pilot belirleyecek
+  — Recommendation: pilotun 4 haftasından sonra düzeltme sıklığına bakarak karar ver — Deferred by: human, 2026-12-20, pilot belirleyecek — Karar notu: `specs/kararlar.md`
 - **B-3** — Ek hedef metrikleri (yeni iş sayısı, marj, tahsilat oranı) — Source: bootstrap 2026-12-20 — Severity: Info
-  — Recommendation: v1 yalnız tahsil edilen gelir; v2 planlamasında ele al — Deferred by: human, 2026-12-20, v1 kapsamı dışı
+  — Recommendation: v1 yalnız tahsil edilen gelir; v2 planlamasında ele al — Deferred by: human, 2026-12-20, v1 kapsamı dışı — Karar notu: `specs/kararlar.md`
 - **B-4** — KDV dahil/brüt gösterim tercihi kurum parametresi olsun mu? — Source: bootstrap 2026-12-20 — Severity: Info
-  — Recommendation: v1 KDV hariç sabit (BR-9) — Deferred by: human, 2026-12-20, pilot talebi yoksa gerek yok
+  — Recommendation: v1 KDV hariç sabit (BR-9) — Deferred by: human, 2026-12-20, pilot talebi yoksa gerek yok — Karar notu: `specs/kararlar.md`
 - **B-5** — Fiyatlama modeli (kurum başı sabit mi, kullanıcı başı mı) — Source: bootstrap 2026-12-20 — Severity: Info
-  — Recommendation: satış kararı; koda etkisi yok — Deferred by: human, 2026-12-20, ürün dışı karar
+  — Recommendation: satış kararı; koda etkisi yok — Deferred by: human, 2026-12-20, ürün dışı karar — Karar notu: `specs/kararlar.md`
 - **B-6** — Public onayın hukuki değeri: sözleşme şartlarına bağlanması için hukuk görüşü — Source: bootstrap 2026-12-20 — Severity: Info
-  — Recommendation: v1'de BR-16 metni; pilot öncesi hukuk görüşü al — Deferred by: human, 2026-12-20, hukuk + satış kararı
+  — Recommendation: v1'de BR-16 metni; pilot öncesi hukuk görüşü al — Deferred by: human, 2026-12-20, hukuk + satış kararı — Karar notu: `specs/kararlar.md`
 - **B-7** — Rate limit eşikleri ve token ömrünün kalibrasyonu (`docs/security.md` başlangıç değerleri) — Source: bootstrap 2026-12-20 — Severity: Info
-  — Recommendation: pilotta 429 oranını izle, meşru müşteri kesiliyorsa gevşet — Deferred by: human, 2026-12-20, pilot verisi gerekli
+  — Recommendation: pilotta 429 oranını izle, meşru müşteri kesiliyorsa gevşet — Deferred by: human, 2026-12-20, pilot verisi gerekli — Karar notu: `specs/kararlar.md`
 - **B-46** — TLS'i ters vekil sonlandırırsa uygulama isteği http sanır (`X-Forwarded-Proto` okunmuyor) ve `Strict-Transport-Security` başlığını yazmaz — Source: B-13 düzeltmesi, 2026-12-26 (src/Scorecard.Api/Program.cs `UseHsts`, src/Scorecard.Api/Http/ReverseProxy.cs) — Severity: Low
   — Recommendation: dağıtım seçilince HSTS'yi vekilde yaz ya da aynı güvenilir listeyle `XForwardedProto`'yu da aç — Deferred by: Mehmet Oya, 2026-12-26, kalıcı talimatla; B-13'ün kapsamı yalnız istemci adresiydi, yenileme çerezi `Secure` kalıyor
 - **B-47** — Tam sayfa formlarda ve giriş sayfasında kaydetme sürerken düğme `disabled` olur; istek başarısız olursa klavye odağı `body`'ye düşer (pencerelerdeki hali B-25 ile kapandı) — Source: B-25 düzeltmesi, 2026-12-26 (web/src/pages/QuoteFormPage.tsx, RevisionPage.tsx, JobFormPage.tsx, PlanEditPage.tsx, ExpenseFormPage.tsx, CustomersPage.tsx, TargetsPage.tsx, SetPasswordPage.tsx, LoginPage.tsx; web/src/components/CollectDialog.tsx odağı kendisi geri verir) — Severity: Low
