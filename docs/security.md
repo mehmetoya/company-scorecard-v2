@@ -70,7 +70,8 @@
   Public uçlarda istek gövdesi en çok 16 KB'dir (sabit, yapılandırılmaz); aşımda 413 döner, fazlası okunmaz.
   Public sınırlar `PublicQuotes:` yapılandırmasındadır (B-7). Bağlantı sayaçları yalnız geçerli bir anahtardan sonra artar
   (bilinmeyen anahtar bellek doldurmaz, onu IP sınırı durdurur); doğrulamadan dönen 400 onay denemesi sayılmaz. Sayaçlar
-  process belleğindedir: yeniden başlatınca sıfırlanır, birden çok örnek çalışırsa her örnek ayrı sayar.
+  process belleğindedir; pencere ilk istekle başlar, `Retry-After` kalan süredir. Yeniden başlatınca sıfırlanır, birden çok
+  örnek çalışırsa her örnek ayrı sayar.
 
 - **Güvenlik olayları** EventLog'a: başarısız girişler, yetki ihlali denemeleri, public uç anomalileri (A09). Public uç kısmı henüz yapılmadı (B-34):
   geçersiz bağlantı (404 `link_invalid`) ve sınır aşımı (429) olay yazmaz.

@@ -41,9 +41,8 @@ public static class PublicQuotesModule
         return services.Configure<RateLimiterOptions>(o => o.AddPolicy(PerIp, http =>
         {
             var limits = http.RequestServices.GetRequiredService<IOptions<PublicQuoteOptions>>().Value;
-            return RateLimitPartition.GetFixedWindowLimiter(
-                PublicQuoteHttp.ClientIp(http),
-                _ => new FixedWindowRateLimiterOptions { PermitLimit = limits.IpPermitLimit, Window = limits.IpWindow, QueueLimit = 0 });
+            var clock = http.RequestServices.GetRequiredService<TimeProvider>();
+            return RateLimitPartition.Get<string>(PublicQuoteHttp.ClientIp(http), _ => new WindowLimiter(limits.IpPermitLimit, limits.IpWindow, clock));
         }));
     }
 

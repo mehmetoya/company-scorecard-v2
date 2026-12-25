@@ -58,6 +58,45 @@ public sealed class PublicQuoteLimitTests
     }
 
     [Fact]
+    public async Task RetryAfter_IsTheTimeLeft_AndThenItWorksAgain()
+    {
+        await using var ipLimited = await StartAsync(new LimitedApi(ip: 1));
+        await ipLimited.OpenAsync("yok");
+        ipLimited.Clock.Advance(TimeSpan.FromSeconds(14.5));
+        Assert.Equal(46, RetryAfter(await ipLimited.OpenAsync("yok")));
+        ipLimited.Clock.Advance(TimeSpan.FromSeconds(45.5));
+        Assert.Equal(HttpStatusCode.NotFound, (await ipLimited.OpenAsync("yok")).StatusCode);
+
+        await using var api = await StartAsync(new LimitedApi(key: 4, approvals: 1));
+        var (key, _) = await TwoLinksAsync(api);
+        Assert.Equal(HttpStatusCode.Conflict, (await api.ApproveAsync(key, 9)).StatusCode);
+        api.Clock.Advance(TimeSpan.FromMinutes(20));
+        Assert.Equal(40 * 60, RetryAfter(await api.ApproveAsync(key, 9)));
+
+        // A refused call does not start the hour again.
+        api.Clock.Advance(TimeSpan.FromMinutes(40));
+        Assert.Equal(HttpStatusCode.Conflict, (await api.ApproveAsync(key, 9)).StatusCode);
+
+        // Three approvals and one view: the day's four are used, 5 hours after the first.
+        await (await api.OpenAsync(key)).ReadPublicAsync();
+        api.Clock.Advance(TimeSpan.FromHours(4));
+        Assert.Equal(19 * 3600, RetryAfter(await api.OpenAsync(key)));
+        api.Clock.Advance(TimeSpan.FromHours(19));
+        await (await api.OpenAsync(key)).ReadPublicAsync();
+    }
+
+    [Fact]
+    public async Task ParallelRequests_NeverPassTheLimit()
+    {
+        await using var api = await StartAsync(new LimitedApi(ip: 5));
+
+        var answers = await Task.WhenAll(Enumerable.Range(0, 40).Select(_ => api.OpenAsync("yok")));
+
+        Assert.Equal(5, answers.Count(a => a.StatusCode == HttpStatusCode.NotFound));
+        Assert.Equal(35, answers.Count(a => a.StatusCode == HttpStatusCode.TooManyRequests));
+    }
+
+    [Fact]
     public async Task Defaults_AreTheSpecs()
     {
         await using var api = await StartAsync(new ApiFactory());
@@ -88,6 +127,12 @@ public sealed class PublicQuoteLimitTests
             Assert.Equal(HttpStatusCode.NotFound, (await api.OpenAsync(unknown)).StatusCode);
             Assert.Equal(HttpStatusCode.NotFound, (await api.ApproveAsync(unknown)).StatusCode);
         }
+    }
+
+    private static int RetryAfter(HttpResponseMessage response)
+    {
+        Assert.Equal(HttpStatusCode.TooManyRequests, response.StatusCode);
+        return int.Parse(response.Headers.GetValues("Retry-After").Single(), CultureInfo.InvariantCulture);
     }
 
     private static async Task AssertLimitedAsync(HttpResponseMessage response, int windowSeconds)

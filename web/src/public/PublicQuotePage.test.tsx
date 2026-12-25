@@ -218,6 +218,16 @@ test('AC-7/S-8: too many requests counts down on the button, then lets the custo
   expect(await approveButton()).toBeInTheDocument()
 })
 
+test('AC-7/S-8: a daily limit says the wait in hours, on the button too', async () => {
+  backend.publicRetryAfter = 68_400
+  openLink()
+
+  expect(
+    await screen.findByText('Kısa sürede çok fazla deneme yapıldı. 19 saat sonra tekrar deneyin.'),
+  ).toBeInTheDocument()
+  expect(screen.getByRole('button')).toHaveTextContent('Tekrar dene — 19 sa')
+})
+
 test('AC-7/S-8: a limit hit while approving keeps the typed name', async () => {
   vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
   const { user } = openLink()
