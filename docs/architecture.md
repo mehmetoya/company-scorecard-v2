@@ -47,6 +47,12 @@ gösterir, görebildiği ama henüz yapılmamış bölüm karneye yönlendirir.
   yarışırsa kaybeden 409 `quote_changed` ("Teklif bu arada değişti; …") alır, hiçbir şey yazılmaz.
   Revizyon eklemek de teklifin satırını günceller; bu yüzden iki paralel revizyondan yalnız biri
   kaydolur.
+- **Hedefler (spec 0007):** `target_years` kurum ve mali yıl başına bir satırdır, sürümü `xmin`'dir; altında 12
+  `month_targets` ve 4 `quarter_targets` satırı durur (tutar null = hedef yok; satır boşalır, silinmez). Yılın
+  tamamı tek komutla kaydedilir ve yıl satırı her değişiklikte yeniden yazılır; sürüm tutmazsa ya da iki
+  ilk kayıt yarışırsa (benzersiz indeks) kaybeden 409 `targets_changed` alır. Tarihçe ayrı tablo değildir:
+  EventLog'daki `target.changed` olaylarıdır, varlık kimliği ay ya da çeyrek satırının kimliğidir. Karne yalnız
+  `month_targets`'ı okur. Önbellek henüz yoktur; geldiğinde hedef kaydı da ilgili anahtarları düşürür.
 - **Teklif numarası sayacı:** `quote_sequences` (kiracı, yıl) satırı tek koşullu
   `ExecuteUpdate(Last + 1)` ile artar ve yeni değer aynı kısa transaction'da okunur; yılın ilk
   satırı benzersiz indeksle eklenir, çakışan ekleme artırmaya döner. Paralel açılışlar ayrı numara

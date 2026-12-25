@@ -35,6 +35,9 @@
 | Finans | okuma | tahsilat işler | tümü | — | okuma |
 | Görüntüleyici | — | — | — | — | okuma |
 
+- **Hedef:** `/api/targets` (okuma, yazma ve tarihçe) yalnız Sahip'indir. Diğer roller çeyrek hedefini,
+  yüzdesini ve aylık hedefi yalnız karnede görür (spec 0007).
+
 - **Public teklif bağlantısı:** 256-bit rastgele token, DB'de yalnız SHA-256 hash'i; tek teklife bağlı; ömür 21 gün; onaydan sonra salt okunur; görüntüleme ve onay IP + zaman damgasıyla EventLog'a; onay kaydı değiştirilemez (BR-10, BR-16).
 - **Rate limit** (konfigürasyondan, pilotla kalibre edilir; aşımda 429 + `Retry-After`):
 
