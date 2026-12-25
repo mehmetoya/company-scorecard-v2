@@ -1,6 +1,6 @@
 # Spec 0005 — İş ve gelir planı
 
-- Status: Draft
+- Status: Approved
 - Mode: lite
 - Plan: `specs/plans/0005-plan.md`
 - Self-critique: done
