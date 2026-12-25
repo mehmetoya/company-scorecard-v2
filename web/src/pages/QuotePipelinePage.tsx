@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { ApiError, SessionExpiredError } from '../api/client'
 import { getPipeline, getQuote, quoteKeys, sendQuote, type PipelineFilters } from '../api/quotes'
@@ -115,6 +115,12 @@ function ChainPanel({ id, canWrite }: { id: string; canWrite: boolean }) {
   const [closing, setClosing] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  // Spec 0005: winning opened a job. The button that had focus is gone, so the message takes it.
+  const [openedJob, setOpenedJob] = useState<string | null>(null)
+  const openedMessage = useRef<HTMLParagraphElement>(null)
+  useEffect(() => {
+    if (openedJob) openedMessage.current?.focus()
+  }, [openedJob])
 
   if (query.isPending)
     return (
@@ -163,6 +169,19 @@ function ChainPanel({ id, canWrite }: { id: string; canWrite: boolean }) {
       </p>
       {quote.wonAmount && (
         <p className="chain-sub strong">{t.wonAmount(formatMoney(quote.wonAmount))}</p>
+      )}
+      {openedJob && (
+        <p ref={openedMessage} role="status" tabIndex={-1} className="alert alert-info job-opened">
+          {strings.jobs.openedFromQuote(openedJob)}
+        </p>
+      )}
+      {quote.job && (
+        <p className="chain-sub">
+          {strings.jobs.jobOfQuote}{' '}
+          <Link to={`/isler?is=${quote.job.id}`} className="text-link">
+            {strings.jobs.showJob(quote.job.number)}
+          </Link>
+        </p>
       )}
       <RevisionChain quote={quote} />
       {failure && (
@@ -217,6 +236,7 @@ function ChainPanel({ id, canWrite }: { id: string; canWrite: boolean }) {
           }}
           onClosed={(closed) => {
             setClosing(false)
+            setOpenedJob(closed.job?.number ?? null)
             void refresh(closed)
           }}
         />

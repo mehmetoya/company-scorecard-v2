@@ -6,6 +6,9 @@ test.each([
   ['1250000.50', '₺1.250.000,50'],
   ['-42.10', '−₺42,10'],
   ['0.1', '₺0,10'],
+  // Spec 0005, AC-10: instalments carry kuruş.
+  ['33333.33', '₺33.333,33'],
+  ['33333.34', '₺33.333,34'],
 ])('formatMoney(%s) = %s', (input, expected) => {
   expect(formatMoney(input)).toBe(expected)
 })
