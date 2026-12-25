@@ -45,7 +45,8 @@ public sealed record CashProjection(IReadOnlyList<ProjectedMonth> Months, Beyond
         }
 
         var beyond = waiting.Where(w => w.Bounded && w.Period > currentMonth.AddMonths(MonthCount)).ToList();
-        var overdue = waiting.Where(w => w.Period < currentMonth).ToList();
+        // BR-5 has one rule, the scorecard's too; every day of the current month gives the same answer.
+        var overdue = waiting.Where(w => w.Period.DaysPast(currentMonth.LastDay) > 0).ToList();
         return new CashProjection(
             months,
             new BeyondProjection(

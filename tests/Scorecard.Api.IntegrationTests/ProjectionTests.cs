@@ -59,6 +59,39 @@ public sealed class ProjectionTests : IAsyncLifetime
         Assert.Equal(("300.00", "90.25", 2), (projection.TotalIncome, projection.Overdue, projection.OverdueCount));
     }
 
+    /// <summary>The scorecard and the projection read the lines on their own; what is overdue must be one answer.</summary>
+    [Fact]
+    public async Task Overdue_EqualsTheScorecards()
+    {
+        var owner = await api.SignedInClientAsync(Seed.BoreasOwner);
+        await owner.NewJobAsync("1000", api.OpenEnded(-2));
+        await owner.NewJobAsync("50.25", api.OneTime(-1));
+        await owner.NewJobAsync("9000", api.OneTime());
+        await owner.NewJobAsync("800", api.OneTime(1));
+        var split = await owner.NewJobAsync("300", api.OneTime(-3));
+        await owner.CollectedAsync(api, split, "100.50");
+        await owner.CollectedAsync(api, await owner.NewJobAsync("70", api.OneTime(-1)));
+        var cancelled = await owner.NewJobAsync("7000", api.OneTime(-1));
+        Assert.Equal(HttpStatusCode.OK, (await owner.CancelJobAsync(cancelled.Id, cancelled.Version)).StatusCode);
+
+        // October and November of the open-ended job, 50,25 and the 199,50 left of the split line.
+        await BothSayAsync("2249.75", 4);
+
+        // The last day of December changes nothing; the next day December's own lines are overdue too.
+        api.MoveTo(new DateTime(2026, 12, 31, 23, 30, 0));
+        await BothSayAsync("2249.75", 4);
+        api.MoveTo(new DateTime(2027, 1, 1, 0, 30, 0));
+        await BothSayAsync("12249.75", 6);
+
+        async Task BothSayAsync(string amount, int count)
+        {
+            var viewer = await api.SignedInClientAsync(Seed.BoreasViewer);
+            var (projection, scorecard) = (await viewer.ProjectionAsync(), await viewer.ScorecardAsync());
+            Assert.Equal((amount, count), (scorecard.Overdue, scorecard.OverdueCount));
+            Assert.Equal((scorecard.Overdue, scorecard.OverdueCount), (projection.Overdue, projection.OverdueCount));
+        }
+    }
+
     [Fact]
     public async Task OpenEndedJob_FillsTheTwelfthMonth()
     {
