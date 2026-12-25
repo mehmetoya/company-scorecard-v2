@@ -8,6 +8,7 @@ import type {
   QuoteDetail,
   QuoteInput,
   QuoteOutcome,
+  RevenuePlanInput,
   RevisionInput,
   StatusFilter,
 } from './types'
@@ -48,7 +49,9 @@ export const closeQuote = (
   version: number,
   outcome: QuoteOutcome,
   lossReason: LossReason | null,
-) => apiSend<QuoteDetail>('POST', `/api/quotes/${id}/close`, { version, outcome, lossReason })
+  /** Won only; without one the server plans the whole amount in the current month (spec 0005). */
+  plan?: RevenuePlanInput,
+) => apiSend<QuoteDetail>('POST', `/api/quotes/${id}/close`, { version, outcome, lossReason, plan })
 
 export const getCustomers = () => apiGet<Customer[]>('/api/customers')
 
