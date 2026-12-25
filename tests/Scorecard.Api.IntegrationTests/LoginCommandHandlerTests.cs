@@ -5,7 +5,7 @@ namespace Scorecard.Api.IntegrationTests;
 
 /// <summary>
 /// Fast (no Integration trait): runs in test-unit. Spec 0011, AC-5 (B-17): once an attempt is
-/// reserved, a client that hangs up cannot keep it from being closed.
+/// reserved, a client that hangs up cannot keep it from being closed; without one, no password is checked.
 /// </summary>
 public sealed class LoginCommandHandlerTests : IDisposable
 {
@@ -54,14 +54,32 @@ public sealed class LoginCommandHandlerTests : IDisposable
         Assert.Equal(1, throttle.Successes);
     }
 
+    [Fact]
+    public async Task Busy_IsRefusedBeforeThePasswordIsChecked()
+    {
+        // Review round 1, M-1: Busy means no slot was reserved, so there is nothing to try or to close.
+        throttle.State = LockState.Busy;
+        var identity = new FakeIdentity(new AuthenticatedUser(Guid.NewGuid(), Guid.NewGuid(), Role.Owner, "Selim"), hangUp: () => { });
+
+        var result = await Handler(identity).Handle(new LoginCommand("selim@boreas.test", "dogru-parola-1"), request.Token);
+
+        Assert.Equal("login_busy", result.Error?.Code);
+        Assert.Equal(0, identity.Checks);
+        Assert.Equal(0, throttle.Failures);
+        Assert.Equal(0, throttle.Successes);
+    }
+
     private LoginCommandHandler Handler(FakeIdentity identity) =>
         new(identity, new NoTokens(), new NoTokens(), throttle, events, new LoginProtectionOptions());
 
     /// <summary>Hangs up while the password is being checked; like a database, refuses a cancelled token.</summary>
     private sealed class FakeIdentity(AuthenticatedUser? user, Action hangUp) : IIdentityService
     {
+        public int Checks { get; private set; }
+
         public Task<AuthenticatedUser?> FindByCredentialsAsync(string email, string password, CancellationToken cancellationToken)
         {
+            Checks++;
             hangUp();
             cancellationToken.ThrowIfCancellationRequested();
             return Task.FromResult(user);
