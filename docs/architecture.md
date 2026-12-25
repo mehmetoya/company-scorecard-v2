@@ -37,7 +37,8 @@ gösterir, görebildiği ama henüz yapılmamış bölüm karneye yönlendirir.
 - Feature'lar arası çağrı yalnız Application'ın public komut ve sorgularıyla yapılır.
 - `CloseQuote` (KAZANILDI) işi ve gelir planı satırlarını aynı transaction içinde açar. v1'de mesaj kuyruğu yoktur.
 - Tahsilat, gider ve hedef yazan her komut ilgili dönemin önbellek anahtarlarını `ICacheInvalidator` ile düşürür. Teklif hattı önbelleğe alınmaz (tazelik > hız).
-- `web/` yalnız iç API'yi HTTP ile çağırır; tutarla hesap yapmaz.
+- `web/` yalnız iç API'yi HTTP ile çağırır; tutarla hesap yapmaz. İstisna: kaydedilmemiş girişin canlı
+  önizlemesi (`BigInt` kuruş); kayıtlı toplamlar API'den gelir (spec 0007).
 - **EventLog salt-eklemedir:** uygulama yalnız ekler; veritabanında `event_log` tablosundaki
   `UPDATE`, `DELETE` ve `TRUNCATE` bir trigger ile reddedilir ("event_log is append-only"), yani
   uygulama hatası ya da elle yazılan SQL de kaydı değiştiremez. Olay, değişikliği yapan komutla aynı

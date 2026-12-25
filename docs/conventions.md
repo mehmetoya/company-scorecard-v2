@@ -48,7 +48,7 @@ Kesin patch sürümleri walking skeleton'da pinlenir. UI bileşen kütüphanesi 
 
 ## Data rules
 - **Para:** C#'ta `decimal` + `Money` value object; PostgreSQL'de `numeric(18,2)`; kuruş hassasiyeti 2 hane. `double`/`float` ile para yasaktır.
-- **API'de para:** JSON'da string (`"12500.00"`). Frontend tutarla hesap yapmaz; yalnız gösterir ve gönderir. Girişler bin ayracıyla, kuruşsuz varsayılan.
+- **API'de para:** JSON'da string (`"12500.00"`). Frontend tutarla hesap yapmaz; yalnız gösterir ve gönderir. Tek istisna, henüz kaydedilmemiş girişin canlı önizlemesidir: `BigInt` kuruşla yapılır, kayıtlı toplamları API verir (spec 0007). Girişler bin ayracıyla, kuruşsuz varsayılan.
 - **Dağıtım yuvarlaması:** taksit tutarı aşağı yuvarlanır, kalan kuruş son satıra eklenir (BR-12).
 - **Dönem:** `Period` value object, `YYYY-MM`.
 - **Zaman:** anlar UTC `timestamptz`; vade ve tahsilat tarihi `DateOnly`; kurum saat dilimi kurum ayarı (varsayılan `Europe/Istanbul`), GECİKTİ onunla hesaplanır.
