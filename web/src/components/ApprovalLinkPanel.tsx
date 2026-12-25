@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ApiError } from '../api/client'
 import { createApprovalLink, revokeApprovalLink } from '../api/quotes'
 import type { CreatedApprovalLink, QuoteDetail } from '../api/types'
-import { formatInstant, formatInstantDate } from '../lib/format'
+import { formatInstantInText, formatInstantDate } from '../lib/format'
 import { strings } from '../strings.tr'
 import { ApprovalLinkDialog } from './ApprovalLinkDialog'
 
@@ -83,7 +83,7 @@ export function ApprovalLinkPanel({
           </h3>
           <p className="chain-sub">
             {t.activeMeta(
-              formatInstant(link.expiresAt),
+              formatInstantInText(link.expiresAt),
               link.createdByName,
               formatInstantDate(link.createdAt),
             )}

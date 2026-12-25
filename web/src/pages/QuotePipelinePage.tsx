@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { ApiError, SessionExpiredError } from '../api/client'
 import { getPipeline, getQuote, quoteKeys, sendQuote, type PipelineFilters } from '../api/quotes'
+import { shownData } from '../api/shownData'
 import type { Pipeline, QuoteDetail, QuoteRow, StatusFilter } from '../api/types'
 import { useMe } from '../auth/AuthProvider'
 import { AppShell } from '../components/AppShell'
@@ -18,11 +19,12 @@ import { strings } from '../strings.tr'
 
 const t = strings.quotes
 
+// Every error the API writes carries a traceId; without one the server was not reached (spec 0011, S-1).
 function Failed({ traceId, onRetry }: { traceId: string | undefined; onRetry: () => void }) {
   return (
     <div role="alert" className="panel panel-center panel-error">
-      <h2 className="panel-title-sm">{t.errorTitle}</h2>
-      <p className="panel-body">{t.errorBody}</p>
+      <h2 className="panel-title-sm">{traceId ? t.errorTitle : strings.unreachable.title}</h2>
+      <p className="panel-body">{traceId ? t.errorBody : strings.unreachable.body}</p>
       {traceId && (
         <p className="panel-body">
           {t.supportCode} <code className="trace-id">{traceId}</code>
@@ -141,9 +143,9 @@ function ChainPanel({
         {t.chainLoading}
       </p>
     )
-  // A failed re-read keeps the panel: an open dialog may show a customer link only once (spec 0009).
-  if (!query.data) return <p className="panel-text">{strings.quoteForm.notFound}</p>
-  const quote = query.data
+  // A failed refetch keeps the quote it had: an open dialog and what was chosen in it stay.
+  const quote = shownData(query)
+  if (!quote) return <p className="panel-text">{strings.quoteForm.notFound}</p>
   const current = quote.revisions.at(-1)
   const open = quote.status === 'Draft' || quote.status === 'Sent' || quote.status === 'InRevision'
 
@@ -321,6 +323,7 @@ export function QuotePipelinePage() {
     gcTime: 0,
     placeholderData: (previous) => previous,
   })
+  const data = shownData(query)
   const filtered = filters.status !== 'all' || filters.responsible !== '' || filters.search !== ''
 
   let body
@@ -330,7 +333,8 @@ export function QuotePipelinePage() {
         {t.loading}
       </p>
     )
-  } else if (!query.data) {
+    // A failed refetch keeps the list it had, and with it the open chain and its dialogs.
+  } else if (!data) {
     body =
       query.error instanceof SessionExpiredError ? null : (
         <Failed
@@ -338,7 +342,7 @@ export function QuotePipelinePage() {
           onRetry={() => void query.refetch()}
         />
       )
-  } else if (query.data.items.length === 0 && !filtered) {
+  } else if (data.items.length === 0 && !filtered) {
     body = <Empty canWrite={canWrite} />
   } else {
     body = (
@@ -366,7 +370,7 @@ export function QuotePipelinePage() {
                   onChange={(e) => setFilters({ ...filters, responsible: e.target.value })}
                 >
                   <option value="">{t.filterAll}</option>
-                  {query.data.responsibles.map((r) => (
+                  {data.responsibles.map((r) => (
                     <option key={r.id} value={r.id}>
                       {r.name}
                     </option>
@@ -393,11 +397,11 @@ export function QuotePipelinePage() {
         </div>
         <div className="pipeline">
           <div className="pipeline-list">
-            {query.data.items.length === 0 ? (
+            {data.items.length === 0 ? (
               <p className="panel panel-text">{t.noMatch}</p>
             ) : (
               <QuoteTable
-                items={query.data.items}
+                items={data.items}
                 showResponsible={showResponsible}
                 selectedId={selectedId}
                 onSelect={(id) => setParams({ teklif: id })}
@@ -425,8 +429,8 @@ export function QuotePipelinePage() {
 
   return (
     <AppShell title={strings.sections.teklifler}>
-      <Head data={query.isSuccess ? query.data : undefined} />
-      {query.isSuccess && <WinRatePanel rate={query.data.winRate} />}
+      <Head data={data} />
+      {data && <WinRatePanel rate={data.winRate} />}
       {body}
     </AppShell>
   )

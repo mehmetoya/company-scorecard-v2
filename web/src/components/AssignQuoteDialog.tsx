@@ -14,7 +14,7 @@ const t = strings.assignDialog
  * put focus back on its button.
  */
 export function AssignQuoteDialog({
-  quote,
+  quote: opened,
   onClose,
   onAssigned,
 }: {
@@ -22,6 +22,9 @@ export function AssignQuoteDialog({
   onClose: () => void
   onAssigned: (assigned: QuoteDetail) => void
 }) {
+  // As in CloseQuoteDialog: the quote handed over is the one of the opening, with its version; a quote
+  // that was read again meanwhile must end in a 409 (spec 0005, R-9).
+  const [quote] = useState(opened)
   const select = useRef<HTMLSelectElement>(null)
   const { dialogProps, dismiss, leave } = useModalDialog(select, onClose)
   const assignees = useQuery({ queryKey: quoteKeys.assignees, queryFn: getAssignees })

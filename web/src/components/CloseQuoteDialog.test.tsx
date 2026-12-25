@@ -270,3 +270,67 @@ test('spec 0005 AC-9: a quote read again while the dialog is open is not won at 
   expect(backend.calls).toContain('close {"version":1,"outcome":"Won","lossReason":null}')
   expect(quote.status).toBe('InRevision')
 })
+
+test('spec 0005 AC-3/S-4: a changed allocation drops the errors of the one before', async () => {
+  server.use(
+    http.post('*/api/quotes/:id/close', () =>
+      HttpResponse.json(
+        { status: 400, errors: { firstMonth: ['İlk ay en çok 12 ay ileride olabilir.'] } },
+        { status: 400 },
+      ),
+    ),
+  )
+  const { dialog, user } = await openDialog('q-1', 'TKF-2026-001')
+  await user.click(dialog.getByRole('radio', { name: /Kazanıldı/ }))
+  const allocation = dialog.getByLabelText('Gelir planı dağıtımı')
+  await user.selectOptions(allocation, 'Aylık süresiz')
+  await user.click(dialog.getByRole('button', { name: 'Sonuçlandır' }))
+  await waitFor(() => {
+    expect(dialog.getByLabelText('İlk ay')).toHaveAttribute('aria-invalid', 'true')
+  })
+
+  await user.selectOptions(allocation, 'Eşit taksit')
+  expect(dialog.getByLabelText('İlk ay')).not.toHaveAttribute('aria-invalid')
+  expect(dialog.queryByText('İlk ay en çok 12 ay ileride olabilir.')).not.toBeInTheDocument()
+
+  await user.click(dialog.getByRole('button', { name: 'Sonuçlandır' }))
+  const count = dialog.getByLabelText('Taksit sayısı')
+  expect(count).toHaveAttribute('aria-invalid', 'true')
+  await user.type(count, '3')
+  expect(count).not.toHaveAttribute('aria-invalid')
+})
+
+/** Every quote read from now on fails; resolves once the ones a reconnect starts have failed. */
+async function reconnectAndFail() {
+  const refused: string[] = []
+  const refuse = ({ request }: { request: Request }) => {
+    refused.push(new URL(request.url).pathname)
+    return HttpResponse.json({ status: 503 }, { status: 503 })
+  }
+  server.use(http.get('*/api/quotes', refuse), http.get('*/api/quotes/:id', refuse))
+  act(() => onlineManager.setOnline(false))
+  act(() => onlineManager.setOnline(true))
+  await waitFor(() => {
+    expect(refused).toEqual(expect.arrayContaining(['/api/quotes', '/api/quotes/q-1']))
+  })
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+}
+
+test('spec 0005 AC-10/S-4: when the refetches after a reconnect fail, the win dialog keeps its choices', async () => {
+  const { dialog, user } = await openDialog('q-1', 'TKF-2026-001')
+  await user.click(dialog.getByRole('radio', { name: /Kazanıldı/ }))
+  await user.selectOptions(dialog.getByLabelText('Gelir planı dağıtımı'), 'Eşit taksit')
+  await user.type(dialog.getByLabelText('Taksit sayısı'), '3')
+
+  await reconnectAndFail()
+
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  expect(screen.getByRole('dialog', { name: 'Teklifi sonuçlandır' })).toBeInTheDocument()
+  expect(dialog.getByLabelText('Taksit sayısı')).toHaveValue('3')
+  await user.click(dialog.getByRole('button', { name: 'Sonuçlandır' }))
+  await waitFor(() => {
+    expect(backend.calls).toContain(
+      'close {"version":1,"outcome":"Won","lossReason":null,"plan":{"kind":"Installments","firstMonth":"2026-12","installments":3,"lastMonth":null}}',
+    )
+  })
+})

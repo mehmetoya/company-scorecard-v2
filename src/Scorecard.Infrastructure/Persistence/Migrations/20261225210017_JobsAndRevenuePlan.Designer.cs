@@ -12,7 +12,7 @@ using Scorecard.Infrastructure.Persistence;
 namespace Scorecard.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(ScorecardDbContext))]
-    [Migration("20261225202701_JobsAndRevenuePlan")]
+    [Migration("20261225210017_JobsAndRevenuePlan")]
     partial class JobsAndRevenuePlan
     {
         /// <inheritdoc />
@@ -659,6 +659,114 @@ namespace Scorecard.Infrastructure.Persistence.Migrations
                     b.ToTable("quote_revisions", (string)null);
                 });
 
+            modelBuilder.Entity("Scorecard.Domain.Targets.MonthTarget", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal?>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<string>("Period")
+                        .IsRequired()
+                        .HasMaxLength(7)
+                        .HasColumnType("character varying(7)")
+                        .HasColumnName("period");
+
+                    b.Property<Guid>("TargetYearId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("target_year_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_month_targets");
+
+                    b.HasIndex("TargetYearId")
+                        .HasDatabaseName("ix_month_targets_target_year_id");
+
+                    b.HasIndex("TenantId", "Period")
+                        .IsUnique()
+                        .HasDatabaseName("ix_month_targets_tenant_id_period");
+
+                    b.ToTable("month_targets", (string)null);
+                });
+
+            modelBuilder.Entity("Scorecard.Domain.Targets.QuarterTarget", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal?>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<int>("Quarter")
+                        .HasColumnType("integer")
+                        .HasColumnName("quarter");
+
+                    b.Property<Guid>("TargetYearId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("target_year_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_quarter_targets");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_quarter_targets_tenant_id");
+
+                    b.HasIndex("TargetYearId", "Quarter")
+                        .IsUnique()
+                        .HasDatabaseName("ix_quarter_targets_target_year_id_quarter");
+
+                    b.ToTable("quarter_targets", (string)null);
+                });
+
+            modelBuilder.Entity("Scorecard.Domain.Targets.TargetYear", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("FiscalYear")
+                        .HasColumnType("integer")
+                        .HasColumnName("fiscal_year");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_target_years");
+
+                    b.HasIndex("TenantId", "FiscalYear")
+                        .IsUnique()
+                        .HasDatabaseName("ix_target_years_tenant_id_fiscal_year");
+
+                    b.ToTable("target_years", (string)null);
+                });
+
             modelBuilder.Entity("Scorecard.Infrastructure.Identity.AppUser", b =>
                 {
                     b.Property<Guid>("Id")
@@ -772,6 +880,10 @@ namespace Scorecard.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset?>("LockedUntil")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("locked_until");
+
+                    b.Property<int>("PendingCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("pending_count");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -981,6 +1093,26 @@ namespace Scorecard.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_quote_revisions_quotes_quote_id");
                 });
 
+            modelBuilder.Entity("Scorecard.Domain.Targets.MonthTarget", b =>
+                {
+                    b.HasOne("Scorecard.Domain.Targets.TargetYear", null)
+                        .WithMany("months")
+                        .HasForeignKey("TargetYearId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_month_targets_target_years_target_year_id");
+                });
+
+            modelBuilder.Entity("Scorecard.Domain.Targets.QuarterTarget", b =>
+                {
+                    b.HasOne("Scorecard.Domain.Targets.TargetYear", null)
+                        .WithMany("quarters")
+                        .HasForeignKey("TargetYearId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_quarter_targets_target_years_target_year_id");
+                });
+
             modelBuilder.Entity("Scorecard.Domain.Jobs.Job", b =>
                 {
                     b.Navigation("Lines");
@@ -989,6 +1121,13 @@ namespace Scorecard.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Scorecard.Domain.Quotes.Quote", b =>
                 {
                     b.Navigation("Revisions");
+                });
+
+            modelBuilder.Entity("Scorecard.Domain.Targets.TargetYear", b =>
+                {
+                    b.Navigation("months");
+
+                    b.Navigation("quarters");
                 });
 #pragma warning restore 612, 618
         }

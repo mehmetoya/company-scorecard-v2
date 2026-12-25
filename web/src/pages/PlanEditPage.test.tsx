@@ -228,3 +228,37 @@ test('AC-10: when the refetch after a reconnect fails, the open form and what wa
     expect(backend.jobs[0]?.lines[0]?.amount).toBe('33333.32')
   })
 })
+
+// Review round 2, L-1: a failed read is not a fresh one, so the cached job may not open the form.
+test('AC-9: with the job in the cache, the form waits for a read that succeeds', async () => {
+  signedInAs('Owner')
+  const { user } = renderApp('/isler?is=j-4')
+  const link = await screen.findByRole('link', { name: 'Planı düzenle' })
+  let fail = true
+  server.use(
+    http.get('*/api/jobs/:id', () =>
+      fail ? HttpResponse.json({ status: 503 }, { status: 503 }) : undefined,
+    ),
+  )
+
+  await user.click(link)
+  expect(await screen.findByRole('alert')).toHaveTextContent('Gelir planı yüklenemedi.')
+  expect(screen.queryByRole('button', { name: 'Planı kaydet' })).not.toBeInTheDocument()
+
+  fail = false
+  act(() => onlineManager.setOnline(false))
+  act(() => onlineManager.setOnline(true))
+  expect(await screen.findByRole('button', { name: 'Planı kaydet' })).toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+})
+
+test('AC-9: a job that is gone when it is read again takes the open form with it', async () => {
+  await openPlan('j-4', 'İŞ-004 · planı düzenle')
+  server.use(http.get('*/api/jobs/:id', () => HttpResponse.json({ status: 404 }, { status: 404 })))
+
+  act(() => onlineManager.setOnline(false))
+  act(() => onlineManager.setOnline(true))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('İş bulunamadı.')
+  expect(screen.queryByRole('button', { name: 'Planı kaydet' })).not.toBeInTheDocument()
+})

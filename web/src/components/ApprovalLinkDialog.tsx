@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import type { QuoteDetail } from '../api/types'
-import { formatInstant, formatMoney } from '../lib/format'
+import { formatInstantInText, formatMoney } from '../lib/format'
 import { publicQuoteLink } from '../public/publicApi'
 import { strings } from '../strings.tr'
 import { useModalDialog } from './useModalDialog'
@@ -69,7 +69,7 @@ export function ApprovalLinkDialog({
             {message}
           </span>
         </div>
-        <p className="muted small">{t.readyNote(formatInstant(expiresAt))}</p>
+        <p className="muted small">{t.readyNote(formatInstantInText(expiresAt))}</p>
         <div className="actions">
           <button type="button" className="button-secondary button-tall" onClick={dismiss}>
             {t.dismiss}

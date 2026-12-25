@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ApiError, RateLimitedError } from '../api/client'
 import { Brand } from '../components/Brand'
-import { formatDate, formatInstant, formatMoney, waitLong, waitShort } from '../lib/format'
+import { formatDate, formatInstantInText, formatMoney, waitLong, waitShort } from '../lib/format'
 import { strings } from '../strings.tr'
 import { ApproveStep } from './ApproveStep'
 import { approvePublicQuote, openPublicQuote, type PublicQuote } from './publicApi'
@@ -179,7 +179,7 @@ function ApprovedScreen({
   approval: NonNullable<PublicQuote['approval']>
   focus: boolean
 }) {
-  const at = formatInstant(approval.approvedAt)
+  const at = formatInstantInText(approval.approvedAt)
   return (
     <Frame organization={quote.organization}>
       <section className="public-card">
@@ -208,7 +208,7 @@ function ApprovedScreen({
         </dl>
         {quote.scopeNote && <p className="public-note">{quote.scopeNote}</p>}
       </section>
-      <p className="public-sub">{t.recordUntil(formatInstant(quote.linkExpiresAt))}</p>
+      <p className="public-sub">{t.recordUntil(formatInstantInText(quote.linkExpiresAt))}</p>
     </Frame>
   )
 }

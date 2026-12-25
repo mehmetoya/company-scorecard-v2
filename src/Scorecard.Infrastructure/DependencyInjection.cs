@@ -10,6 +10,7 @@ using Scorecard.Application.Jobs;
 using Scorecard.Application.PublicQuotes;
 using Scorecard.Application.Quotes;
 using Scorecard.Application.Scorecard;
+using Scorecard.Application.Targets;
 using Scorecard.Infrastructure.Identity;
 using Scorecard.Infrastructure.Persistence;
 using Scorecard.Infrastructure.ReadModels;
@@ -42,6 +43,7 @@ public static class DependencyInjection
         services.AddSingleton(sp => sp.GetRequiredService<IOptions<LoginProtectionOptions>>().Value);
         services.AddScoped<IRefreshTokenStore, RefreshTokenStore>();
         services.AddScoped<ILoginThrottle, LoginThrottle>();
+        services.AddScoped<IdentityCleanup>();
         services.AddSingleton<ISecurityEvents, SecurityEventLog>();
         services.AddSingleton<IAccessTokenIssuer, AccessTokenIssuer>();
         services.AddScoped<ICurrentOrganization, CurrentOrganization>();
@@ -49,6 +51,8 @@ public static class DependencyInjection
         services.AddScoped<IQuoteNumbers, QuoteNumbers>();
         services.AddScoped<ICustomerStore, CustomerStore>();
         services.AddScoped<IQuoteStore, QuoteStore>();
+        services.AddScoped<ITargetStore, TargetStore>();
+        services.AddScoped<ITargetUsers>(sp => sp.GetRequiredService<UserDirectory>());
 
         // Spec 0005: jobs and revenue plans.
         services.AddScoped<IJobNumbers, JobNumbers>();

@@ -91,6 +91,32 @@ public sealed class JobOpeningTests(ApiFactory api) : IClassFixture<ApiFactory>
         Assert.False(await db.EventLog.AnyAsync(e => e.EntityId == sent.Id && e.EventType == "quote.closed", ct));
     }
 
+    /// <summary>
+    /// VERIFY round 1, L-1: with the real counter. The organization's first job creates the counter's
+    /// row; on the request's own context that save would also close the quote, before its job exists.
+    /// </summary>
+    [Fact]
+    public async Task FirstJobOfOrganization_LineInsertFails_QuoteStaysOpen()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var fresh = new ApiFactory();
+        await fresh.InitializeAsync();
+        await using var db = fresh.Db(DevSeed.BoreasId);
+        Assert.False(await db.JobSequences.AnyAsync(ct));
+        await db.Database.ExecuteSqlAsync($"ALTER TABLE revenue_lines ADD CONSTRAINT refuse_every_line CHECK (false) NOT VALID", ct);
+        var owner = await fresh.SignedInClientAsync(Seed.BoreasOwner);
+        var sent = await owner.SentAsync(fresh);
+
+        var response = await owner.WinAsync(sent);
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        Assert.Equal(1, (await db.JobSequences.SingleAsync(ct)).Last);
+        var after = await owner.QuoteAsync(sent.Id);
+        Assert.Equal(("Sent", sent.Version, null), (after.Status, after.Version, after.WonAmount));
+        Assert.False(await db.Jobs.AnyAsync(ct));
+        Assert.False(await db.EventLog.AnyAsync(e => e.EntityId == sent.Id && e.EventType == "quote.closed", ct));
+    }
+
     [Fact]
     public async Task SecondJobForQuote_Rejected()
     {

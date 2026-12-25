@@ -44,7 +44,8 @@ oturum, iç API çağrısı ve iç ekran kodu yoktur; anahtar adresin `#` parça
   işi, satırları ve olayı ortak DbContext'e ekler; teklifle tek `SaveChanges`'ta yazılırlar. Aktörü
   parametre alır, böylece girişsiz onay da (BR-16) aynı yoldan geçer.
 - Tahsilat, gider ve hedef yazan her komut ilgili dönemin önbellek anahtarlarını `ICacheInvalidator` ile düşürür. Teklif hattı ve karnedeki açık hat toplamı önbelleğe alınmaz (tazelik > hız); ikisi aynı sorgu tanımını (`OpenQuotes`) okur.
-- `web/` API'yi yalnız HTTP ile çağırır; tutarla hesap yapmaz. İç ekranlar `/api/*`, müşteri sayfası yalnız `/public/*` kullanır.
+- `web/` API'yi yalnız HTTP ile çağırır: iç ekranlar `/api/*`, müşteri sayfası yalnız `/public/*`. Tutarla hesap yapmaz.
+  İstisna: kaydedilmemiş girişin canlı önizlemesi (`BigInt` kuruş); kayıtlı toplamlar API'den gelir (spec 0007).
 - **Kiracının bağlantıdan çözülmesi (spec 0009):** public istekte JWT yoktur. `PublicLinkLookup` anahtarın özetini kiracı
   filtresi olmadan arar (kural 4'ün tek izinli kaydı), bulduğu kiracıyı isteğe ait `LinkTenant`'a yazar; `ITenantContext`
   oturumu değil onu kullanır ve rol taşımaz. Sonraki her sorgu olağan kiracı filtresinden geçer. Bağlantı bulunmazsa 404
@@ -62,6 +63,12 @@ oturum, iç API çağrısı ve iç ekran kodu yoktur; anahtar adresin `#` parça
   yarışırsa kaybeden 409 `quote_changed` ("Teklif bu arada değişti; …") alır, hiçbir şey yazılmaz.
   Revizyon eklemek de teklifin satırını günceller; bu yüzden iki paralel revizyondan yalnız biri
   kaydolur.
+- **Hedefler (spec 0007):** `target_years` kurum ve mali yıl başına bir satırdır, sürümü `xmin`'dir; altında 12
+  `month_targets` ve 4 `quarter_targets` satırı durur (tutar null = hedef yok; satır boşalır, silinmez). Yılın
+  tamamı tek komutla kaydedilir ve yıl satırı her değişiklikte yeniden yazılır; sürüm tutmazsa ya da iki
+  ilk kayıt yarışırsa (benzersiz indeks) kaybeden 409 `targets_changed` alır. Tarihçe ayrı tablo değildir:
+  EventLog'daki `target.changed` olaylarıdır, varlık kimliği ay ya da çeyrek satırının kimliğidir. Karne yalnız
+  `month_targets`'ı okur. Önbellek henüz yoktur; geldiğinde hedef kaydı da ilgili anahtarları düşürür.
 - **Teklif numarası sayacı:** `quote_sequences` (kiracı, yıl) satırı tek koşullu
   `ExecuteUpdate(Last + 1)` ile artar ve yeni değer aynı kısa transaction'da okunur; yılın ilk
   satırı benzersiz indeksle eklenir, çakışan ekleme artırmaya döner. Paralel açılışlar ayrı numara
@@ -91,6 +98,7 @@ Mimari testler (ArchUnitNET) bunları `scripts/check` içinde doğrular:
    Tek liste okuması teklif devri içindir (spec 0004): `UserDirectory.AssignableAsync` çağıranın
    kiracısındaki Sahip ve Satış kullanıcılarını, kiracı koşulu açıkça yazılarak okur; kimlik, ad ve
    rol döner, e-posta dönmez.
+   Günlük temizlik (`IdentityCleanup`, spec 0011) satırları yalnız sürelerine göre siler, içeriğini okumaz.
    `LoginThrottleEntry` kiracı taşımaz (var olmayan e-postalar için de tutulur, spec 0002). Mimari
    test bu üç tipi adıyla ayırır.
 5. Bir feature başka bir feature'ın iç tiplerine (handler, entity yapılandırması) referans vermez.

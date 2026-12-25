@@ -1,4 +1,5 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { onlineManager } from '@tanstack/react-query'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import { HttpResponse, http } from 'msw'
 import { backend } from '../test/handlers'
 import { renderApp, signedInAs } from '../test/renderApp'
@@ -155,3 +156,58 @@ test.each(['{Escape}', 'Vazgeç', 'Kaydet'])(
     expect(backend.calls.some((c) => c.startsWith('assign '))).toBe(how === 'Kaydet')
   },
 )
+
+/** Every quote read from now on fails; resolves once the ones a reconnect starts have failed. */
+async function reconnectAndFail() {
+  const refused: string[] = []
+  const refuse = ({ request }: { request: Request }) => {
+    refused.push(new URL(request.url).pathname)
+    return HttpResponse.json({ status: 503 }, { status: 503 })
+  }
+  server.use(http.get('*/api/quotes', refuse), http.get('*/api/quotes/:id', refuse))
+  act(() => onlineManager.setOnline(false))
+  act(() => onlineManager.setOnline(true))
+  await waitFor(() => {
+    expect(refused).toEqual(expect.arrayContaining(['/api/quotes', '/api/quotes/q-1']))
+  })
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+}
+
+test('spec 0005 AC-10: when the refetches after a reconnect fail, the open dialog keeps the chosen person', async () => {
+  const { dialog, select, user } = await openDialog()
+  await user.selectOptions(
+    select,
+    await dialog.findByRole('option', { name: 'Can Toprak (Satış)' }),
+  )
+
+  await reconnectAndFail()
+
+  // The people could not be read again either; the dialog says so itself and keeps its list.
+  expect(dialog.getByRole('alert')).toBeInTheDocument()
+  expect(screen.getAllByRole('alert')).toHaveLength(1)
+  expect(screen.getByRole('dialog', { name: 'Sorumluyu değiştir' })).toBeInTheDocument()
+  expect(select).toHaveDisplayValue('Can Toprak (Satış)')
+})
+
+test('spec 0005 AC-9: a quote read again while the dialog is open is not handed over unseen', async () => {
+  const { dialog, select, user } = await openDialog()
+  await user.selectOptions(
+    select,
+    await dialog.findByRole('option', { name: 'Can Toprak (Satış)' }),
+  )
+  const quote = backend.quotes[0]
+  if (!quote) throw new Error('no quote')
+  quote.version = 2
+  quote.title = 'Değişen teklif'
+
+  act(() => onlineManager.setOnline(false))
+  act(() => onlineManager.setOnline(true))
+  await screen.findByText(/^Değişen teklif · /)
+  await user.click(dialog.getByRole('button', { name: 'Kaydet' }))
+
+  expect(
+    await dialog.findByText('Teklif bu arada değişti; sayfayı yenileyip tekrar deneyin.'),
+  ).toBeInTheDocument()
+  expect(backend.calls).toContain('assign {"version":1,"userId":"u-5"}')
+  expect(quote.responsibleName).toBe('Aslı Demir')
+})

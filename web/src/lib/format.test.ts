@@ -1,4 +1,13 @@
-import { formatInstant, formatMoney, initials, monthName, waitLong, waitShort } from './format'
+import {
+  formatInstantInText,
+  formatMoney,
+  initials,
+  moneyToInput,
+  monthName,
+  parseWholeLira,
+  waitLong,
+  waitShort,
+} from './format'
 
 test.each([
   ['0.00', '₺0'],
@@ -22,10 +31,51 @@ test('initials use Turkish casing', () => {
   expect(initials('ilker şahin')).toBe('İŞ')
 })
 
+test.each([
+  ['120000', '120000'],
+  ['120.000', '120000'],
+  ['1.250.000', '1250000'],
+  ['450 000', '450000'],
+  [' 999 ', '999'],
+  ['007', '7'],
+])('spec 0011 AC-7: the amount "%s" is read as %s', (input, digits) => {
+  expect(parseWholeLira(input)).toEqual({ ok: true, digits })
+})
+
+test.each([
+  ['1.5', 'cents'],
+  ['120000.50', 'cents'],
+  ['1.250.5', 'cents'],
+  ['1.500,50', 'cents'],
+  ['1.00.000', 'notNumber'],
+  ['1.5000', 'notNumber'],
+  ['1200.000', 'notNumber'],
+  ['0.500', 'notNumber'],
+  ['.500', 'notNumber'],
+  ['120.', 'notNumber'],
+  ['1..000', 'notNumber'],
+  ['.', 'notNumber'],
+  ['-1.000', 'notPositive'],
+  ['0', 'notPositive'],
+  ['', 'required'],
+])('spec 0011 AC-7: the amount "%s" is refused (%s)', (input, reason) => {
+  expect(parseWholeLira(input)).toEqual({ ok: false, reason })
+})
+
+test.each(['7.00', '999.00', '1000.00', '120000.00', '1250000.00'])(
+  'spec 0011 AC-7: a saved amount (%s) put back into the field is read as itself',
+  (saved) => {
+    expect(parseWholeLira(moneyToInput(saved))).toEqual({
+      ok: true,
+      digits: saved.replace('.00', ''),
+    })
+  },
+)
+
 test('an instant is shown as the organization’s day and time', () => {
-  expect(formatInstant('2026-12-25T13:05:00Z')).toBe('25.12.2026 16.05')
+  expect(formatInstantInText('2026-12-25T13:05:00Z')).toBe('25.12.2026 16.05')
   // After midnight in Istanbul it is already the next day.
-  expect(formatInstant('2026-12-25T21:30:00Z')).toBe('26.12.2026 00.30')
+  expect(formatInstantInText('2026-12-25T21:30:00Z')).toBe('26.12.2026 00.30')
 })
 
 test.each([
