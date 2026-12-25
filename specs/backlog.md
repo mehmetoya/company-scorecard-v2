@@ -59,8 +59,6 @@ fix-2 lands here with `Deferred by: auto`). Nothing lands here without that deci
   — Recommendation: gösterilecek veri kalmayınca pencere durumunu da sıfırla — Deferred by: Mehmet Oya, 2026-12-26, kalıcı talimatla; geçici bir 403/404 ve ayrıca Kaydet gerekir, kayıt geri alınabilir
 - **B-41** — 1024 px'te aylık tutar yaklaşık 12 milyon lirayı geçince projeksiyon tablosunun "Birikimli net" sütunu kutunun kenarında kesilir; kutu kaydırılınca görünür — Source: spec 0008, VERIFY round 1, I-1 (web/src/components/ProjectionPanel.tsx) — Severity: Info
   — Recommendation: dar ekranda hücre boşluğunu azalt — Deferred by: Mehmet Oya, 2026-12-26, kalıcı talimatla; plan R-14 kutu içinde kaydırmayı seçti
-- **B-44** — `ParallelRequests_NeverPassTheLimit` testi, `WindowLimiter` içindeki `lock (gate)` silinince de yeşil kalıyor; kilitsiz denemede Kestrel üzerinde 12 turun 10'u 20'lik sınırdan 21–23 istek geçirdi — Source: spec 0009, VERIFY round 2, L-1 (tests/Scorecard.Api.IntegrationTests/PublicQuoteLimitTests.cs:89, src/Scorecard.PublicQuotes/WindowLimiter.cs:33) — Severity: Low
-  — Recommendation: `IPublicQuoteLimits.TakeRequest` HTTP olmadan doğrudan sınansın: 20 yeni bağlantı, sınırın 4 katı çağrı, 8 iş parçacığı; tam sınır kadarı geçmeli — Deferred by: Mehmet Oya, 2026-12-26, kalıcı talimatla; Low bulgu tur sınırı doldu, ürün kodu doğru
 - **B-46** — TLS'i ters vekil sonlandırırsa uygulama isteği http sanır (`X-Forwarded-Proto` okunmuyor) ve `Strict-Transport-Security` başlığını yazmaz — Source: B-13 düzeltmesi, 2026-12-26 (src/Scorecard.Api/Program.cs `UseHsts`, src/Scorecard.Api/Http/ReverseProxy.cs) — Severity: Low
   — Recommendation: dağıtım seçilince HSTS'yi vekilde yaz ya da aynı güvenilir listeyle `XForwardedProto`'yu da aç — Deferred by: Mehmet Oya, 2026-12-26, kalıcı talimatla; B-13'ün kapsamı yalnız istemci adresiydi, yenileme çerezi `Secure` kalıyor
 
@@ -73,3 +71,4 @@ fix-2 lands here with `Deferred by: auto`). Nothing lands here without that deci
 - B-28 — kapandı, 2026-12-26: teklif ve revizyon formu sürümü alanlarla aynı kopyadan gönderir, taze okumayla açılır; müşteri listesi hatası alanın altında yazar.
 - B-45 — kapandı, 2026-12-26: bağlantı kendiliğinden bitmez (karar docs/domain.md'de); Sahip, kullanıcı panelinde o kişinin etkin müşteri bağlantılarını görüp tek tek iptal eder, kapatma, rol ve devir pencereleri uyarır.
 - B-42 — kapandı, 2026-12-26: pencere geçen süreyle ölçülür (saat düzeltmesi etkilemez); yeni sayaç boşta görünmez, temizlik onu ilk isteğinden önce silmez.
+- B-44 — kapandı, 2026-12-26: sayaç HTTP olmadan 8 iş parçacığıyla sınanıyor; kilit silinince test 3 koşunun 3'ünde kırıldı, kilit yerinde (ürün kodu değişmedi).

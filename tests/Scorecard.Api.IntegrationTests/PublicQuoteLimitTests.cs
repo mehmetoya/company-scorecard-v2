@@ -3,6 +3,7 @@ using System.Net;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Scorecard.Api.IntegrationTests.Infrastructure;
+using Scorecard.Application.PublicQuotes;
 using Scorecard.PublicQuotes;
 
 namespace Scorecard.Api.IntegrationTests;
@@ -94,6 +95,38 @@ public sealed class PublicQuoteLimitTests
 
         Assert.Equal(5, answers.Count(a => a.StatusCode == HttpStatusCode.NotFound));
         Assert.Equal(35, answers.Count(a => a.StatusCode == HttpStatusCode.TooManyRequests));
+    }
+
+    [Fact]
+    public async Task ParallelCallsOnOneLink_PassExactlyTheLimit()
+    {
+        // B-44: without HTTP in between the calls really meet in the counter, so a lost lock shows.
+        const int limit = 2_000;
+        const int threads = 8;
+        await using var api = await StartAsync(new LimitedApi(key: limit));
+        var limits = api.Services.GetRequiredService<IPublicQuoteLimits>();
+
+        for (var link = 0; link < 20; link++)
+        {
+            var id = Guid.NewGuid();
+            var passed = 0;
+            using var start = new Barrier(threads);
+            var workers = Enumerable.Range(0, threads).Select(_ => new Thread(() =>
+            {
+                start.SignalAndWait();
+                for (var call = 0; call < 4 * limit / threads; call++)
+                {
+                    if (limits.TakeRequest(id) is null)
+                    {
+                        Interlocked.Increment(ref passed);
+                    }
+                }
+            })).ToList();
+            workers.ForEach(t => t.Start());
+            workers.ForEach(t => t.Join());
+
+            Assert.Equal(limit, passed);
+        }
     }
 
     [Fact]
