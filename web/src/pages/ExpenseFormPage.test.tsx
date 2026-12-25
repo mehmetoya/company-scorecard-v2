@@ -1,7 +1,9 @@
 import { onlineManager } from '@tanstack/react-query'
-import { act, fireEvent, screen, within } from '@testing-library/react'
-import { backend } from '../test/handlers'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { HttpResponse, http } from 'msw'
+import { TRACE_ID, backend } from '../test/handlers'
 import { renderApp, signedInAs } from '../test/renderApp'
+import { server } from '../test/server'
 
 const setDate = (date: string) =>
   fireEvent.change(screen.getByLabelText('Tarih'), { target: { value: date } })
@@ -199,4 +201,26 @@ test('AC-8: after a reconnect brought a newer expense, the open form still saves
   ])
   expect(amount).toHaveValue('13.000')
   expect(backend.expenses.find((e) => e.id === 'e-2')?.amount).toBe('12000.00')
+})
+
+// Review round 1, L-1.
+test('a failed read behind the open form leaves the form and what was typed', async () => {
+  const { user } = await openForm('/giderler/e-2/duzenle')
+  const amount = screen.getByLabelText('Tutar (₺, KDV hariç)')
+  await user.clear(amount)
+  await user.type(amount, '13.000')
+  let failures = 0
+  const fail = () => {
+    failures += 1
+    return HttpResponse.json({ status: 500, traceId: TRACE_ID }, { status: 500 })
+  }
+  server.use(http.get('*/api/expenses/:id', fail), http.get('*/api/expense-categories', fail))
+
+  act(() => onlineManager.setOnline(false))
+  act(() => onlineManager.setOnline(true))
+  await waitFor(() => expect(failures).toBeGreaterThan(0))
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  expect(screen.getByLabelText('Tutar (₺, KDV hariç)')).toHaveValue('13.000')
 })

@@ -297,7 +297,8 @@ export function ExpenseFormPage() {
     gcTime: 0,
   })
   const found = expense.data ?? null
-  const failed = categories.error ?? expense.error
+  // Only what is missing stops the page: a failed re-read must not take the open form away.
+  const failed = (!categories.data && categories.error) || (!found && expense.error)
 
   let body
   if (failed) {
