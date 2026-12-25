@@ -59,6 +59,7 @@ public static class DependencyInjection
         // Spec 0008: expenses and the projection.
         services.AddScoped<ExpenseSchedule>();
         services.AddScoped<IExpenseStore, ExpenseStore>();
+        services.AddScoped<IProjectionReadModel, ProjectionReadModel>();
         return services;
     }
 }

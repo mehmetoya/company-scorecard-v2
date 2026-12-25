@@ -12,6 +12,17 @@ internal sealed record ExpenseRowDto(
 
 internal sealed record ExpenseListDto(string Month, string MonthTotal, string ListTotal, IReadOnlyList<ExpenseRowDto> Items);
 
+internal sealed record ExpenseShareDto(string Category, string Amount);
+
+internal sealed record ScorecardExpensesDto(string Month, string MonthIncome, string MonthExpense, string MonthNet, IReadOnlyList<ExpenseShareDto> ExpenseBreakdown);
+
+internal sealed record ProjectionMonthDto(string Period, string Income, string Expense, string OneTimeExpense, string Net, string CumulativeNet);
+
+internal sealed record ProjectionBeyondDto(string Amount, string? FirstMonth, string? LastMonth);
+
+internal sealed record ProjectionDto(
+    IReadOnlyList<ProjectionMonthDto> Months, string TotalIncome, string TotalExpense, string TotalNet, ProjectionBeyondDto Beyond, string Overdue, int OverdueCount);
+
 /// <summary>What the expense form sends; monthly when <see cref="Recurrence"/> says so.</summary>
 internal sealed record ExpenseForm(DateOnly? Date, Guid? CategoryId, string? Amount, string? Description = null, string? Recurrence = "None", string? LastMonth = null);
 
@@ -48,6 +59,12 @@ internal static class ExpenseCalls
 
     public static async Task<ExpenseDto> NewMonthlyAsync(this HttpClient client, string date, string category, string amount, string? lastMonth = null, string? description = null) =>
         await (await client.PostExpenseAsync(new ExpenseForm(DateOnly.Parse(date, System.Globalization.CultureInfo.InvariantCulture), await client.CategoryIdAsync(category), amount, description, "Monthly", lastMonth))).ReadExpenseAsync();
+
+    public static async Task<ScorecardExpensesDto> ScorecardExpensesAsync(this HttpClient client) =>
+        (await client.GetFromJsonAsync<ScorecardExpensesDto>("/api/scorecard", QuoteCalls.Json, Ct))!;
+
+    public static async Task<ProjectionDto> ProjectionAsync(this HttpClient client) =>
+        (await client.GetFromJsonAsync<ProjectionDto>("/api/scorecard/projection", QuoteCalls.Json, Ct))!;
 
     public static ExpenseForm Form(this ExpenseDto e) => new(e.Date, e.CategoryId, e.Amount, e.Description, e.Recurrence, e.LastMonth);
 

@@ -71,4 +71,44 @@ public sealed class ExpenseAccessTests(ApiFactory api) : IClassFixture<ApiFactor
         Assert.Equal(before, (await db.Expenses.CountAsync(Ct), await db.EventLog.CountAsync(Ct)));
         Assert.Equal(own, await boreas.ExpenseAsync(own.Id));
     }
+
+    [Theory]
+    [InlineData(Seed.BoreasSales)]
+    [InlineData(Seed.BoreasViewer)]
+    public async Task SalesAndViewer_SeeScorecardTotals_WithoutDescriptions(string email)
+    {
+        var finance = await api.SignedInClientAsync(Seed.BoreasFinance);
+        await finance.NewExpenseAsync("2026-12-10", "Pazarlama", "12000", "gizli-fuar");
+        await finance.NewExpenseAsync("2027-03-15", "Pazarlama", "15000", "gizli-fuar");
+        var reader = await api.SignedInClientAsync(email);
+
+        var scorecard = await reader.GetStringAsync("/api/scorecard", Ct);
+        var projection = await reader.GetStringAsync("/api/scorecard/projection", Ct);
+
+        Assert.NotEqual("0.00", (await reader.ScorecardExpensesAsync()).MonthExpense);
+        Assert.NotEqual("0.00", (await reader.ProjectionAsync()).TotalExpense);
+        Assert.DoesNotContain("gizli-fuar", scorecard + projection, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task NeighborExpenses_AreNotInListScorecardOrProjection()
+    {
+        // Two organizations of their own database: every total here is one side's alone.
+        await using var own = new ApiFactory();
+        await own.InitializeAsync();
+        var boreas = await own.SignedInClientAsync(Seed.BoreasOwner);
+        var kuzey = await own.SignedInClientAsync(Seed.KuzeyOwner);
+        await kuzey.NewMonthlyAsync("2026-12-01", "Kira", "700");
+        await kuzey.NewJobAsync("900", own.OneTime(1));
+
+        Assert.Equal(("700.00", "8400.00", "900.00"), (await SeenAsync(kuzey)));
+        Assert.Equal(("0.00", "0.00", "0.00"), await SeenAsync(boreas));
+        Assert.Empty((await boreas.ExpensesAsync("2026-12")).Items);
+    }
+
+    private static async Task<(string Month, string Projected, string Income)> SeenAsync(HttpClient client)
+    {
+        var projection = await client.ProjectionAsync();
+        return ((await client.ScorecardExpensesAsync()).MonthExpense, projection.TotalExpense, projection.TotalIncome);
+    }
 }
