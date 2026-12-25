@@ -114,6 +114,11 @@ public sealed class InvitationTests : IAsyncLifetime
     [InlineData("Ad", "yanlis", "Sales", "email")]
     [InlineData("Ad", "a b@boreas.test", "Sales", "email")]
     [InlineData("Ad", "a@boreas.test", null, "role")]
+    // PostgreSQL refuses U+0000 and normalization U+FFFE: they must stop here, not end as a 500.
+    [InlineData("A\0d", "a@boreas.test", "Sales", "displayName")]
+    [InlineData("A\uFFFEd", "a@boreas.test", "Sales", "displayName")]
+    [InlineData("Ad", "a\0@boreas.test", "Sales", "email")]
+    [InlineData("Ad", "a\uFFFE@boreas.test", "Sales", "email")]
     public async Task Invite_RejectsInvalidFields(string? name, string email, string? role, string field)
     {
         var owner = await api.SignedInClientAsync(Seed.BoreasOwner);

@@ -100,6 +100,9 @@ public static class UserRules
     internal static void RoleField<T>(AbstractValidator<T> validator, Func<T, Role?> role) =>
         validator.RuleFor(c => role(c)).Must(r => r is { } value && Enum.IsDefined(value)).WithMessage("Rol seçin.").OverridePropertyName("role");
 
+    /// <summary>PostgreSQL refuses U+0000 and normalization refuses U+FFFE; without this they would answer 500. 0011 has the same rule at sign-in.</summary>
+    internal static bool IsPlainText(string input) => !input.Trim().Any(c => char.IsControl(c) || c == '\uFFFE');
+
     internal static bool LooksLikeEmail(string? input)
     {
         var parts = (input ?? string.Empty).Trim().Split('@');
