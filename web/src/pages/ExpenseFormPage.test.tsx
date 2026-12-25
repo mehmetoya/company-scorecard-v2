@@ -265,3 +265,19 @@ test.each(['0002-01-15', '0202-01-15', '1999-12-31', '2100-01-01'])(
     expect(options[1]).toHaveTextContent('Aralık 2026')
   },
 )
+
+test('AC-2: a last month picked for a monthly expense is not sent once it is one-time again', async () => {
+  const { user } = await openForm()
+  setDate('2026-12-15')
+  await user.selectOptions(screen.getByLabelText('Kategori'), 'Kira')
+  await user.type(screen.getByLabelText('Tutar (₺, KDV hariç)'), '18000')
+  await user.click(screen.getByRole('radio', { name: 'Aylık' }))
+  await user.selectOptions(screen.getByLabelText('Son ay (isteğe bağlı)'), 'Mart 2027')
+  await user.click(screen.getByRole('radio', { name: 'Yok — tek sefer' }))
+  await user.click(screen.getByRole('button', { name: 'Gideri kaydet' }))
+
+  await screen.findByRole('table')
+  expect(backend.calls).toContain(
+    'expense-create {"date":"2026-12-15","categoryId":"cat-2","amount":"18000.00","description":null,"recurrence":"None","lastMonth":null}',
+  )
+})
