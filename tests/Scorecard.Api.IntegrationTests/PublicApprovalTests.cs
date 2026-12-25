@@ -158,7 +158,8 @@ public sealed class PublicApprovalTests(PublicApi api) : IClassFixture<PublicApi
     [Fact]
     public async Task RevokedDuringApproval_IsNotSaved()
     {
-        await using var racing = new RevokingApi();
+        await using var racing = new RacingApi((other, quote, now, ct) =>
+            other.QuoteApprovalLinks.Where(l => l.QuoteId == quote.Id).ExecuteUpdateAsync(u => u.SetProperty(l => l.RevokedAt, now.Instant), ct));
         await racing.InitializeAsync();
         var sales = await racing.SignedInClientAsync(Seed.BoreasSales);
         var quote = await sales.SentAsync(racing);
@@ -173,6 +174,37 @@ public sealed class PublicApprovalTests(PublicApi api) : IClassFixture<PublicApi
         Assert.False(await db.QuoteApprovals.AnyAsync(Ct));
         Assert.False(await db.Jobs.AnyAsync(j => j.QuoteId == quote.Id, Ct));
         Assert.Equal(HttpStatusCode.NotFound, (await racing.OpenAsync(link.Key)).StatusCode);
+    }
+
+    /// <summary>Only the quote's row version stands between these and a won quote nobody should have won.</summary>
+    [Theory]
+    [InlineData("Lost")]
+    [InlineData("InRevision")]
+    public async Task QuoteChangedDuringApproval_IsNotSaved(string change)
+    {
+        await using var racing = new RacingApi(async (other, seen, now, ct) =>
+        {
+            var quote = await other.Quotes.Include(q => q.Revisions).SingleAsync(q => q.Id == seen.Id, ct);
+            Assert.Null(change == "Lost"
+                ? quote.Lose(LossReason.Price, now.Instant)
+                : quote.AddRevision(new Money(90_000m), now.Today.AddDays(30), null, now.Instant, now.Today));
+            return await other.SaveChangesAsync(ct);
+        });
+        await racing.InitializeAsync();
+        var sales = await racing.SignedInClientAsync(Seed.BoreasSales);
+        var quote = await sales.SentAsync(racing);
+        var link = await sales.NewLinkAsync(quote.Id);
+
+        // The company closes or revises the quote after the approval has read it and before it saves.
+        var late = await racing.ApproveAsync(link.Key);
+
+        Assert.Equal((HttpStatusCode.Conflict, "quote_changed"), (late.StatusCode, await late.CodeAsync()));
+        var after = await sales.QuoteAsync(quote.Id);
+        Assert.Equal((change, null), (after.Status, after.WonAmount));
+        await using var db = racing.Db(DevSeed.BoreasId);
+        Assert.False(await db.QuoteApprovals.AnyAsync(Ct));
+        Assert.False(await db.Jobs.AnyAsync(j => j.QuoteId == quote.Id, Ct));
+        Assert.False(await db.EventLog.AnyAsync(e => e.EventType == "quote.approved", Ct));
     }
 
     [Fact]
@@ -259,23 +291,25 @@ public sealed class PublicApprovalTests(PublicApi api) : IClassFixture<PublicApi
         }
     }
 
-    /// <summary>An API where the company revokes the link in the middle of the approval.</summary>
-    private sealed class RevokingApi : PublicApi
+    /// <summary>An API where the company does something else, on its own connection, in the middle of the approval.</summary>
+    private sealed class RacingApi(Func<ScorecardDbContext, Quote, OrganizationNow, CancellationToken, Task<int>> interfere) : PublicApi
     {
         protected override void ConfigureTestServices(IServiceCollection services)
         {
             base.ConfigureTestServices(services);
             services.RemoveAll<IWonQuoteJobs>();
             services.AddScoped<WonQuoteJobs>();
-            services.AddScoped<IWonQuoteJobs>(sp => new RevokeFirst(sp.GetRequiredService<WonQuoteJobs>(), sp.GetRequiredService<DbContextOptions<ScorecardDbContext>>(), sp.GetRequiredService<ITenantContext>()));
+            services.AddScoped<IWonQuoteJobs>(sp => new InterfereFirst(sp.GetRequiredService<WonQuoteJobs>(), sp.GetRequiredService<DbContextOptions<ScorecardDbContext>>(), sp.GetRequiredService<ITenantContext>(), interfere));
         }
 
-        private sealed class RevokeFirst(WonQuoteJobs jobs, DbContextOptions<ScorecardDbContext> options, ITenantContext tenant) : IWonQuoteJobs
+        private sealed class InterfereFirst(
+            WonQuoteJobs jobs, DbContextOptions<ScorecardDbContext> options, ITenantContext tenant,
+            Func<ScorecardDbContext, Quote, OrganizationNow, CancellationToken, Task<int>> interfere) : IWonQuoteJobs
         {
             public async Task<AppError?> AddAsync(Quote quote, RevenuePlanInput? plan, Guid actorUserId, OrganizationNow now, CancellationToken cancellationToken)
             {
                 await using var other = new ScorecardDbContext(options, tenant);
-                Assert.Equal(1, await other.QuoteApprovalLinks.Where(l => l.QuoteId == quote.Id).ExecuteUpdateAsync(u => u.SetProperty(l => l.RevokedAt, now.Instant), cancellationToken));
+                Assert.NotEqual(0, await interfere(other, quote, now, cancellationToken));
                 return await jobs.AddAsync(quote, plan, actorUserId, now, cancellationToken);
             }
         }
