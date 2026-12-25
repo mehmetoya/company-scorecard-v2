@@ -112,9 +112,13 @@ export function CollectionsPage() {
     gcTime: 0,
   })
   const title = useRef<HTMLHeadingElement>(null)
-  const [open, setOpen] = useState<{ line: CollectionItem; trigger: HTMLButtonElement } | null>(
-    null,
-  )
+  const [open, setOpen] = useState<{
+    view: CollectionView
+    line: CollectionItem
+    trigger: HTMLButtonElement
+  } | null>(null)
+  // The Back button changed the filter: the dialog belonged to the other list, so it is closed.
+  if (open && open.view !== view) setOpen(null)
   const [saved, setSaved] = useState<string | null>(null)
 
   let body
@@ -158,7 +162,7 @@ export function CollectionsPage() {
           mayCollect && view !== 'collected'
             ? (line, trigger) => {
                 setSaved(null)
-                setOpen({ line, trigger })
+                setOpen({ view, line, trigger })
               }
             : undefined
         }

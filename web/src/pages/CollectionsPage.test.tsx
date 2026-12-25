@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import { HttpResponse, http } from 'msw'
 import { TRACE_ID, backend, overdueJobs } from '../test/handlers'
 import { renderApp, signedInAs } from '../test/renderApp'
@@ -167,4 +167,23 @@ test('a failed list shows the support code and can be tried again', async () => 
   await waitFor(() => {
     expect(screen.getByRole('heading', { name: 'Geciken satır yok' })).toBeInTheDocument()
   })
+})
+
+test('Back to another filter closes the dialog, and it does not come back with Forward', async () => {
+  signedInAs('Finance')
+  backend.jobs = overdueJobs()
+  const { user, router } = renderApp('/isler/tahsilat')
+  await screen.findByRole('table', { name: 'Geciken satırlar' })
+  await user.click(screen.getByRole('button', { name: 'Bu ay' }))
+  const collect = { name: 'Tahsil edildi: İŞ-005, Aralık 2026, ₺10.000' }
+  await user.click(await screen.findByRole('button', collect))
+  expect(screen.getByRole('dialog')).toBeInTheDocument()
+
+  await act(() => router.navigate(-1))
+  expect(await screen.findByRole('table', { name: 'Geciken satırlar' })).toBeInTheDocument()
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+  await act(() => router.navigate(1))
+  expect(await screen.findByRole('button', collect)).toBeInTheDocument()
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 })
