@@ -89,7 +89,7 @@ export function AssignQuoteDialog({
               className="button-secondary button-tall"
               onClick={() => void assignees.refetch()}
             >
-              {strings.quotes.retry}
+              {strings.loadFailed.retry}
             </button>
           </div>
         )}

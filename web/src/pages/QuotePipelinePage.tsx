@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { ApiError, SessionExpiredError } from '../api/client'
+import { ApiError } from '../api/client'
 import { getPipeline, getQuote, quoteKeys, sendQuote, type PipelineFilters } from '../api/quotes'
 import { shownData } from '../api/shownData'
 import type { Pipeline, QuoteDetail, QuoteRow, StatusFilter } from '../api/types'
@@ -10,6 +10,7 @@ import { AppShell } from '../components/AppShell'
 import { ApprovalLinkPanel } from '../components/ApprovalLinkPanel'
 import { AssignQuoteDialog } from '../components/AssignQuoteDialog'
 import { CloseQuoteDialog } from '../components/CloseQuoteDialog'
+import { LoadFailed } from '../components/LoadFailed'
 import { RevisionChain } from '../components/RevisionChain'
 import { StaleNotice } from '../components/StaleNotice'
 import { StatusBadge } from '../components/StatusBadge'
@@ -19,24 +20,6 @@ import { canAssignQuotes, canWriteQuotes } from '../sections'
 import { strings } from '../strings.tr'
 
 const t = strings.quotes
-
-// Every error the API writes carries a traceId; without one the server was not reached (spec 0011, S-1).
-function Failed({ traceId, onRetry }: { traceId: string | undefined; onRetry: () => void }) {
-  return (
-    <div role="alert" className="panel panel-center panel-error">
-      <h2 className="panel-title-sm">{traceId ? t.errorTitle : strings.unreachable.title}</h2>
-      <p className="panel-body">{traceId ? t.errorBody : strings.unreachable.body}</p>
-      {traceId && (
-        <p className="panel-body">
-          {t.supportCode} <code className="trace-id">{traceId}</code>
-        </p>
-      )}
-      <button type="button" className="button-primary" onClick={onRetry}>
-        {t.retry}
-      </button>
-    </div>
-  )
-}
 
 function Empty({ canWrite }: { canWrite: boolean }) {
   return (
@@ -342,13 +325,9 @@ export function QuotePipelinePage() {
     )
     // A failed refetch keeps the list it had, and with it the open chain and its dialogs.
   } else if (!data) {
-    body =
-      query.error instanceof SessionExpiredError ? null : (
-        <Failed
-          traceId={query.error instanceof ApiError ? query.error.traceId : undefined}
-          onRetry={() => void query.refetch()}
-        />
-      )
+    body = (
+      <LoadFailed title={t.errorTitle} error={query.error} onRetry={() => void query.refetch()} />
+    )
   } else if (data.items.length === 0 && !filtered) {
     body = <Empty canWrite={canWrite} />
   } else {

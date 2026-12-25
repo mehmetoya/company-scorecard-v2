@@ -71,6 +71,11 @@ export const strings = {
     title: 'Sunucuya ulaşılamadı',
     body: 'İnternet bağlantınızı kontrol edip tekrar deneyin. Bağlantınız çalışıyorsa sorun bizdedir; birkaç dakika sonra yeniden deneyin.',
   },
+  loadFailed: {
+    body: 'Bir sorun oluştu. Biraz sonra tekrar deneyin; sürerse destek koduyla bize ulaşın.',
+    supportCode: 'Destek kodu:',
+    retry: 'Tekrar dene',
+  },
   // B-35: the last read failed and the page still shows the one before it.
   stale: {
     list: 'Liste yenilenemedi, gördükleriniz eski olabilir.',
@@ -138,9 +143,6 @@ export const strings = {
       'İlk teklifinizi açtığınızda burada durumu ve yaşıyla görünür. Müşteriyi teklif formundan da ekleyebilirsiniz.',
     noMatch: 'Seçili süzgeçlere ve aramaya uyan teklif yok.',
     errorTitle: 'Teklifler yüklenemedi',
-    errorBody: 'Bir sorun oluştu. Biraz sonra tekrar deneyin; sürerse destek koduyla bize ulaşın.',
-    supportCode: 'Destek kodu:',
-    retry: 'Tekrar dene',
     chainTitle: (number: string) => `${number} — revizyon zinciri`,
     chainMeta: (title: string, customer: string, responsible: string, validUntil: string) =>
       `${title} · ${customer} · sorumlu ${responsible} · geçerlilik ${validUntil}`,
@@ -371,9 +373,6 @@ export const strings = {
     emptyBodyReader: 'Teklif kazanıldığında iş ve gelir planı kendiliğinden açılır.',
     noMatch: 'Seçili süzgece ve aramaya uyan iş yok.',
     errorTitle: 'İşler yüklenemedi',
-    errorBody: 'Bir sorun oluştu. Biraz sonra tekrar deneyin; sürerse destek koduyla bize ulaşın.',
-    supportCode: 'Destek kodu:',
-    retry: 'Tekrar dene',
     selectHint: 'Gelir planını görmek için listeden bir iş seçin.',
     planTitle: (number: string) => `${number} — gelir planı`,
     planCaption: 'Gelir planı satırları',
@@ -510,9 +509,6 @@ export const strings = {
     emptyFilterTitle: 'Bu kategoride gider yok',
     emptyFilterBody: 'Başka bir kategori ya da ay seçin.',
     errorTitle: 'Giderler yüklenemedi',
-    errorBody: 'Bir sorun oluştu. Biraz sonra tekrar deneyin; sürerse destek koduyla bize ulaşın.',
-    supportCode: 'Destek kodu:',
-    retry: 'Tekrar dene',
     deleteTitle: 'Gideri sil',
     deleteBody: (what: string, amount: string, series: boolean) =>
       series
@@ -639,9 +635,6 @@ export const strings = {
     noTarget: 'hedef yok',
     loading: 'Hedefler yükleniyor…',
     errorTitle: 'Hedefler yüklenemedi',
-    errorBody: 'Bir sorun oluştu. Biraz sonra tekrar deneyin; sürerse destek koduyla bize ulaşın.',
-    supportCode: 'Destek kodu:',
-    retry: 'Tekrar dene',
   },
   users: {
     title: 'Kullanıcılar',
@@ -667,7 +660,6 @@ export const strings = {
     noLink: 'Geçerli bağlantı yok',
     loading: 'Kullanıcılar yükleniyor…',
     loadFailed: 'Kullanıcılar yüklenemedi.',
-    support: (id: string) => `Destek kodu: ${id}`,
     retry: 'Tekrar dene',
     noMatch: 'Seçili duruma ve aramaya uyan kullanıcı yok.',
     selectHint: 'Rolünü ya da durumunu değiştirmek için listeden bir kullanıcı seçin.',

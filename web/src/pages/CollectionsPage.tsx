@@ -1,7 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { ApiError, SessionExpiredError } from '../api/client'
 import { collectionKey, getCollections, storeJob } from '../api/collections'
 import { shownData } from '../api/shownData'
 import type { CollectionItem, CollectionList, CollectionView } from '../api/types'
@@ -10,6 +9,7 @@ import { AppShell } from '../components/AppShell'
 import { CollectDialog } from '../components/CollectDialog'
 import { JobsTabs } from '../components/JobsTabs'
 import { LineStatus } from '../components/LineStatus'
+import { LoadFailed } from '../components/LoadFailed'
 import { StaleNotice } from '../components/StaleNotice'
 import { formatMoney } from '../lib/format'
 import { formatPeriod } from '../lib/period'
@@ -133,22 +133,9 @@ export function CollectionsPage() {
       </p>
     )
   } else if (!data) {
-    const traceId = query.error instanceof ApiError ? query.error.traceId : undefined
-    body =
-      query.error instanceof SessionExpiredError ? null : (
-        <div role="alert" className="panel panel-center panel-error">
-          <h2 className="panel-title-sm">{t.errorTitle}</h2>
-          <p className="panel-body">{strings.jobs.errorBody}</p>
-          {traceId && (
-            <p className="panel-body">
-              {strings.jobs.supportCode} <code className="trace-id">{traceId}</code>
-            </p>
-          )}
-          <button type="button" className="button-primary" onClick={() => void query.refetch()}>
-            {strings.jobs.retry}
-          </button>
-        </div>
-      )
+    body = (
+      <LoadFailed title={t.errorTitle} error={query.error} onRetry={() => void query.refetch()} />
+    )
   } else if (data.items.length === 0) {
     body = (
       <div className="panel panel-center">

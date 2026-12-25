@@ -6,6 +6,7 @@ import { getJob, jobKeys, savePlan } from '../api/jobs'
 import { shownData } from '../api/shownData'
 import type { JobDetail } from '../api/types'
 import { AppShell } from '../components/AppShell'
+import { loadFailedText } from '../components/LoadFailed'
 import { MonthSelect } from '../components/MonthSelect'
 import { MAX_MONTHS, contractLabel } from '../lib/allocation'
 import { amountToInput, formatExact, fromKurus, parseKurus, toKurus } from '../lib/money'
@@ -258,7 +259,7 @@ export function PlanEditPage() {
             ? t.closed
             : query.error instanceof ApiError && query.error.status === 404
               ? strings.jobs.notFound
-              : strings.jobs.planFailed}
+              : loadFailedText(strings.jobs.planFailed, query.error)}
         </div>
         <div className="actions">
           <Link to={`/isler?is=${id}`} className="button-secondary button-tall">

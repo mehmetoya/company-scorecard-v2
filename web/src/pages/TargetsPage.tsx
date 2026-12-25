@@ -1,9 +1,10 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
-import { ApiError, SessionExpiredError } from '../api/client'
+import { ApiError } from '../api/client'
 import { getTargets, saveTargets, targetKeys } from '../api/targets'
 import type { Money, TargetHistoryItem, TargetYear } from '../api/types'
 import { AppShell } from '../components/AppShell'
+import { LoadFailed } from '../components/LoadFailed'
 import { formatInstant, formatMoney, moneyToInput } from '../lib/format'
 import {
   monthTitle,
@@ -237,23 +238,6 @@ function History({ year, items }: { year: number; items: TargetHistoryItem[] }) 
   )
 }
 
-function Failed({ traceId, onRetry }: { traceId: string | undefined; onRetry: () => void }) {
-  return (
-    <div role="alert" className="panel panel-center panel-error">
-      <h2 className="panel-title-sm">{t.errorTitle}</h2>
-      <p className="panel-body">{t.errorBody}</p>
-      {traceId && (
-        <p className="panel-body">
-          {t.supportCode} <code className="trace-id">{traceId}</code>
-        </p>
-      )}
-      <button type="button" className="button-primary" onClick={onRetry}>
-        {t.retry}
-      </button>
-    </div>
-  )
-}
-
 /** S-1…S-5, S-7 (spec 0007): the Owner's targets, one fiscal year at a time. */
 export function TargetsPage() {
   const queryClient = useQueryClient()
@@ -333,13 +317,9 @@ export function TargetsPage() {
       </p>
     )
   } else if (query.isError) {
-    body =
-      query.error instanceof SessionExpiredError ? null : (
-        <Failed
-          traceId={query.error instanceof ApiError ? query.error.traceId : undefined}
-          onRetry={() => void query.refetch()}
-        />
-      )
+    body = (
+      <LoadFailed title={t.errorTitle} error={query.error} onRetry={() => void query.refetch()} />
+    )
   } else {
     const data = query.data
     const loadingYear = query.isPlaceholderData

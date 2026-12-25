@@ -16,6 +16,7 @@ import { CollectDialog } from './CollectDialog'
 import { ConfirmDialog } from './ConfirmDialog'
 import { EndJobDialog } from './EndJobDialog'
 import { LineStatus } from './LineStatus'
+import { loadFailedText } from './LoadFailed'
 import { StaleNotice } from './StaleNotice'
 
 const t = strings.jobs
@@ -127,7 +128,9 @@ export function JobPlanPanel({ id, canWrite }: { id: string; canWrite: boolean }
     if (dialog) setDialog(null)
     return (
       <p id="plan-title" role="alert" className="panel-text">
-        {query.error instanceof ApiError && query.error.status === 404 ? t.notFound : t.planFailed}
+        {query.error instanceof ApiError && query.error.status === 404
+          ? t.notFound
+          : loadFailedText(t.planFailed, query.error)}
       </p>
     )
   }

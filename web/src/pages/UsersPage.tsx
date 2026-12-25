@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react'
-import { ApiError, SessionExpiredError } from '../api/client'
+import { ApiError } from '../api/client'
 import { shownData } from '../api/shownData'
 import type { Role, UserAccount, UserLink, UserStatus } from '../api/types'
 import {
@@ -18,6 +18,7 @@ import { CancelInvitationDialog } from '../components/CancelInvitationDialog'
 import { ChangeRoleDialog } from '../components/ChangeRoleDialog'
 import { CloseUserDialog } from '../components/CloseUserDialog'
 import { LinkDialog } from '../components/LinkDialog'
+import { LoadFailed } from '../components/LoadFailed'
 import { StaleNotice } from '../components/StaleNotice'
 import { UserApprovalLinks } from '../components/UserApprovalLinks'
 import { formatInstantDate } from '../lib/format'
@@ -480,19 +481,9 @@ export function UsersPage() {
     )
     // A failed refetch keeps the list and an open dialog; a refusal takes them away.
   } else if (!data) {
-    const error = query.error
-    body =
-      error instanceof SessionExpiredError ? null : (
-        <div role="alert" className="panel panel-center panel-error">
-          <p className="panel-title-sm">{t.loadFailed}</p>
-          {error instanceof ApiError && error.traceId && (
-            <p className="panel-body">{t.support(error.traceId)}</p>
-          )}
-          <button type="button" className="button-primary" onClick={() => void query.refetch()}>
-            {t.retry}
-          </button>
-        </div>
-      )
+    body = (
+      <LoadFailed title={t.loadFailed} error={query.error} onRetry={() => void query.refetch()} />
+    )
   } else {
     const text = search.trim()
     const shown = data.filter(
