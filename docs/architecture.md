@@ -28,7 +28,8 @@ Sorgular: `GetScorecard`, `GetPipeline`, `GetRevenuePlan`, …
 Web rotaları ve rol tablosu (`web/src/sections.ts`, rol matrisi `docs/security.md`): `/` Karne
 (dört rol), `/teklifler`, `/musteriler` ve `/isler` (Sahip, Satış, Finans; teklif ve müşteri
 yazan ekranlar — `/teklifler/yeni`, `/teklifler/:id/duzenle`, `/teklifler/:id/revizyon` — yalnız
-Sahip ve Satış), `/giderler` (Sahip, Finans),
+Sahip ve Satış; iş yazan ekranlar — `/isler/yeni`, `/isler/:id/plan` — yalnız Sahip),
+`/giderler` (Sahip, Finans),
 `/hedefler` ve `/ayarlar` (Sahip; Ayarlar bugün kullanıcı yönetimidir); `/giris`, `/davet` ve
 `/parola-sifirla` anonim (bağlantı anahtarı adresin `#` parçasında, spec 0010). Rolün göremediği bölüm "erişiminiz yok" sayfası
 gösterir, görebildiği ama henüz yapılmamış bölüm karneye yönlendirir.
@@ -37,8 +38,12 @@ gösterir, görebildiği ama henüz yapılmamış bölüm karneye yönlendirir.
 
 - Feature'lar arası çağrı yalnız Application'ın public komut ve sorgularıyla yapılır.
 - `CloseQuote` (KAZANILDI) işi ve gelir planı satırlarını aynı transaction içinde açar. v1'de mesaj kuyruğu yoktur.
+  Yol: `Application/Common` içindeki `IWonQuoteJobs` portu (`Quotes`, `Jobs` tiplerini görmez). Port kaydetmez,
+  işi, satırları ve olayı ortak DbContext'e ekler; teklifle tek `SaveChanges`'ta yazılırlar. Aktörü
+  parametre alır, böylece girişsiz onay da (BR-16) aynı yoldan geçer.
 - Tahsilat, gider ve hedef yazan her komut ilgili dönemin önbellek anahtarlarını `ICacheInvalidator` ile düşürür. Teklif hattı ve karnedeki açık hat toplamı önbelleğe alınmaz (tazelik > hız); ikisi aynı sorgu tanımını (`OpenQuotes`) okur.
-- `web/` yalnız iç API'yi HTTP ile çağırır; tutarla hesap yapmaz.
+- `web/` yalnız iç API'yi HTTP ile çağırır; tutarla hesap yapmaz. İstisna: kaydedilmemiş girişin canlı
+  önizlemesi (`BigInt` kuruş); kayıtlı toplamlar API'den gelir (spec 0007).
 - **EventLog salt-eklemedir:** uygulama yalnız ekler; veritabanında `event_log` tablosundaki
   `UPDATE`, `DELETE` ve `TRUNCATE` bir trigger ile reddedilir ("event_log is append-only"), yani
   uygulama hatası ya da elle yazılan SQL de kaydı değiştiremez. Olay, değişikliği yapan komutla aynı
@@ -48,11 +53,26 @@ gösterir, görebildiği ama henüz yapılmamış bölüm karneye yönlendirir.
   yarışırsa kaybeden 409 `quote_changed` ("Teklif bu arada değişti; …") alır, hiçbir şey yazılmaz.
   Revizyon eklemek de teklifin satırını günceller; bu yüzden iki paralel revizyondan yalnız biri
   kaydolur.
+- **Hedefler (spec 0007):** `target_years` kurum ve mali yıl başına bir satırdır, sürümü `xmin`'dir; altında 12
+  `month_targets` ve 4 `quarter_targets` satırı durur (tutar null = hedef yok; satır boşalır, silinmez). Yılın
+  tamamı tek komutla kaydedilir ve yıl satırı her değişiklikte yeniden yazılır; sürüm tutmazsa ya da iki
+  ilk kayıt yarışırsa (benzersiz indeks) kaybeden 409 `targets_changed` alır. Tarihçe ayrı tablo değildir:
+  EventLog'daki `target.changed` olaylarıdır, varlık kimliği ay ya da çeyrek satırının kimliğidir. Karne yalnız
+  `month_targets`'ı okur. Önbellek henüz yoktur; geldiğinde hedef kaydı da ilgili anahtarları düşürür.
 - **Teklif numarası sayacı:** `quote_sequences` (kiracı, yıl) satırı tek koşullu
   `ExecuteUpdate(Last + 1)` ile artar ve yeni değer aynı kısa transaction'da okunur; yılın ilk
   satırı benzersiz indeksle eklenir, çakışan ekleme artırmaya döner. Paralel açılışlar ayrı numara
   alır. Teklif sayaçtan sonra ayrı kaydedilir: kayıt başarısız olursa o numara boş kalır, bir daha
   verilmez.
+- **İş sayacı:** `job_sequences` kiracı başına tek satırdır (yıl yok), aynı koşullu artışla. `JobNumbers` kendi
+  kısa ömürlü DbContext'ini kullanır: ortak DbContext'te kaydetseydi kapanan teklifi işi olmadan yazardı.
+- **Eşzamanlılık (iş):** `Job` de `xmin` sürümü taşır; eski sürüm ya da yarış 409 `job_changed` alır. Bir
+  teklifin tek işi `(tenant_id, quote_id)` benzersiz indeksiyle korunur; kaybeden 409 `job_exists` alır.
+- **Süresiz planın uzaması:** arka plan işi yoktur. İşin ayrıntısı okunurken `IOpenEndedPlans.ExtendAsync` kiracının
+  ufku eksik işlerini kendi DbContext'inde uzatır (`Job.PlannedThrough` son planlanan aydır) ve sürüm denetimiyle
+  kaydeder; yarışı kaybeden yeniden okur, çift satır oluşmaz. Beş deneme de kaybedilirse okuma eldeki planla
+  yanıt verir ve `OpenEndedPlansShort` uyarısı (EventId 5000; kurum kimliği, kalan iş sayısı) loglanır. İş listesi uzatmaz. Planların toplamını okuyan her
+  yeni sorgu önce bunu çağırır.
 - **Kullanıcı yönetimi kilit sırası (spec 0010):** kullanıcıyı değiştiren her komut önce kurum satırını,
   sonra kullanıcı satırını kilitler; veritabanından çağıranın hâlâ etkin Sahip olduğunu (değilse 403)
   ve access token'ının oturumunun sürdüğünü (sürmüyorsa 401) doğrular. "En az bir etkin Sahip" kuralı bu kilidin içinde sayılır. Bağlantıyla

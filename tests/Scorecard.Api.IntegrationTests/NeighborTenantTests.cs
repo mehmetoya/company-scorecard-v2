@@ -113,6 +113,8 @@ public sealed class NeighborTenantTests(ApiFactory api) : IClassFixture<ApiFacto
         // method it serves and a body that passes validation, so only the tenant check can stop it.
         var kuzeyCustomer = (await kuzey.CustomersAsync())[0];
         var kuzeyQuote = (await kuzey.PipelineAsync()).Items[0];
+        var kuzeyJob = await kuzey.NewJobAsync("48000", new PlanDto("OpenEnded", "2026-12"));
+        var kuzeyJobBefore = await kuzey.GetStringAsync($"/api/jobs/{kuzeyJob.Id}", TestContext.Current.CancellationToken);
         var kuzeyBefore = (await kuzey.GetStringAsync("/api/customers", TestContext.Current.CancellationToken), await kuzey.GetStringAsync($"/api/quotes/{kuzeyQuote.Id}", TestContext.Current.CancellationToken));
         // Spec 0010 (AC-7): a neighbor's user, and the neighbor's whole user list before and after.
         var kuzeyUser = await kuzey.UserAsync(Seed.KuzeySales);
@@ -121,6 +123,7 @@ public sealed class NeighborTenantTests(ApiFactory api) : IClassFixture<ApiFacto
         {
             ["/api/customers/"] = kuzeyCustomer.Id,
             ["/api/quotes/"] = kuzeyQuote.Id,
+            ["/api/jobs/"] = kuzeyJob.Id,
             ["/api/users/"] = kuzeyUser.Id,
         };
         var body = new
@@ -134,6 +137,8 @@ public sealed class NeighborTenantTests(ApiFactory api) : IClassFixture<ApiFacto
             outcome = "Abandoned",
             lossReason = (string?)null,
             userId = await boreas.UserIdAsync(),
+            lines = new[] { new { period = "2026-12", amount = "48000" } },
+            lastMonth = "2027-03",
             role = "Viewer",
         };
         var idRoutes = 0;
@@ -152,6 +157,7 @@ public sealed class NeighborTenantTests(ApiFactory api) : IClassFixture<ApiFacto
                 Assert.DoesNotContain(Seed.BoreasName, asKuzey, StringComparison.Ordinal);
                 Assert.DoesNotContain(kuzeyQuote.Id.ToString(), asBoreas, StringComparison.Ordinal);
                 Assert.DoesNotContain(kuzeyCustomer.Id.ToString(), asBoreas, StringComparison.Ordinal);
+                Assert.DoesNotContain(kuzeyJob.Id.ToString(), asBoreas, StringComparison.Ordinal);
                 Assert.DoesNotContain(kuzeyUser.Id.ToString(), asBoreas, StringComparison.Ordinal);
             }
             else if (tenancy == Tenancy.TenantIdRoute)
@@ -178,5 +184,31 @@ public sealed class NeighborTenantTests(ApiFactory api) : IClassFixture<ApiFacto
         Assert.True(idRoutes > 0);
         Assert.Equal(kuzeyUsersBefore, await kuzey.GetStringAsync("/api/users", TestContext.Current.CancellationToken));
         Assert.Equal(kuzeyBefore, (await kuzey.GetStringAsync("/api/customers", TestContext.Current.CancellationToken), await kuzey.GetStringAsync($"/api/quotes/{kuzeyQuote.Id}", TestContext.Current.CancellationToken)));
+        Assert.Equal(kuzeyJobBefore, await kuzey.GetStringAsync($"/api/jobs/{kuzeyJob.Id}", TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task Targets_StayInsideTheirTenant()
+    {
+        // Spec 0007 AC-6: both tenants keep their own target for the same month; the page, the
+        // history and the scorecard of one never show or change the other's.
+        var boreas = await api.SignedInClientAsync(Seed.BoreasOwner);
+        var kuzey = await api.SignedInClientAsync(Seed.KuzeyOwner);
+        await (await kuzey.SaveTargetsAsync(null, TargetCalls.Months((12, "777000")), TargetCalls.Quarters((4, "888000")))).ReadTargetsAsync();
+        var kuzeyBefore = await kuzey.GetStringAsync("/api/targets", TestContext.Current.CancellationToken);
+
+        var empty = await boreas.TargetsAsync();
+        Assert.Null(empty.Version);
+        Assert.All(empty.Months, m => Assert.Null(m.Amount));
+        Assert.Empty(empty.History);
+
+        var saved = await (await boreas.SaveTargetsAsync(null, TargetCalls.Months((12, "111000")))).ReadTargetsAsync();
+
+        Assert.Equal("111000.00", saved.Months[11].Amount);
+        Assert.All(saved.History, h => Assert.Equal("Selim Boreas", h.By));
+        Assert.Equal(kuzeyBefore, await kuzey.GetStringAsync("/api/targets", TestContext.Current.CancellationToken));
+        Assert.Contains("777000.00", kuzeyBefore, StringComparison.Ordinal);
+        Assert.Equal("111000.00", (await boreas.ScorecardAsync()).QuarterTarget);
+        Assert.Equal("777000.00", (await kuzey.ScorecardAsync()).QuarterTarget);
     }
 }

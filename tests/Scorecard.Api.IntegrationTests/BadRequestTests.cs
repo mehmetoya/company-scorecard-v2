@@ -29,6 +29,8 @@ public sealed class BadRequestTests
             (HttpMethod.Post, "/api/quotes", "{\"customerId\": \"kimlik-degil\", \"title\": \"X\"}"),
             (HttpMethod.Put, $"/api/quotes/{Id}", "{\"customerId\": 5}"),
             (HttpMethod.Post, $"/api/quotes/{Id}/close", "{\"outcome\": \"Belki\"}"),
+            (HttpMethod.Post, $"/api/quotes/{Id}/close", "{\"outcome\": \"Won\", \"plan\": {\"kind\": \"Haftalik\"}}"),
+            (HttpMethod.Post, "/api/jobs", "{\"plan\": {\"kind\": \"Haftalik\"}}"),
             (HttpMethod.Post, "/api/customers", "null"),
             (HttpMethod.Get, "/api/quotes/kimlik-degil", null),
             (HttpMethod.Get, "/api/quotes?responsible=kimlik-degil", null),

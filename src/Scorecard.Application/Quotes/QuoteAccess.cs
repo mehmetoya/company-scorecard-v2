@@ -12,7 +12,8 @@ public sealed record RevisionView(int Number, Money Amount, DateOnly ValidUntil,
 /// <summary>A quote with its whole revision chain (R-5: the chain beside the list).</summary>
 public sealed record QuoteDetail(
     Guid Id, string Number, string Title, Guid CustomerId, string CustomerTitle, Guid ResponsibleUserId, string ResponsibleName,
-    QuoteStatus Status, LossReason? LossReason, Money? WonAmount, int? AgeDays, bool Expired, uint Version, IReadOnlyList<RevisionView> Revisions);
+    QuoteStatus Status, LossReason? LossReason, Money? WonAmount, int? AgeDays, bool Expired, uint Version, IReadOnlyList<RevisionView> Revisions,
+    QuoteJob? Job = null);
 
 /// <summary>
 /// Who may see which quote (spec 0003 R-7, plan R-6) and the shared steps of every quote command:
@@ -103,7 +104,8 @@ public static class QuoteAccess
             quote.AgeInDays(now.Today, now.TimeZone),
             quote.IsExpired(now.Today),
             quote.Version,
-            [.. quote.Revisions.OrderBy(r => r.Number).Select(r => new RevisionView(r.Number, r.Amount, r.ValidUntil, r.ScopeNote, r.CreatedAt, r.SentAt))]);
+            [.. quote.Revisions.OrderBy(r => r.Number).Select(r => new RevisionView(r.Number, r.Amount, r.ValidUntil, r.ScopeNote, r.CreatedAt, r.SentAt))],
+            quote.Status == QuoteStatus.Won ? await store.JobOfAsync(quote.Id, cancellationToken).ConfigureAwait(false) : null);
     }
 
     /// <summary>
@@ -146,6 +148,11 @@ public static class QuoteAccess
             return Result<QuoteDetail>.Fail(ToAppError(error));
         }
 
+        if (context.BeforeSave is not null && await context.BeforeSave(quote, now, cancellationToken).ConfigureAwait(false) is { } refused)
+        {
+            return Result<QuoteDetail>.Fail(refused);
+        }
+
         if (eventType is not null)
         {
             context.Store.Add(new EventLogEntry(Guid.CreateVersion7(now.Instant), quote.TenantId, "Quote", quote.Id, eventType, before, describe(quote), context.Caller.UserId, now.Instant));
@@ -168,4 +175,8 @@ public static class QuoteAccess
 }
 
 /// <summary>What every quote command needs; built by each handler from its injected services.</summary>
-public sealed record QuoteCommandContext(IQuoteStore Store, IQuoteUsers Users, ITenantContext Caller, ICurrentOrganization Organization, TimeProvider Clock);
+public sealed record QuoteCommandContext(IQuoteStore Store, IQuoteUsers Users, ITenantContext Caller, ICurrentOrganization Organization, TimeProvider Clock)
+{
+    /// <summary>Adds what must be saved together with the changed quote (spec 0005: a won quote's job), or refuses the change.</summary>
+    public Func<Quote, OrganizationNow, CancellationToken, Task<AppError?>>? BeforeSave { get; init; }
+}

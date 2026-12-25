@@ -139,6 +139,21 @@ test('S-2: a failed background read keeps the open form and what was typed', asy
   expect(screen.queryByText('Kullanıcılar yüklenemedi.')).not.toBeInTheDocument()
 })
 
+test('S-1: a list the server refuses on a later read does not stay on the screen', async () => {
+  await openUsers()
+  server.use(
+    http.get('*/api/users', () =>
+      HttpResponse.json({ status: 403, traceId: 'iz-2' }, { status: 403 }),
+    ),
+  )
+  act(() => {
+    onlineManager.setOnline(false)
+    onlineManager.setOnline(true)
+  })
+  expect(await screen.findByRole('alert')).toHaveTextContent('iz-2')
+  expect(screen.queryByRole('table', { name: 'Kullanıcılar' })).not.toBeInTheDocument()
+})
+
 test('AC-2/S-2: inviting creates a waiting user and shows the link once', async () => {
   const { user } = await openUsers()
 

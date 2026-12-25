@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react'
 import { ApiError, SessionExpiredError } from '../api/client'
+import { shownData } from '../api/shownData'
 import type { Role, UserAccount, UserLink, UserStatus } from '../api/types'
 import {
   createPasswordLink,
@@ -177,7 +178,7 @@ function InviteForm({
 
 function UserStatusBadge({ user }: { user: UserAccount }) {
   return (
-    <span className={`status status-${user.status.toLowerCase()}`}>{t.statuses[user.status]}</span>
+    <span className={`status user-${user.status.toLowerCase()}`}>{t.statuses[user.status]}</span>
   )
 }
 
@@ -422,6 +423,7 @@ export function UsersPage() {
     await queryClient.invalidateQueries({ queryKey: userKeys.all })
   }
 
+  const data = shownData(query)
   let body
   if (query.isPending) {
     body = (
@@ -429,7 +431,8 @@ export function UsersPage() {
         {t.loading}
       </p>
     )
-  } else if (query.data === undefined) {
+    // A failed refetch keeps the list and an open dialog; a refusal takes them away.
+  } else if (!data) {
     const error = query.error
     body =
       error instanceof SessionExpiredError ? null : (
@@ -445,13 +448,13 @@ export function UsersPage() {
       )
   } else {
     const text = search.trim()
-    const shown = query.data.filter(
+    const shown = data.filter(
       (u) =>
         (!status || u.status === status) &&
         (u.displayName.toLocaleLowerCase('tr-TR').includes(text.toLocaleLowerCase('tr-TR')) ||
           u.email.toLowerCase().includes(text.toLowerCase())),
     )
-    const selected = query.data.find((u) => u.id === selectedId)
+    const selected = data.find((u) => u.id === selectedId)
     body = (
       <>
         <div className="toolbar">
@@ -535,12 +538,12 @@ export function UsersPage() {
     )
   }
 
-  const count = (s: UserStatus) => query.data?.filter((u) => u.status === s).length ?? 0
+  const count = (s: UserStatus) => data?.filter((u) => u.status === s).length ?? 0
   return (
     <AppShell title={strings.sections.ayarlar}>
       <div className="page-head">
         <h1 className="page-title">
-          {query.data ? t.headSummary(count('Active'), count('Invited'), count('Closed')) : t.title}
+          {data ? t.headSummary(count('Active'), count('Invited'), count('Closed')) : t.title}
         </h1>
         <p className="small muted">{t.note}</p>
       </div>

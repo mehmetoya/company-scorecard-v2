@@ -34,6 +34,8 @@ export interface ScorecardSummary {
   month: string
   quarterTarget: Money | null
   quarterActual: Money
+  /** Whole percent of the target; null when there is no target or it is zero (spec 0007). */
+  quarterPercent: number | null
   openPipeline: Money
   openQuoteCount: number
   monthIncome: Money
@@ -136,6 +138,8 @@ export interface QuoteDetail {
   expired: boolean
   version: number
   revisions: Revision[]
+  /** The job a won quote opened (spec 0005). */
+  job?: { id: string; number: string } | null
 }
 
 /** What the quote form sends: the amount as whole lira digits, the date as YYYY-MM-DD. */
@@ -151,6 +155,118 @@ export interface RevisionInput {
   amount: string
   validUntil: string
   scopeNote: string | null
+}
+
+// Spec 0005: jobs and revenue plans. Months travel as "YYYY-MM".
+export type AllocationKind = 'OneTime' | 'Installments' | 'Monthly' | 'OpenEnded'
+
+export type JobStatus = 'Active' | 'Completed' | 'Cancelled'
+
+export type JobStatusFilter = 'all' | 'active' | 'completed' | 'cancelled'
+
+export type RevenueLineStatus = 'Waiting' | 'Collected'
+
+export interface RevenuePlanInput {
+  kind: AllocationKind
+  firstMonth: string
+  installments: number | null
+  lastMonth: string | null
+}
+
+export interface JobRow {
+  id: string
+  number: string
+  title: string
+  customerId: string
+  customerTitle: string
+  /** An open-ended job's amount is each month's amount. */
+  contractAmount: Money
+  allocation: AllocationKind
+  installmentCount: number | null
+  planEdited: boolean
+  endMonth: string | null
+  status: JobStatus
+}
+
+export interface JobList {
+  summary: { activeCount: number }
+  items: JobRow[]
+}
+
+export interface JobLine {
+  id: string
+  period: string
+  amount: Money
+  status: RevenueLineStatus
+}
+
+export interface JobDetail extends JobRow {
+  quoteId: string | null
+  quoteNumber: string | null
+  firstMonth: string
+  /** Open-ended jobs: the last month planned so far. */
+  plannedThrough: string | null
+  /** A cancelled job's waiting lines are not in it. */
+  planTotal: Money
+  version: number
+  lines: JobLine[]
+}
+
+export interface OpenableQuote {
+  id: string
+  number: string
+  title: string
+  customerTitle: string
+  amount: Money
+}
+
+/** From a won quote, or directly from a customer, a title and an amount. */
+export type JobInput = { plan: RevenuePlanInput } & (
+  { quoteId: string } | { customerId: string; title: string; amount: string }
+)
+
+/** A waiting line to keep (with its id) or to add (without one). */
+export interface PlanLine {
+  id: string | null
+  period: string
+  amount: string
+}
+
+// Spec 0007: targets of one fiscal year, amounts in fiscal order; null means "no target".
+export interface QuarterTarget {
+  quarter: number
+  monthsTotal: Money | null
+  manual: Money | null
+  /** Manual minus the sum of the months; null when equal or not typed. */
+  difference: Money | null
+}
+
+export interface TargetHistoryItem {
+  at: string
+  by: string | null
+  period: string | null
+  quarter: number | null
+  before: Money | null
+  after: Money | null
+}
+
+export interface TargetYear {
+  year: number
+  years: number[]
+  /** Null while the year has no record. */
+  version: number | null
+  months: { period: string; amount: Money | null }[]
+  quarters: QuarterTarget[]
+  total: Money | null
+  history: TargetHistoryItem[]
+}
+
+/** What the targets page sends: whole lira digits, null for an empty field. */
+export interface TargetsInput {
+  year: number
+  version: number | null
+  months: (string | null)[]
+  quarters: (string | null)[]
 }
 
 /** Spec 0010: a user as the Owner's list shows it. */

@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Scorecard.Application.Common;
 using Scorecard.Application.Identity;
 using Scorecard.Application.Quotes;
+using Scorecard.Application.Targets;
 using Scorecard.Domain.Organizations;
 using Scorecard.Infrastructure.Persistence;
 
@@ -11,7 +12,7 @@ namespace Scorecard.Infrastructure.Identity;
 /// Users are read by id, or by role for the assignee list, and always together with the caller's
 /// tenant: this table has no query filter (docs/architecture.md, rule 4).
 /// </summary>
-internal sealed class UserDirectory(ScorecardDbContext db, ITenantContext caller) : IUserDirectory, IQuoteUsers
+internal sealed class UserDirectory(ScorecardDbContext db, ITenantContext caller) : IUserDirectory, IQuoteUsers, ITargetUsers
 {
     public Task<string?> GetDisplayNameAsync(Guid userId, CancellationToken cancellationToken) =>
         db.Users.Where(u => u.Id == userId && u.TenantId == caller.TenantId)

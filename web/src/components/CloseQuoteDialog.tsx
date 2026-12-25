@@ -2,8 +2,17 @@ import { useRef, useState, type FormEvent } from 'react'
 import { ApiError } from '../api/client'
 import { closeQuote } from '../api/quotes'
 import type { LossReason, QuoteDetail, QuoteOutcome } from '../api/types'
+import {
+  allocationErrors,
+  checkAllocation,
+  defaultAllocation,
+  toPlanInput,
+  type AllocationErrors,
+  type AllocationValues,
+} from '../lib/allocation'
 import { formatMoney } from '../lib/format'
 import { strings } from '../strings.tr'
+import { AllocationFields, PlanPreview } from './AllocationFields'
 import { useModalDialog } from './useModalDialog'
 
 const t = strings.closeDialog
@@ -14,7 +23,7 @@ const reasons: LossReason[] = ['Price', 'Competitor', 'Timing', 'Other']
  * Vazgeç close it, and the caller puts focus back on its Sonuçlandır button (onClose).
  */
 export function CloseQuoteDialog({
-  quote,
+  quote: opened,
   onClose,
   onClosed,
 }: {
@@ -22,11 +31,17 @@ export function CloseQuoteDialog({
   onClose: () => void
   onClosed: (closed: QuoteDetail) => void
 }) {
+  // The amount and the version the user decides on are those of the opening; the pipeline may read
+  // the quote again meanwhile, and that must end in a 409 (spec 0005, R-9).
+  const [quote] = useState(opened)
   const firstChoice = useRef<HTMLInputElement>(null)
   const { dialogProps, dismiss } = useModalDialog(firstChoice, onClose)
   const [outcome, setOutcome] = useState<QuoteOutcome | null>(null)
   const [reason, setReason] = useState<LossReason | ''>('')
   const [errors, setErrors] = useState<{ outcome?: string; reason?: string }>({})
+  // Spec 0005, R-2: null until the user touches it; the server then plans its own current month.
+  const [allocation, setAllocation] = useState<AllocationValues | null>(null)
+  const [planErrors, setPlanErrors] = useState<AllocationErrors>({})
   const [failure, setFailure] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const sent = quote.status === 'Sent' || quote.status === 'InRevision'
@@ -37,8 +52,11 @@ export function CloseQuoteDialog({
     const next: { outcome?: string; reason?: string } = {}
     if (!outcome) next.outcome = t.outcomeRequired
     if (outcome === 'Lost' && !reason) next.reason = t.reasonRequired
+    const plan = outcome === 'Won' ? allocation : null
+    const planFound = plan ? checkAllocation(plan) : {}
     setErrors(next)
-    if (next.outcome || next.reason || !outcome) return
+    setPlanErrors(planFound)
+    if (next.outcome || next.reason || !outcome || Object.keys(planFound).length > 0) return
     setBusy(true)
     setFailure(null)
     try {
@@ -47,14 +65,18 @@ export function CloseQuoteDialog({
         quote.version,
         outcome,
         outcome === 'Lost' ? (reason as LossReason) : null,
+        plan ? toPlanInput(plan) : undefined,
       )
       onClosed(closed)
     } catch (error) {
-      setFailure(
-        error instanceof ApiError && error.status === 409
-          ? (error.detail ?? strings.quotes.changed)
-          : t.failed,
-      )
+      const refused = error instanceof ApiError ? allocationErrors(error.fields) : {}
+      setPlanErrors(refused)
+      if (Object.keys(refused).length === 0)
+        setFailure(
+          error instanceof ApiError && error.status === 409
+            ? (error.detail ?? strings.quotes.changed)
+            : t.failed,
+        )
       setBusy(false)
     }
   }
@@ -123,6 +145,21 @@ export function CloseQuoteDialog({
             </span>
           )}
         </fieldset>
+        {outcome === 'Won' && current && (
+          <>
+            <AllocationFields
+              variant="select"
+              idPrefix="won-plan"
+              values={allocation ?? defaultAllocation()}
+              errors={planErrors}
+              onChange={(values) => {
+                setAllocation(values)
+                setPlanErrors({})
+              }}
+            />
+            <PlanPreview values={allocation ?? defaultAllocation()} amount={current.amount} />
+          </>
+        )}
         {outcome === 'Lost' && (
           <div className="field">
             <label htmlFor="loss-reason">{t.reason}</label>

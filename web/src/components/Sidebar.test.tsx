@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react'
 import { renderApp, signedInAs } from '../test/renderApp'
 
-test('AC-6/R-9, spec 0003 AC-7: the owner sees seven items; Karne, Teklif Hattı, Müşteriler and Ayarlar are links, the rest passive', async () => {
+test('AC-6/R-9, spec 0003 AC-7, spec 0005 AC-7, spec 0007 AC-5, spec 0010 AC-1: the owner sees seven items; all but Giderler are links', async () => {
   signedInAs('Owner')
   renderApp('/')
 
@@ -13,9 +13,9 @@ test('AC-6/R-9, spec 0003 AC-7: the owner sees seven items; Karne, Teklif Hattı
     'Karne',
     'Teklif Hattı',
     'Müşteriler',
-    'İşler ve Gelir yakında',
+    'İşler ve Gelir',
     'Giderler yakında',
-    'Hedefler yakında',
+    'Hedefler',
     'Ayarlar',
   ])
   expect(within(nav).getByRole('link', { name: 'Karne' })).toHaveAttribute('aria-current', 'page')
@@ -27,9 +27,13 @@ test('AC-6/R-9, spec 0003 AC-7: the owner sees seven items; Karne, Teklif Hattı
     'href',
     '/musteriler',
   )
-  // Spec 0010: Ayarlar is built.
+  expect(within(nav).getByRole('link', { name: 'İşler ve Gelir' })).toHaveAttribute(
+    'href',
+    '/isler',
+  )
+  expect(within(nav).getByRole('link', { name: 'Hedefler' })).toHaveAttribute('href', '/hedefler')
   expect(within(nav).getByRole('link', { name: 'Ayarlar' })).toHaveAttribute('href', '/ayarlar')
-  for (const name of ['İşler ve Gelir', 'Giderler', 'Hedefler']) {
+  for (const name of ['Giderler']) {
     const item = within(nav).getByRole('button', { name: `${name} yakında` })
     expect(item).toBeDisabled()
   }
@@ -45,6 +49,7 @@ test('AC-6/R-9: the viewer sees Karne only', async () => {
   expect(within(nav).getByRole('link', { name: 'Karne' })).toBeInTheDocument()
   expect(within(nav).queryByText('Teklif Hattı')).not.toBeInTheDocument()
   expect(within(nav).queryByText('Müşteriler')).not.toBeInTheDocument()
+  expect(within(nav).queryByText(/Hedefler/)).not.toBeInTheDocument()
 })
 
 test.each([
@@ -60,5 +65,6 @@ test.each([
     expect(within(nav).getAllByRole('listitem')).toHaveLength(count)
     expect(within(nav).getByRole('link', { name: 'Teklif Hattı' })).toBeInTheDocument()
     expect(within(nav).getByRole('link', { name: 'Müşteriler' })).toBeInTheDocument()
+    expect(within(nav).queryByText(/Hedefler/)).not.toBeInTheDocument()
   },
 )

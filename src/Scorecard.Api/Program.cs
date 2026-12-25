@@ -112,6 +112,8 @@ app.MapMe();
 app.MapScorecard();
 app.MapCustomers();
 app.MapQuotes();
+app.MapJobs();
+app.MapTargets();
 app.MapUsers();
 
 if (app.Environment.IsDevelopment())
