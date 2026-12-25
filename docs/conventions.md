@@ -66,6 +66,9 @@ Kesin patch sürümleri walking skeleton'da pinlenir. UI bileşen kütüphanesi 
 - EF ile oku-artır-kaydet sayacı eşzamanlı isteklerde artış kaybeder (kilit, kota, limit delinir) — sayaç tek koşullu `ExecuteUpdate(x => x + 1)` ile değişir, sınır aynı `WHERE`'de — from spec 0002 review (H-1).
 - Identity e-postayı `Normalize().ToUpperInvariant()` ile eşler; kendi anahtarını `ToLowerInvariant` ile üreten kod farklı bir eşdeğerlik kurar (`ſ`→`S` hesabı bulur, anahtar farklı) — e-posta anahtarı yalnız `ILookupNormalizer.NormalizeEmail` ile — from spec 0002 review (H-2).
 - Rezervasyon/sayaç deseninde kapanış adımı istek iptal token'ıyla çalışırsa, istemci bağlantıyı kesince yarım kalır (sayaç süresiz dolu) — rezervasyondan sonrası `CancellationToken.None` ile kapanır, kapanmayan rezervasyonun süre sınırı olur — from spec 0002 review round 2 (H-1).
+- Başarılı kapanış sayaç satırını siliyorsa, o anda süren paralel istek satırı bulamaz; "satır yok"u
+  "sınır dolu" saymak yanlış ret üretir — ret yalnız dolu/kilitli satır okunarak verilir, satır yoksa
+  yeniden denenir — from B-22.
 - `ToLowerInvariant` Türkçe `I`/`İ`'yi yanlış katlar (`"İ"` olduğu gibi kalır, `"I"` → `i`):
   "ILGAZ" ile "ılgaz" farklı, "İZMİR" ile "izmir" farklı anahtar olur — Türkçe
   metin anahtarı (müşteri unvanı, arama) yalnız `TurkishText.Fold` ile (tr-TR kültürü, `Trim`),
