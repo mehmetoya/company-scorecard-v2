@@ -98,7 +98,9 @@ aktivite, pazarlama yok) ve muhasebe programı değildir (fatura, KDV, resmi def
 - **Son Sahip:** kurumda her an en az bir etkin Sahip kalır; son etkin Sahip'in rolü değişmez, hesabı
   kapanmaz. Davet bekleyen Sahip sayılmaz.
 - **Bağlantı:** davet 7 gün, parola sıfırlama 24 saat geçerlidir; tek kullanımlıktır ve yenisi eskisini
-  geçersiz kılar. Bağlantıyı Sahip iletir; sistem e-posta göndermez.
+  geçersiz kılar. Bağlantıyı Sahip iletir; sistem e-posta göndermez. Bağlantıyı oluşturan kişi etkin
+  Sahip olmaktan çıkınca (rolü değişir ya da hesabı kapanır) açık bağlantılarının hepsi biter;
+  davet bekleyen kullanıcı kalır, başka bir Sahip onu yeniden davet eder.
 - **Teklif sorumlusu** olarak yalnız etkin kullanıcı seçilir.
 - Davet, rol, kapatma, açma, bağlantı ve parola belirleme EventLog'a önce/sonra ve kimin yaptığıyla yazılır.
 

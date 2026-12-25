@@ -55,7 +55,9 @@ gösterir, görebildiği ama henüz yapılmamış bölüm karneye yönlendirir.
   verilmez.
 - **Kullanıcı yönetimi kilit sırası (spec 0010):** kullanıcıyı değiştiren her komut önce kurum satırını,
   sonra kullanıcı satırını kilitler ve çağıranın hâlâ etkin Sahip olduğunu veritabanından doğrular
-  (değilse 403). "En az bir etkin Sahip" kuralı bu kilidin içinde sayılır.
+  (değilse 403). "En az bir etkin Sahip" kuralı bu kilidin içinde sayılır. Etkin Sahip olmaktan çıkan
+  kişinin oluşturduğu bağlantıların satırları en son kilitlenir; bağlantıyı kullanan istek yalnız kendi
+  kullanıcısının satırını tuttuğu için kilitlenme oluşmaz.
 - **Oturum açma ile yarış:** refresh token, kullanıcının `SecurityStamp`'i okunduğu andakiyle aynıysa ve
   hesap kapalı değilse yazılır. Rol değişikliği, kapatma ve parola belirleme damgayı değiştirir ve
   refresh token'ları iptal eder; o sırada süren giriş ya da yenileme oturum bırakmaz.

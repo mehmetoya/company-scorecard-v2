@@ -109,12 +109,18 @@ internal sealed class UserAccounts(ScorecardDbContext db, ITenantContext caller,
             }
 
             var before = Describe(user);
+            var wasActiveOwner = IsActiveOwner(user);
             var key = Apply(user, decision, now);
             Log(user, decision.EventType, before, now);
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             if (decision.EndSessions)
             {
                 await RefreshTokenStore.RevokeUserAsync(db, user.Id, now, cancellationToken).ConfigureAwait(false);
+            }
+
+            if (wasActiveOwner && !IsActiveOwner(user))
+            {
+                await EndLinksCreatedByAsync(user.Id, cancellationToken).ConfigureAwait(false);
             }
 
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
@@ -147,6 +153,25 @@ internal sealed class UserAccounts(ScorecardDbContext db, ITenantContext caller,
     {
         var tenantId = caller.TenantId;
         return db.Users.Where(u => u.TenantId == tenantId && u.Role == Role.Owner && u.ClosedAt == null && u.PasswordHash != null);
+    }
+
+    private static bool IsActiveOwner(AppUser user) => user is { Role: Role.Owner, Status: UserStatus.Active };
+
+    /// <summary>
+    /// The links a former Owner created end with the authority that created them: one of them would
+    /// open a colleague's account, or a new Owner's (plan 0010, R-19). A link being used holds its
+    /// user's row, so this waits for it; a use that comes later finds no link. A use locks only that
+    /// user's row and tokens, never this Owner's, so the two cannot deadlock.
+    /// </summary>
+    private Task<int> EndLinksCreatedByAsync(Guid creatorId, CancellationToken cancellationToken)
+    {
+        var tenantId = caller.TenantId;
+        return db.Users.Where(u => u.TenantId == tenantId && u.LinkCreatedByUserId == creatorId)
+            .ExecuteUpdateAsync(
+                s => s.SetProperty(u => u.LinkKeyHash, (string?)null)
+                    .SetProperty(u => u.LinkExpiresAt, (DateTimeOffset?)null)
+                    .SetProperty(u => u.LinkCreatedByUserId, (Guid?)null),
+                cancellationToken);
     }
 
     private string? Apply(AppUser user, UserDecision decision, DateTimeOffset now)
