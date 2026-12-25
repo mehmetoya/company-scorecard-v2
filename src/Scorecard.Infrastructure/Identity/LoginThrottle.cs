@@ -112,8 +112,9 @@ internal sealed class LoginThrottle(ScorecardDbContext db, ILookupNormalizer nor
             .ConfigureAwait(false) == 1;
 
     /// <summary>
-    /// Attempts that never closed (a crash, a lost database call) hold their slots at most one lock
-    /// period; so does a full count whose lock was never written.
+    /// Attempts that never closed (a crash, a lost database call) give their slots back one lock period
+    /// after the last recorded activity on the e-mail, not after they began: every attempt made
+    /// meanwhile restarts the period. The same goes for a full count whose lock was never written.
     /// </summary>
     private Task<int> ExpireAbandonedAsync(string key, DateTimeOffset now)
     {
