@@ -5,6 +5,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react'
@@ -17,6 +18,7 @@ import {
   SIGNED_OUT,
   refreshSession,
   retryPendingLogout,
+  setOtherUserHandler,
   setSessionExpiredHandler,
   signedOutOnThisDevice,
 } from '../api/client'
@@ -38,11 +40,31 @@ const AuthContext = createContext<AuthContextValue | null>(null)
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
   const [state, setState] = useState<AuthState>({ status: 'checking' })
+  const shownMe = useRef<Me | null>(null)
+  useEffect(() => {
+    shownMe.current = state.status === 'authenticated' ? state.me : null
+  }, [state])
 
   useEffect(() => {
     setSessionExpiredHandler(() => {
       queryClient.clear()
       setState({ status: 'anonymous', expired: true })
+    })
+  }, [queryClient])
+
+  // Another tab signed in as someone else, and this tab's renewal handed it their session (B-43).
+  // Everything read or typed here was the first person's: it leaves the screen before the second
+  // person's name comes.
+  useEffect(() => {
+    setOtherUserHandler(() => {
+      queryClient.clear()
+      setState({ status: 'checking' })
+      const settle = (next: AuthState) =>
+        setState((current) => (current.status === 'checking' ? next : current))
+      void apiGet<Me>('/api/me').then(
+        (me) => settle({ status: 'authenticated', me }),
+        () => settle({ status: 'anonymous', expired: true }),
+      )
     })
   }, [queryClient])
 
@@ -72,12 +94,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!(error instanceof ApiError) || error.status !== 403) return
         void apiGet<Me>('/api/me')
           .then((me) => {
-            setState((current) =>
-              current.status === 'authenticated' &&
-              (current.me.userId !== me.userId || current.me.role !== me.role)
-                ? { status: 'authenticated', me }
-                : current,
-            )
+            const shown = shownMe.current
+            if (!shown || (shown.userId === me.userId && shown.role === me.role)) return
+            // What the old role had read is not the new one's to see (B-43).
+            queryClient.clear()
+            setState({ status: 'authenticated', me })
           })
           .catch(() => undefined)
       }),

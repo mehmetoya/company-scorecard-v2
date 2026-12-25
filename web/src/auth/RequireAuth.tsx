@@ -28,5 +28,6 @@ export function RequireAuth() {
     return <Navigate to="/giris" replace state={redirect} />
   }
 
-  return <Outlet />
+  // A new role starts its page afresh: nothing the old one had open stays (B-43).
+  return <Outlet key={state.me.role} />
 }

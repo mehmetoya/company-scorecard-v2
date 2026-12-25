@@ -58,6 +58,12 @@ export const people: Record<string, Me> = {
     role: 'Finance',
     organizationName: 'Boreas Mühendislik A.Ş.',
   },
+  'kerem@kuzey.test': {
+    userId: 'u-9',
+    displayName: 'Kerem Kuzey',
+    role: 'Owner',
+    organizationName: 'Kuzey Enerji A.Ş.',
+  },
 }
 
 export function emailFor(role: Role): string {
@@ -634,7 +640,9 @@ const beforeToday = (date: string) => date < '2026-12-20'
 
 let tokenSeq = 0
 const issue = () => {
-  backend.validToken = `token-${++tokenSeq}`
+  // Shaped like the server's: the client reads whose it is (sub), nothing else.
+  const claims = btoa(JSON.stringify({ sub: backend.signedIn?.userId, jti: ++tokenSeq }))
+  backend.validToken = `header.${claims}.signature`
   return HttpResponse.json({ accessToken: backend.validToken, expiresAt: '2026-12-20T09:15:00Z' })
 }
 
