@@ -4,12 +4,16 @@ import { useMe } from './auth/AuthProvider'
 import { RequireAuth } from './auth/RequireAuth'
 import { CustomersPage } from './pages/CustomersPage'
 import { ForbiddenPage } from './pages/ForbiddenPage'
+import { JobFormPage } from './pages/JobFormPage'
+import { JobsPage } from './pages/JobsPage'
 import { LoginPage } from './pages/LoginPage'
+import { PlanEditPage } from './pages/PlanEditPage'
 import { QuoteFormPage } from './pages/QuoteFormPage'
 import { QuotePipelinePage } from './pages/QuotePipelinePage'
 import { RevisionPage } from './pages/RevisionPage'
 import { ScorecardPage } from './pages/ScorecardPage'
-import { canWriteQuotes, sections, type Section } from './sections'
+import type { Role } from './api/types'
+import { canWriteJobs, canWriteQuotes, sections, type Section } from './sections'
 
 /** Not permitted → S-7; permitted but not built yet → back to the scorecard (R-10). */
 function SectionGate({ section }: { section: Section }) {
@@ -22,14 +26,21 @@ function SectionGate({ section }: { section: Section }) {
 function Allowed({
   section,
   write = false,
+  only,
   children,
 }: {
   section: Section
   write?: boolean
+  /** A narrower rule than the section's own roles (spec 0005: jobs are written by the owner). */
+  only?: (role: Role) => boolean
   children: ReactNode
 }) {
   const me = useMe()
-  if (!section.roles.includes(me.role) || (write && !canWriteQuotes(me.role)))
+  if (
+    !section.roles.includes(me.role) ||
+    (write && !canWriteQuotes(me.role)) ||
+    only?.(me.role) === false
+  )
     return <ForbiddenPage section={section} />
   return children
 }
@@ -41,6 +52,7 @@ function section(key: Section['key']): Section {
 }
 const quotes = section('teklifler')
 const customers = section('musteriler')
+const jobs = section('isler')
 
 export const routes: RouteObject[] = [
   { path: '/giris', element: <LoginPage /> },
@@ -85,6 +97,30 @@ export const routes: RouteObject[] = [
         element: (
           <Allowed section={customers}>
             <CustomersPage />
+          </Allowed>
+        ),
+      },
+      {
+        path: '/isler',
+        element: (
+          <Allowed section={jobs}>
+            <JobsPage />
+          </Allowed>
+        ),
+      },
+      {
+        path: '/isler/yeni',
+        element: (
+          <Allowed section={jobs} only={canWriteJobs}>
+            <JobFormPage />
+          </Allowed>
+        ),
+      },
+      {
+        path: '/isler/:id/plan',
+        element: (
+          <Allowed section={jobs} only={canWriteJobs}>
+            <PlanEditPage />
           </Allowed>
         ),
       },

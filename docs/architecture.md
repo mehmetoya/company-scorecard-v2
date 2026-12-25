@@ -28,7 +28,8 @@ Sorgular: `GetScorecard`, `GetPipeline`, `GetRevenuePlan`, …
 Web rotaları ve rol tablosu (`web/src/sections.ts`, rol matrisi `docs/security.md`): `/` Karne
 (dört rol), `/teklifler`, `/musteriler` ve `/isler` (Sahip, Satış, Finans; teklif ve müşteri
 yazan ekranlar — `/teklifler/yeni`, `/teklifler/:id/duzenle`, `/teklifler/:id/revizyon` — yalnız
-Sahip ve Satış), `/giderler` (Sahip, Finans),
+Sahip ve Satış; iş yazan ekranlar — `/isler/yeni`, `/isler/:id/plan` — yalnız Sahip),
+`/giderler` (Sahip, Finans),
 `/hedefler` ve `/ayarlar` (Sahip); `/giris` anonim. Rolün göremediği bölüm "erişiminiz yok" sayfası
 gösterir, görebildiği ama henüz yapılmamış bölüm karneye yönlendirir.
 
@@ -36,6 +37,9 @@ gösterir, görebildiği ama henüz yapılmamış bölüm karneye yönlendirir.
 
 - Feature'lar arası çağrı yalnız Application'ın public komut ve sorgularıyla yapılır.
 - `CloseQuote` (KAZANILDI) işi ve gelir planı satırlarını aynı transaction içinde açar. v1'de mesaj kuyruğu yoktur.
+  Yol: `Application/Common` içindeki `IWonQuoteJobs` portu (`Quotes`, `Jobs` tiplerini görmez). Port kaydetmez,
+  işi, satırları ve olayı ortak DbContext'e ekler; teklifle tek `SaveChanges`'ta yazılırlar. Aktörü
+  parametre alır, böylece girişsiz onay da (BR-16) aynı yoldan geçer.
 - Tahsilat, gider ve hedef yazan her komut ilgili dönemin önbellek anahtarlarını `ICacheInvalidator` ile düşürür. Teklif hattı önbelleğe alınmaz (tazelik > hız).
 - `web/` yalnız iç API'yi HTTP ile çağırır; tutarla hesap yapmaz.
 - **EventLog salt-eklemedir:** uygulama yalnız ekler; veritabanında `event_log` tablosundaki
@@ -52,6 +56,14 @@ gösterir, görebildiği ama henüz yapılmamış bölüm karneye yönlendirir.
   satırı benzersiz indeksle eklenir, çakışan ekleme artırmaya döner. Paralel açılışlar ayrı numara
   alır. Teklif sayaçtan sonra ayrı kaydedilir: kayıt başarısız olursa o numara boş kalır, bir daha
   verilmez.
+- **İş sayacı:** `job_sequences` kiracı başına tek satırdır (yıl yok), aynı koşullu artışla. `JobNumbers` kendi
+  kısa ömürlü DbContext'ini kullanır: ortak DbContext'te kaydetseydi kapanan teklifi işi olmadan yazardı.
+- **Eşzamanlılık (iş):** `Job` de `xmin` sürümü taşır; eski sürüm ya da yarış 409 `job_changed` alır. Bir
+  teklifin tek işi `(tenant_id, quote_id)` benzersiz indeksiyle korunur; kaybeden 409 `job_exists` alır.
+- **Süresiz planın uzaması:** arka plan işi yoktur. İşin ayrıntısı okunurken `IOpenEndedPlans.ExtendAsync` kiracının
+  ufku eksik işlerini kendi DbContext'inde uzatır (`Job.PlannedThrough` son planlanan aydır) ve sürüm denetimiyle
+  kaydeder; yarışı kaybeden yeniden okur, çift satır oluşmaz. İş listesi uzatmaz. Planların toplamını okuyan her
+  yeni sorgu önce bunu çağırır.
 
 ## Forbidden dependencies (make them testable)
 

@@ -35,6 +35,8 @@
 | Finans | okuma | tahsilat işler | tümü | — | okuma |
 | Görüntüleyici | — | — | — | — | okuma |
 
+- **İş yazma yalnız Sahip'indir** (açma, plan, bitirme, tamamlama, iptal; spec 0005). Tek istisna: teklifi
+  KAZANILDI ile kapatan Satış'ın işi, teklifi kapatma yetkisiyle açılır.
 - **Public teklif bağlantısı:** 256-bit rastgele token, DB'de yalnız SHA-256 hash'i; tek teklife bağlı; ömür 21 gün; onaydan sonra salt okunur; görüntüleme ve onay IP + zaman damgasıyla EventLog'a; onay kaydı değiştirilemez (BR-10, BR-16).
 - **Rate limit** (konfigürasyondan, pilotla kalibre edilir; aşımda 429 + `Retry-After`):
 
