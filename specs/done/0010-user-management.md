@@ -1,6 +1,6 @@
 # Spec 0010 — Kullanıcı yönetimi: davet, rol, parola sıfırlama
 
-- Status: In progress
+- Status: Shipped
 - Mode: lite
 - Plan: `specs/plans/0010-plan.md`
 - Self-critique: done
@@ -43,24 +43,24 @@ kimliği ve anahtarı gerekir), e-posta gönderimi (sağlayıcı seçilmedi).
   silme, çok kurumlu kullanıcı.
 
 ## Acceptance criteria
-- [ ] AC-1 — Sahip kurumunun kullanıcılarını görür, başka kurumunkini görmez; diğer üç rol Ayarlar'ı görmez, istekleri yetkisizdir (S-1).
-- [ ] AC-2 — Davetli bağlantıyla parola belirleyip davet edilen rolle girer; bağlantı ikinci kez, 7 gün dolunca ve yeniden davetten
+- [x] AC-1 — Sahip kurumunun kullanıcılarını görür, başka kurumunkini görmez; diğer üç rol Ayarlar'ı görmez, istekleri yetkisizdir (S-1).
+- [x] AC-2 — Davetli bağlantıyla parola belirleyip davet edilen rolle girer; bağlantı ikinci kez, 7 gün dolunca ve yeniden davetten
   sonra çalışmaz; 9 karakter parola reddedilir, 10 kabul edilir (S-2…S-5).
-- [ ] AC-3 — Kullanılan e-posta, başka kurumda olsa da, aynı mesajla reddedilir; büyük/küçük harf farkı aynı e-postadır.
-- [ ] AC-4 — Rol değişince eski oturum yenilenemez ve yeni girişte yeni rol geçerlidir; son etkin Sahip düşürülemez ve
+- [x] AC-3 — Kullanılan e-posta, başka kurumda olsa da, aynı mesajla reddedilir; büyük/küçük harf farkı aynı e-postadır.
+- [x] AC-4 — Rol değişince eski oturum yenilenemez ve yeni girişte yeni rol geçerlidir; son etkin Sahip düşürülemez ve
   kapatılamaz, iki Sahip aynı anda birbirini düşürürse biri kalır (S-7).
-- [ ] AC-5 — Kapatılan kullanıcı doğru parolayla giremez, yanıtı yanlış parolayla aynıdır, oturumu yenilenemez; açılınca girer (S-6).
-- [ ] AC-6 — Sıfırlama bağlantısı tek kez ve 24 saat çalışır; eski parola ve eski oturumlar geçersizdir; kilitli hesap girebilir.
-- [ ] AC-7 — Başka kurumun kullanıcısına her istek "bulunamadı" alır ve kullanıcı değişmez.
-- [ ] AC-8 — R-8 olayları EventLog'dadır; bağlantı anahtarı log, EventLog ve veritabanında açık yoktur; bilinmeyen/dolmuş/kullanılmış
+- [x] AC-5 — Kapatılan kullanıcı doğru parolayla giremez, yanıtı yanlış parolayla aynıdır, oturumu yenilenemez; açılınca girer (S-6).
+- [x] AC-6 — Sıfırlama bağlantısı tek kez ve 24 saat çalışır; eski parola ve eski oturumlar geçersizdir; kilitli hesap girebilir.
+- [x] AC-7 — Başka kurumun kullanıcısına her istek "bulunamadı" alır ve kullanıcı değişmez.
+- [x] AC-8 — R-8 olayları EventLog'dadır; bağlantı anahtarı log, EventLog ve veritabanında açık yoktur; bilinmeyen/dolmuş/kullanılmış
   yanıtları aynıdır; IP sınırı aşılınca 429 döner.
 
 ## Definition of Done
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
-- [ ] Docs / ADRs updated if behavior or architecture changed
-- [ ] Spec moved to `specs/done/` (it becomes immutable there)
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
+- [x] Docs / ADRs updated if behavior or architecture changed
+- [x] Spec moved to `specs/done/` (it becomes immutable there)
 
 ## Scorecard (fill at ship — honest numbers make the process improvable)
 | Metric | Value |
