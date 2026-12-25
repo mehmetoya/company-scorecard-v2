@@ -140,7 +140,8 @@ function ChainPanel({
         {t.chainLoading}
       </p>
     )
-  if (query.isError) return <p className="panel-text">{strings.quoteForm.notFound}</p>
+  // A failed refetch keeps the quote it had: an open dialog and what was chosen in it stay.
+  if (!query.data) return <p className="panel-text">{strings.quoteForm.notFound}</p>
   const quote = query.data
   const current = quote.revisions.at(-1)
   const open = quote.status === 'Draft' || quote.status === 'Sent' || quote.status === 'InRevision'
@@ -322,7 +323,8 @@ export function QuotePipelinePage() {
         {t.loading}
       </p>
     )
-  } else if (query.isError) {
+    // A failed refetch keeps the list it had, and with it the open chain and its dialogs.
+  } else if (!query.data) {
     body =
       query.error instanceof SessionExpiredError ? null : (
         <Failed
@@ -417,8 +419,8 @@ export function QuotePipelinePage() {
 
   return (
     <AppShell title={strings.sections.teklifler}>
-      <Head data={query.isSuccess ? query.data : undefined} />
-      {query.isSuccess && <WinRatePanel rate={query.data.winRate} />}
+      <Head data={query.data} />
+      {query.data && <WinRatePanel rate={query.data.winRate} />}
       {body}
     </AppShell>
   )
