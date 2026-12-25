@@ -43,6 +43,20 @@ test('AC-3: values come from the API, not from the page', async () => {
   expect(screen.getByRole('heading', { name: 'GİDER DAĞILIMI — OCAK' })).toBeInTheDocument()
 })
 
+test('0004 AC-3/S-5: a viewer reads the open pipeline total and count', async () => {
+  server.use(
+    http.get('*/api/scorecard', () =>
+      HttpResponse.json({ ...emptyScorecard, openPipeline: '1855000.00', openQuoteCount: 4 }),
+    ),
+  )
+  signedInAs('Viewer')
+  renderApp('/')
+
+  const card = (await screen.findByText('AÇIK TEKLİF HATTI')).parentElement
+  expect(within(card as HTMLElement).getByText('₺1.855.000')).toBeInTheDocument()
+  expect(within(card as HTMLElement).getByText('4 açık teklif')).toBeInTheDocument()
+})
+
 test('AC-4/S-5: loading is announced while the scorecard is on its way', async () => {
   server.use(
     http.get('*/api/scorecard', async () => {
@@ -123,4 +137,39 @@ test('spec 0008 AC-4/S-7: the breakdown closes with the month total; the net may
     'Toplam₺106.000,50',
   ])
   expect(screen.getByText('−₺6.000,50')).toBeInTheDocument()
+})
+
+test('0004 AC-3: coming back to the scorecard never shows the total of the last visit', async () => {
+  // The second answer waits until the test lets it go, so an old total on screen would be seen.
+  let visits = 0
+  let answer = () => {}
+  const held = new Promise<void>((resolve) => {
+    answer = resolve
+  })
+  server.use(
+    http.get('*/api/scorecard', async () => {
+      visits += 1
+      if (visits === 1)
+        return HttpResponse.json({
+          ...emptyScorecard,
+          openPipeline: '1855000.00',
+          openQuoteCount: 4,
+        })
+      await held
+      return HttpResponse.json({ ...emptyScorecard, openPipeline: '395000.00', openQuoteCount: 1 })
+    }),
+  )
+  signedInAs('Owner')
+  const { user } = renderApp('/')
+  expect(await screen.findByText('₺1.855.000')).toBeInTheDocument()
+
+  await user.click(screen.getByRole('link', { name: 'Teklif Hattı' }))
+  await screen.findByRole('table', { name: 'Teklifler' })
+  await user.click(screen.getByRole('link', { name: 'Karne' }))
+
+  expect(await screen.findByText('Karne yükleniyor…')).toBeInTheDocument()
+  expect(screen.queryByText('₺1.855.000')).not.toBeInTheDocument()
+  answer()
+  expect(await screen.findByText('₺395.000')).toBeInTheDocument()
+  expect(screen.getByText('1 açık teklif')).toBeInTheDocument()
 })

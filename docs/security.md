@@ -35,6 +35,7 @@
 | Finans | okuma | tahsilat işler | tümü | — | okuma |
 | Görüntüleyici | — | — | — | — | okuma |
 
+- **Teklif devri (spec 0004):** atanabilir kullanıcı listesini (kurumun Sahip ve Satış kullanıcıları: kimlik, ad, rol) yalnız Sahip okur; diğer roller 403 alır. Karnedeki açık hat toplamını dört rol de kurumun tamamı için görür; teklif satırı karneye gitmez.
 - **İş yazma yalnız Sahip'indir** (açma, plan, bitirme, tamamlama, iptal; spec 0005). Tek istisna: teklifi
   KAZANILDI ile kapatan Satış'ın işi, teklifi kapatma yetkisiyle açılır.
 - **Karnedeki gider:** Satış ve Görüntüleyici Giderler'i göremez; karnede yalnız toplamları (ay gideri, kategori

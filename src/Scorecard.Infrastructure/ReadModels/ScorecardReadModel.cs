@@ -1,15 +1,19 @@
+using Microsoft.EntityFrameworkCore;
 using Scorecard.Application.Scorecard;
 using Scorecard.Domain.Common;
+using Scorecard.Infrastructure.Persistence;
 
 namespace Scorecard.Infrastructure.ReadModels;
 
-internal sealed class ScorecardReadModel(ExpenseSchedule schedule) : IScorecardReadModel
+/// <summary>Read through the tenant filter only; the open quotes are never cached (docs/architecture.md).</summary>
+internal sealed class ScorecardReadModel(ScorecardDbContext db, ExpenseSchedule schedule) : IScorecardReadModel
 {
-    // Spec 0001 has no quote, job, revenue line or target tables; their specs replace the empty lists.
+    // No revenue line, collection or target sources yet; their specs replace the empty lists.
     public async Task<ScorecardSources> GetSourcesAsync(Period first, Period last, CancellationToken cancellationToken)
     {
         var expenses = await ExpensesAsync(first, last, cancellationToken).ConfigureAwait(false);
-        return new ScorecardSources([], [], expenses, [], []);
+        var openQuotes = await db.Quotes.AsNoTracking().WhereOpen().CurrentAmounts().ToListAsync(cancellationToken).ConfigureAwait(false);
+        return new ScorecardSources([], [], expenses, openQuotes, []);
     }
 
     /// <summary>Spec 0008 R-2/R-4: a monthly expense appears once in each month it counts in.</summary>
