@@ -1,4 +1,5 @@
-import { fireEvent, screen, within } from '@testing-library/react'
+import { onlineManager } from '@tanstack/react-query'
+import { act, fireEvent, screen, within } from '@testing-library/react'
 import { backend } from '../test/handlers'
 import { renderApp, signedInAs } from '../test/renderApp'
 
@@ -175,4 +176,27 @@ test('an address without its expense says so', async () => {
 
   expect(await screen.findByRole('alert')).toHaveTextContent('Gider bulunamadı.')
   expect(screen.getByRole('link', { name: 'Giderlere dön' })).toHaveAttribute('href', '/giderler')
+})
+
+// Review round 1, M-1: the typed fields are a copy, so the save carries the version of that copy.
+test('AC-8: after a reconnect brought a newer expense, the open form still saves with its own version', async () => {
+  const { user } = await openForm('/giderler/e-2/duzenle')
+  const amount = screen.getByLabelText('Tutar (₺, KDV hariç)')
+  await user.clear(amount)
+  await user.type(amount, '13.000')
+  backend.expenses = backend.expenses.map((e) => ({ ...e, version: 2, description: 'Değişen' }))
+
+  act(() => onlineManager.setOnline(false))
+  act(() => onlineManager.setOnline(true))
+  await screen.findByText('Değişen · Pazarlama')
+  await user.click(screen.getByRole('button', { name: 'Gideri kaydet' }))
+
+  expect(
+    await screen.findByText('Gider bu arada değişti; sayfayı yenileyip tekrar deneyin.'),
+  ).toBeInTheDocument()
+  expect(backend.calls.filter((c) => c.startsWith('expense-edit'))).toEqual([
+    expect.stringContaining('{"version":1,'),
+  ])
+  expect(amount).toHaveValue('13.000')
+  expect(backend.expenses.find((e) => e.id === 'e-2')?.amount).toBe('12000.00')
 })

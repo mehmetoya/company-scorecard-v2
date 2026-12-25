@@ -1,4 +1,5 @@
-import { screen, within } from '@testing-library/react'
+import { onlineManager } from '@tanstack/react-query'
+import { act, screen, within } from '@testing-library/react'
 import { HttpResponse, http } from 'msw'
 import { TRACE_ID, backend } from '../test/handlers'
 import { renderApp, signedInAs } from '../test/renderApp'
@@ -166,4 +167,24 @@ test('a failed list shows the support code and can be asked again', async () => 
   fail = false
   await user.click(within(alert).getByRole('button', { name: 'Tekrar dene' }))
   expect(await screen.findByRole('heading', { name: 'Bu ayda gider yok' })).toBeInTheDocument()
+})
+
+test('AC-8: an expense read again while the delete dialog is open is refused with the version it opened with', async () => {
+  const { user } = await openList()
+  await user.click(screen.getByRole('button', { name: 'Fuar standı: Sil' }))
+  backend.expenses = backend.expenses.map((e) =>
+    e.id === 'e-2' ? { ...e, version: 2, description: 'Değişen' } : e,
+  )
+
+  act(() => onlineManager.setOnline(false))
+  act(() => onlineManager.setOnline(true))
+  await screen.findByText('Değişen')
+  const dialog = within(screen.getByRole('dialog', { name: 'Gideri sil' }))
+  await user.click(dialog.getByRole('button', { name: 'Gideri sil' }))
+
+  expect(await dialog.findByRole('alert')).toHaveTextContent(
+    'Gider bu arada değişti; sayfayı yenileyip tekrar deneyin.',
+  )
+  expect(backend.calls).toContain('expense-delete e-2 {"version":1}')
+  expect(backend.expenses).toHaveLength(5)
 })

@@ -57,7 +57,7 @@ function serverErrors(error: ApiError): Errors {
 }
 
 function ExpenseForm({
-  expense,
+  expense: opened,
   categories,
   listMonth,
 }: {
@@ -65,6 +65,9 @@ function ExpenseForm({
   categories: ExpenseCategory[]
   listMonth: string
 }) {
+  // The fields are a copy, so the id, version and series saved with them come from the same copy: a
+  // newer expense read meanwhile must end in a 409, not in these fields replacing it (R-6).
+  const [expense] = useState(opened)
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const category = useRef<HTMLSelectElement>(null)
