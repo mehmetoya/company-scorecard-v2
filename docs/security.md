@@ -18,22 +18,24 @@
 - Log'a ve izlere parola, token, tam e-posta yazılmaz; public token URL'de maskelenir.
 
 ## AuthN / AuthZ
-- **Varsayılan: reddet.** Her uç kimlik doğrulama ister; tek istisna `Scorecard.PublicQuotes` (`/public/*`), token ile.
+- **Varsayılan: reddet.** Her uç kimlik doğrulama ister; istisnalar yalnız `Scorecard.PublicQuotes` (`/public/*`, token ile) ve `/api/auth/*` (giriş, yenileme, çıkış; tek kullanımlık bağlantıyı açma ve parola belirleme).
 - **Tenant çözümleme:** v1'de yalnız JWT claim'i. Kiracı bağlamı olmadan sorgu çalışmaz (EF global filtre).
 - **Parola:** Identity varsayılan hash'i (PBKDF2-SHA512); en az 10 karakter, karakter türü zorunluluğu yok (NIST 800-63B).
 - **Access token:** JWT, 15 dk, istemcide bellekte.
 - **Refresh token:** `HttpOnly; Secure; SameSite=Strict` cookie; DB'de yalnız SHA-256 hash. Her giriş bir zincir (aile) açar; zincirin ömrü girişten 14 gün, yenileme uzatmaz. Her yenilemede rotasyon. Kullanılmış token 30 sn içinde yeniden gelirse (aynı tarayıcıda iki sekme) zincire kardeş token verilir; sonra gelirse yeniden kullanımdır: zincirin bütün token'ları iptal, güvenlik olayı. Çıkış zinciri iptal eder (spec 0002).
 - **Çıkış başarısız olursa:** istemci bu cihazda oturumu kapatır ve "bu cihazda çıkıldı" bayrağını saklar (anahtar değil); açılışta yenileme yapılmaz, çıkış yeniden denenir.
 - **Hesap kilidi:** 5 başarısız girişte 15 dk; sayaç e-posta hash'ine göre tutulur, var olmayan e-posta için de aynı işler (hesabın varlığı sızmaz); kilit sırasındaki denemeler süreyi uzatmaz; başarılı giriş sayacı sıfırlar. Eşikler `Auth:` yapılandırmasından (B-7).
+- **Kullanıcı bağlantıları (spec 0010):** davet (7 gün) ve parola sıfırlama (24 saat); 256-bit rastgele anahtar, DB'de yalnız SHA-256 hash'i; kullanıcı başına tek bağlantı, tek koşullu `UPDATE` ile tek kullanım. Anahtar yalnız oluşturan isteğin yanıtında döner, adresin `#` parçasında taşınır (tarayıcı sunucuya göndermez) ve sunucuya istek gövdesinde gider; log'a, EventLog'a, önbelleğe yazılmaz. Bilinmeyen, dolmuş ve kullanılmış bağlantı aynı 404 yanıtını alır.
+- **Oturumların iptali (spec 0010):** rol değişikliği, kapatma ve parola belirleme kullanıcının bütün refresh token'larını iptal eder; eldeki access token en geç 15 dk'da düşer. Kullanıcı yönetimi bunu beklemez: çağıranın rolü her yazmada veritabanından okunur. Kapalı ya da davet bekleyen hesap doğru parolayla da yanlış parola yanıtını alır, hash maliyeti aynıdır.
 - **Güvenlik olayları:** hesap kilidi, kilidin açılması, token yeniden kullanımı — `SecurityEvent` (EventId 4000) log kaydı: zaman, kurum, kullanıcı, tür; parola, token, e-posta yok.
 - **RBAC** pipeline'da zorunlu; matris (v1):
 
-| Rol | Teklif | İş / Gelir | Gider | Hedef | Karne |
-|---|---|---|---|---|---|
-| Sahip | tümü | tümü | tümü | yaz | tümü |
-| Satış | kendi teklifleri | okuma | — | — | okuma |
-| Finans | okuma | tahsilat işler | tümü | — | okuma |
-| Görüntüleyici | — | — | — | — | okuma |
+| Rol | Teklif | İş / Gelir | Gider | Hedef | Karne | Kullanıcılar |
+|---|---|---|---|---|---|---|
+| Sahip | tümü | tümü | tümü | yaz | tümü | tümü |
+| Satış | kendi teklifleri | okuma | — | — | okuma | — |
+| Finans | okuma | tahsilat işler | tümü | — | okuma | — |
+| Görüntüleyici | — | — | — | — | okuma | — |
 
 - **Public teklif bağlantısı:** 256-bit rastgele token, DB'de yalnız SHA-256 hash'i; tek teklife bağlı; ömür 21 gün; onaydan sonra salt okunur; görüntüleme ve onay IP + zaman damgasıyla EventLog'a; onay kaydı değiştirilemez (BR-10, BR-16).
 - **Rate limit** (konfigürasyondan, pilotla kalibre edilir; aşımda 429 + `Retry-After`):
@@ -43,6 +45,7 @@
 | Public uç | IP başına 20 istek/dk; token başına 200 istek/gün |
 | Public onay POST'u | token başına 5 istek/saat |
 | Login | IP başına 10 istek/dk + hesap kilidi |
+| Bağlantı açma ve parola belirleme (`/api/auth/link`, `/api/auth/password`) | Login ile aynı sayaç: IP başına toplam 10 istek/dk |
 | İç API | kullanıcı başına 300 istek/dk |
 
 - **Güvenlik olayları** EventLog'a: başarısız girişler, yetki ihlali denemeleri, public uç anomalileri (A09).

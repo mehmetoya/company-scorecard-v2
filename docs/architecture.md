@@ -29,7 +29,8 @@ Web rotaları ve rol tablosu (`web/src/sections.ts`, rol matrisi `docs/security.
 (dört rol), `/teklifler`, `/musteriler` ve `/isler` (Sahip, Satış, Finans; teklif ve müşteri
 yazan ekranlar — `/teklifler/yeni`, `/teklifler/:id/duzenle`, `/teklifler/:id/revizyon` — yalnız
 Sahip ve Satış), `/giderler` (Sahip, Finans),
-`/hedefler` ve `/ayarlar` (Sahip); `/giris` anonim. Rolün göremediği bölüm "erişiminiz yok" sayfası
+`/hedefler` ve `/ayarlar` (Sahip; Ayarlar bugün kullanıcı yönetimidir); `/giris`, `/davet` ve
+`/parola-sifirla` anonim (bağlantı anahtarı adresin `#` parçasında, spec 0010). Rolün göremediği bölüm "erişiminiz yok" sayfası
 gösterir, görebildiği ama henüz yapılmamış bölüm karneye yönlendirir.
 
 ## Communication rules
@@ -52,6 +53,12 @@ gösterir, görebildiği ama henüz yapılmamış bölüm karneye yönlendirir.
   satırı benzersiz indeksle eklenir, çakışan ekleme artırmaya döner. Paralel açılışlar ayrı numara
   alır. Teklif sayaçtan sonra ayrı kaydedilir: kayıt başarısız olursa o numara boş kalır, bir daha
   verilmez.
+- **Kullanıcı yönetimi kilit sırası (spec 0010):** kullanıcıyı değiştiren her komut önce kurum satırını,
+  sonra kullanıcı satırını kilitler ve çağıranın hâlâ etkin Sahip olduğunu veritabanından doğrular
+  (değilse 403). "En az bir etkin Sahip" kuralı bu kilidin içinde sayılır.
+- **Oturum açma ile yarış:** refresh token, kullanıcının `SecurityStamp`'i okunduğu andakiyle aynıysa ve
+  hesap kapalı değilse yazılır. Rol değişikliği, kapatma ve parola belirleme damgayı değiştirir ve
+  refresh token'ları iptal eder; o sırada süren giriş ya da yenileme oturum bırakmaz.
 
 ## Forbidden dependencies (make them testable)
 
@@ -63,7 +70,9 @@ Mimari testler (ArchUnitNET) bunları `scripts/check` içinde doğrular:
 4. Kiracıya ait her entity `ITenantOwned` uygular. `IgnoreQueryFilters`, `FromSqlRaw`, `ExecuteSqlRaw` yalnız isimli izin listesinde kullanılır; listede tek kayıt: public token araması (tenant token'dan çözülür). İstisna: kimlik deposu
    (`AppUser`, `RefreshToken`, `LoginThrottleEntry`) filtresizdir — giriş, kiracı bilinmeden e-postayla
    aranır. Yalnız `Infrastructure/Identity` okur; okuma yalnız e-posta, kullanıcı kimliği (kiracıyla
-   birlikte), token hash'i, token zinciri (aynı token'dan) ya da e-posta hash'i ile yapılır.
+   birlikte), token hash'i, token zinciri (aynı token'dan) ya da e-posta hash'i ile yapılır. Spec 0010
+   iki biçim ekler: kurumun kullanıcı listesi ve yönetimi (kiracı koşulu her sorguda açıkça yazılır) ve
+   tek kullanımlık bağlantının anahtar hash'i (anonim; kiracı bulunan kullanıcıdan gelir).
    `LoginThrottleEntry` kiracı taşımaz (var olmayan e-postalar için de tutulur, spec 0002). Mimari
    test bu üç tipi adıyla ayırır.
 5. Bir feature başka bir feature'ın iç tiplerine (handler, entity yapılandırması) referans vermez.
