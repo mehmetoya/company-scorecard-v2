@@ -1,6 +1,6 @@
 # Spec 0008 — Gider ve ileri projeksiyon
 
-- Status: Draft
+- Status: Approved
 - Mode: lite
 - Plan: `specs/plans/0008-plan.md`
 - Self-critique: done
