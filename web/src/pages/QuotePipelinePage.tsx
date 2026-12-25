@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { ApiError, SessionExpiredError } from '../api/client'
 import { getPipeline, getQuote, quoteKeys, sendQuote, type PipelineFilters } from '../api/quotes'
+import { shownData } from '../api/shownData'
 import type { Pipeline, QuoteDetail, QuoteRow, StatusFilter } from '../api/types'
 import { useMe } from '../auth/AuthProvider'
 import { AppShell } from '../components/AppShell'
@@ -142,8 +143,8 @@ function ChainPanel({
       </p>
     )
   // A failed refetch keeps the quote it had: an open dialog and what was chosen in it stay.
-  if (!query.data) return <p className="panel-text">{strings.quoteForm.notFound}</p>
-  const quote = query.data
+  const quote = shownData(query)
+  if (!quote) return <p className="panel-text">{strings.quoteForm.notFound}</p>
   const current = quote.revisions.at(-1)
   const open = quote.status === 'Draft' || quote.status === 'Sent' || quote.status === 'InRevision'
 
@@ -315,6 +316,7 @@ export function QuotePipelinePage() {
     gcTime: 0,
     placeholderData: (previous) => previous,
   })
+  const data = shownData(query)
   const filtered = filters.status !== 'all' || filters.responsible !== '' || filters.search !== ''
 
   let body
@@ -325,7 +327,7 @@ export function QuotePipelinePage() {
       </p>
     )
     // A failed refetch keeps the list it had, and with it the open chain and its dialogs.
-  } else if (!query.data) {
+  } else if (!data) {
     body =
       query.error instanceof SessionExpiredError ? null : (
         <Failed
@@ -333,7 +335,7 @@ export function QuotePipelinePage() {
           onRetry={() => void query.refetch()}
         />
       )
-  } else if (query.data.items.length === 0 && !filtered) {
+  } else if (data.items.length === 0 && !filtered) {
     body = <Empty canWrite={canWrite} />
   } else {
     body = (
@@ -361,7 +363,7 @@ export function QuotePipelinePage() {
                   onChange={(e) => setFilters({ ...filters, responsible: e.target.value })}
                 >
                   <option value="">{t.filterAll}</option>
-                  {query.data.responsibles.map((r) => (
+                  {data.responsibles.map((r) => (
                     <option key={r.id} value={r.id}>
                       {r.name}
                     </option>
@@ -388,11 +390,11 @@ export function QuotePipelinePage() {
         </div>
         <div className="pipeline">
           <div className="pipeline-list">
-            {query.data.items.length === 0 ? (
+            {data.items.length === 0 ? (
               <p className="panel panel-text">{t.noMatch}</p>
             ) : (
               <QuoteTable
-                items={query.data.items}
+                items={data.items}
                 showResponsible={showResponsible}
                 selectedId={selectedId}
                 onSelect={(id) => setParams({ teklif: id })}
@@ -420,8 +422,8 @@ export function QuotePipelinePage() {
 
   return (
     <AppShell title={strings.sections.teklifler}>
-      <Head data={query.data} />
-      {query.data && <WinRatePanel rate={query.data.winRate} />}
+      <Head data={data} />
+      {data && <WinRatePanel rate={data.winRate} />}
       {body}
     </AppShell>
   )

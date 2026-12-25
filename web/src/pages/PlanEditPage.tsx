@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { ApiError } from '../api/client'
 import { getJob, jobKeys, savePlan } from '../api/jobs'
+import { shownData } from '../api/shownData'
 import type { JobDetail } from '../api/types'
 import { AppShell } from '../components/AppShell'
 import { MonthSelect } from '../components/MonthSelect'
@@ -235,17 +236,20 @@ function PlanForm({ job: opened }: { job: JobDetail }) {
 export function PlanEditPage() {
   const { id = '' } = useParams()
   const query = useQuery({ queryKey: jobKeys.detail(id), queryFn: () => getJob(id), staleTime: 0 })
-  const job = query.data
+  // PlanForm copies the job once, when it opens, so it waits for one read that succeeded since the page
+  // was opened; isFetchedAfterMount alone is also true after a failed one.
+  const [readId, setReadId] = useState<string | null>(null)
+  if (readId !== id && query.isSuccess && query.isFetchedAfterMount) setReadId(id)
+  const job = readId === id ? shownData(query) : undefined
 
   let body
-  // PlanForm copies the job once, when it opens, so it waits for a fresh one instead of a cached copy.
   if (query.isPending || !query.isFetchedAfterMount)
     body = (
       <p role="status" className="small muted">
         {strings.jobs.planLoading}
       </p>
     )
-  // A failed refetch keeps the job it had, and so the form with what was typed; saving an old copy ends in a 409.
+  // After that a failed refetch keeps the form with what was typed; saving an old copy ends in a 409.
   else if (job?.status !== 'Active')
     body = (
       <>

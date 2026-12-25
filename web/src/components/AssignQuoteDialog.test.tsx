@@ -188,3 +188,26 @@ test('spec 0005 AC-10: when the refetches after a reconnect fail, the open dialo
   expect(screen.getByRole('dialog', { name: 'Sorumluyu değiştir' })).toBeInTheDocument()
   expect(select).toHaveDisplayValue('Can Toprak (Satış)')
 })
+
+test('spec 0005 AC-9: a quote read again while the dialog is open is not handed over unseen', async () => {
+  const { dialog, select, user } = await openDialog()
+  await user.selectOptions(
+    select,
+    await dialog.findByRole('option', { name: 'Can Toprak (Satış)' }),
+  )
+  const quote = backend.quotes[0]
+  if (!quote) throw new Error('no quote')
+  quote.version = 2
+  quote.title = 'Değişen teklif'
+
+  act(() => onlineManager.setOnline(false))
+  act(() => onlineManager.setOnline(true))
+  await screen.findByText(/^Değişen teklif · /)
+  await user.click(dialog.getByRole('button', { name: 'Kaydet' }))
+
+  expect(
+    await dialog.findByText('Teklif bu arada değişti; sayfayı yenileyip tekrar deneyin.'),
+  ).toBeInTheDocument()
+  expect(backend.calls).toContain('assign {"version":1,"userId":"u-5"}')
+  expect(quote.responsibleName).toBe('Aslı Demir')
+})
