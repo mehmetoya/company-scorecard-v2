@@ -111,6 +111,7 @@ if (!app.Environment.IsDevelopment())
 app.UseSecurityHeaders();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UsePublicQuoteAnomalies();
 app.UseRateLimiter();
 
 app.MapAuth();

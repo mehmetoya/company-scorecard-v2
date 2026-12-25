@@ -88,8 +88,11 @@
   process belleğindedir; pencere ilk istekle başlar, `Retry-After` kalan süredir. Yeniden başlatınca sıfırlanır, birden çok
   örnek çalışırsa her örnek ayrı sayar.
 
-- **Güvenlik olayları** EventLog'a: başarısız girişler, yetki ihlali denemeleri, public uç anomalileri (A09). Public uç kısmı henüz yapılmadı (B-34):
-  geçersiz bağlantı (404 `link_invalid`) ve sınır aşımı (429) olay yazmaz.
+- **Güvenlik olayları** EventLog'a: başarısız girişler, yetki ihlali denemeleri (A09).
+- **Public uç anomalileri (B-34):** geçersiz bağlantı (404, `InvalidLink`) ve sınır aşımı (429, `LimitReached`) `SecurityEvent`
+  (EventId 4000) log kaydıdır; bağlantı bilinmediği için kurumu yoktur, bu yüzden EventLog'a yazılmaz. İstek başına değil, tür ve
+  adres (IPv6'da /64) başına `PublicQuotes:IpWindow` penceresinde bir kez yazılır: tür, adres, son kayıttan beri sayı, zaman.
+  Aynı anda en çok 1.000 adres izlenir, fazlası `other` satırında toplanır: istekler log'u ve belleği dolduramaz. Anahtar ve özeti yazılmaz.
 
 ## Dependencies
 - Yeni paket plan'da gerekçesiyle yazılır; plan onayı paketin onayıdır.

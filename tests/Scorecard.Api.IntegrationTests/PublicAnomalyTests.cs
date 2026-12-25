@@ -1,0 +1,129 @@
+using System.Globalization;
+using System.Net;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Testing;
+using Scorecard.Api.IntegrationTests.Infrastructure;
+using Scorecard.Domain.Quotes;
+
+namespace Scorecard.Api.IntegrationTests;
+
+/// <summary>B-34: probing the public endpoints leaves a security event, but not one per request.</summary>
+[Trait("Category", "Integration")]
+public sealed class PublicAnomalyTests
+{
+    [Fact]
+    public async Task InvalidLinks_AreOneEventPerAddressAndWindow_WithTheirCount()
+    {
+        await using var api = await StartAsync(new LoggingApi());
+        var key = QuoteLinkKey.Create().Value;
+        for (var i = 0; i < 3; i++)
+        {
+            await api.OpenAsync(key);
+            await api.ApproveAsync(key);
+        }
+
+        await api.OpenAsync(null, "198.51.100.9");
+        Assert.Equal([("InvalidLink", PublicApi.ClientIp, 1), ("InvalidLink", "198.51.100.9", 1)], Events(api));
+
+        api.Clock.Advance(TimeSpan.FromMinutes(1));
+        await api.OpenAsync(key);
+
+        // The five that were held back and this one.
+        Assert.Equal(("InvalidLink", PublicApi.ClientIp, 6), Events(api)[^1]);
+        Assert.Equal(3, Events(api).Count);
+        Assert.All(Records(api), r =>
+        {
+            Assert.Equal((4000, LogLevel.Warning), (r.Id.Id, r.Level));
+            Assert.DoesNotContain(key, r.Message, StringComparison.Ordinal);
+            Assert.DoesNotContain(QuoteLinkKey.Parse(key)!.Hash, r.Message, StringComparison.Ordinal);
+        });
+    }
+
+    [Fact]
+    public async Task LimitReached_IsOneEvent_ForTheAddressAndForTheLink()
+    {
+        await using var perIp = await StartAsync(new LoggingApi(ip: 1));
+        for (var i = 0; i < 4; i++)
+        {
+            await perIp.OpenAsync("yok");
+        }
+
+        Assert.Equal([("InvalidLink", PublicApi.ClientIp, 1), ("LimitReached", PublicApi.ClientIp, 1)], Events(perIp));
+
+        await using var perLink = await StartAsync(new LoggingApi(key: 1));
+        var sales = await perLink.SignedInClientAsync(Seed.BoreasSales);
+        var link = await sales.NewLinkAsync((await sales.SentAsync(perLink)).Id);
+        await perLink.OpenAsync(link.Key);
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await perLink.OpenAsync(link.Key)).StatusCode);
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await perLink.ApproveAsync(link.Key)).StatusCode);
+
+        Assert.Equal([("LimitReached", PublicApi.ClientIp, 1)], Events(perLink));
+    }
+
+    [Fact]
+    public async Task OrdinaryAnswers_LeaveNoEvent()
+    {
+        await using var api = await StartAsync(new LoggingApi());
+        var sales = await api.SignedInClientAsync(Seed.BoreasSales);
+        var link = await sales.NewLinkAsync((await sales.SentAsync(api)).Id);
+
+        Assert.Equal(HttpStatusCode.OK, (await api.OpenAsync(link.Key)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await api.ApproveAsync(link.Key, 0, "")).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await api.ApproveAsync(link.Key, 9)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await api.ApproveAsync(link.Key)).StatusCode);
+
+        Assert.Empty(Events(api));
+    }
+
+    [Fact]
+    public async Task ManyAddresses_CannotFloodTheLog()
+    {
+        // One IPv6 customer may own thousands of /64 networks: past 1,000 addresses in a window the rest share one line.
+        await using var api = await StartAsync(new LoggingApi());
+
+        for (var i = 0; i < 1_050; i++)
+        {
+            await api.OpenAsync("yok", string.Create(CultureInfo.InvariantCulture, $"2001:db8:{i:x}::1"));
+        }
+
+        var events = Events(api);
+        Assert.Equal(1_001, events.Count);
+        Assert.Equal(("InvalidLink", "2001:db8::/64", 1), events[0]);
+        Assert.Equal(("InvalidLink", "other", 1), events[^1]);
+
+        // The next window starts with room again.
+        api.Clock.Advance(TimeSpan.FromMinutes(1));
+        await api.OpenAsync("yok", "2001:db8:ffff::1");
+        Assert.Equal(("InvalidLink", "2001:db8:ffff::/64", 1), Events(api)[^1]);
+    }
+
+    private static List<FakeLogRecord> Records(ApiFactory api) =>
+        [.. api.Services.GetFakeLogCollector().GetSnapshot().Where(r => r.Id.Name == "SecurityEvent")];
+
+    private static List<(string Kind, string Client, int Count)> Events(ApiFactory api) =>
+        [.. Records(api).Select(r => (Field(r, "Kind"), Field(r, "Client"), int.Parse(Field(r, "Count"), CultureInfo.InvariantCulture)))];
+
+    private static string Field(FakeLogRecord record, string name) => record.StructuredState!.Single(p => p.Key == name).Value!;
+
+    private static async Task<LoggingApi> StartAsync(LoggingApi api)
+    {
+        await api.InitializeAsync();
+        return api;
+    }
+
+    private sealed class LoggingApi(int ip = 100_000, int key = 100_000) : PublicApi
+    {
+        protected override IReadOnlyDictionary<string, string> Settings { get; } = new Dictionary<string, string>
+        {
+            ["PublicQuotes:IpPermitLimit"] = ip.ToString(CultureInfo.InvariantCulture),
+            ["PublicQuotes:KeyPermitLimit"] = key.ToString(CultureInfo.InvariantCulture),
+        };
+
+        protected override void ConfigureTestServices(IServiceCollection services)
+        {
+            base.ConfigureTestServices(services);
+            services.AddLogging(b => b.AddFakeLogging());
+        }
+    }
+}
