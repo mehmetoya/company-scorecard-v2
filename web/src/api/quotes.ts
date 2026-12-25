@@ -2,6 +2,7 @@
 import { apiGet, apiSend } from './client'
 import type {
   Assignee,
+  CreatedApprovalLink,
   Customer,
   CustomerInput,
   LossReason,
@@ -58,6 +59,13 @@ export const getAssignees = () => apiGet<Assignee[]>('/api/quotes/assignees')
 
 export const assignQuote = (id: string, version: number, userId: string) =>
   apiSend<QuoteDetail>('POST', `/api/quotes/${id}/assign`, { version, userId })
+
+/** Spec 0009: a new customer link ends the one before it. */
+export const createApprovalLink = (id: string) =>
+  apiSend<CreatedApprovalLink>('POST', `/api/quotes/${id}/approval-link`, {})
+
+export const revokeApprovalLink = (id: string) =>
+  apiSend<QuoteDetail>('POST', `/api/quotes/${id}/approval-link/revoke`, {})
 
 export const getCustomers = () => apiGet<Customer[]>('/api/customers')
 

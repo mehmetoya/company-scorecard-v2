@@ -138,6 +138,15 @@ export interface QuoteDetail {
   revisions: Revision[]
   /** The job a won quote opened (spec 0005). */
   job?: { id: string; number: string } | null
+  /** The customer link in force, never its key (spec 0009). */
+  approvalLink?: { createdByName: string; createdAt: string; expiresAt: string } | null
+}
+
+/** The only answer that carries a customer link's key (spec 0009, S-1). */
+export interface CreatedApprovalLink {
+  key: string
+  expiresAt: string
+  quote: QuoteDetail
 }
 
 /** What the quote form sends: the amount as whole lira digits, the date as YYYY-MM-DD. */
