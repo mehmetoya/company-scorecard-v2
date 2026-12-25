@@ -14,6 +14,9 @@ public enum Tenancy
 
     /// <summary>Tenant data addressed by an id in the route: another tenant's id must answer 404.</summary>
     TenantIdRoute = 3,
+
+    /// <summary>One quote of one tenant, opened by a customer link's key instead of a sign-in (spec 0009).</summary>
+    PublicLink = 4,
 }
 
 public sealed record TenancyMetadata(Tenancy Tenancy);

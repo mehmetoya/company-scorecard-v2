@@ -3,6 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Scorecard.Application\Scorecard.Application.csproj" />
     <ProjectReference Include="..\Scorecard.Infrastructure\Scorecard.Infrastructure.csproj" />
+    <ProjectReference Include="..\Scorecard.PublicQuotes\Scorecard.PublicQuotes.csproj" />
   </ItemGroup>
 
   <ItemGroup>

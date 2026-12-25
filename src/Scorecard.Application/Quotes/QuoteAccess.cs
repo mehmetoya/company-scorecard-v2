@@ -13,7 +13,10 @@ public sealed record RevisionView(int Number, Money Amount, DateOnly ValidUntil,
 public sealed record QuoteDetail(
     Guid Id, string Number, string Title, Guid CustomerId, string CustomerTitle, Guid ResponsibleUserId, string ResponsibleName,
     QuoteStatus Status, LossReason? LossReason, Money? WonAmount, int? AgeDays, bool Expired, uint Version, IReadOnlyList<RevisionView> Revisions,
-    QuoteJob? Job = null);
+    QuoteJob? Job = null, ApprovalLinkView? ApprovalLink = null);
+
+/// <summary>The customer link in force, never its key (spec 0009, S-2).</summary>
+public sealed record ApprovalLinkView(string CreatedByName, DateTimeOffset CreatedAt, DateTimeOffset ExpiresAt);
 
 /// <summary>
 /// Who may see which quote (spec 0003 R-7, plan R-6) and the shared steps of every quote command:
@@ -89,7 +92,9 @@ public static class QuoteAccess
         ArgumentNullException.ThrowIfNull(users);
         ArgumentNullException.ThrowIfNull(now);
         var customer = await store.CustomerTitleAsync(quote.CustomerId, cancellationToken).ConfigureAwait(false) ?? string.Empty;
-        var names = await users.NamesAsync([quote.ResponsibleUserId], cancellationToken).ConfigureAwait(false);
+        var link = await store.ActiveLinkAsync(quote.Id, now.Instant, cancellationToken).ConfigureAwait(false);
+        Guid[] people = link is null ? [quote.ResponsibleUserId] : [quote.ResponsibleUserId, link.CreatedByUserId];
+        var names = await users.NamesAsync([.. people.Distinct()], cancellationToken).ConfigureAwait(false);
         return new QuoteDetail(
             quote.Id,
             quote.Number,
@@ -105,7 +110,8 @@ public static class QuoteAccess
             quote.IsExpired(now.Today),
             quote.Version,
             [.. quote.Revisions.OrderBy(r => r.Number).Select(r => new RevisionView(r.Number, r.Amount, r.ValidUntil, r.ScopeNote, r.CreatedAt, r.SentAt))],
-            quote.Status == QuoteStatus.Won ? await store.JobOfAsync(quote.Id, cancellationToken).ConfigureAwait(false) : null);
+            quote.Status == QuoteStatus.Won ? await store.JobOfAsync(quote.Id, cancellationToken).ConfigureAwait(false) : null,
+            link is null ? null : new ApprovalLinkView(names.GetValueOrDefault(link.CreatedByUserId, string.Empty), link.CreatedAt, link.ExpiresAt));
     }
 
     /// <summary>

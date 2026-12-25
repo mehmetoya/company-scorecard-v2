@@ -61,6 +61,25 @@ export function formatInstantDateTime(isoInstant: string): string {
   return `${formatInstantDate(isoInstant)} ${time}`
 }
 
+/** A wait in the largest unit that says it plainly: a daily limit can last hours (spec 0009, S-8). */
+function waitUnit(seconds: number): [number, 'second' | 'minute' | 'hour'] {
+  if (seconds <= 90) return [seconds, 'second']
+  if (seconds <= 90 * 60) return [Math.ceil(seconds / 60), 'minute']
+  return [Math.ceil(seconds / 3600), 'hour']
+}
+
+/** 42 → "42 saniye", 600 → "10 dakika", 80000 → "23 saat". */
+export function waitLong(seconds: number): string {
+  const [count, unit] = waitUnit(seconds)
+  return strings.waits.long[unit](count)
+}
+
+/** 42 → "42 sn", 600 → "10 dk", 80000 → "23 sa". */
+export function waitShort(seconds: number): string {
+  const [count, unit] = waitUnit(seconds)
+  return strings.waits.short[unit](count)
+}
+
 /**
  * What the user typed as a whole-lira amount: "450.000" or "450 000" → "450000".
  * A comma means kuruş, which quotes do not take (spec 0003, R-2).
@@ -97,4 +116,9 @@ export function formatInstant(isoInstant: string): string {
     minute: '2-digit',
   })
   return `${formatInstantDate(isoInstant)} ${time}`
+}
+
+/** The same inside a sentence, as Turkish writes the hour (spec 0009): "25.12.2026 16.05". */
+export function formatInstantInText(isoInstant: string): string {
+  return formatInstant(isoInstant).replace(':', '.')
 }

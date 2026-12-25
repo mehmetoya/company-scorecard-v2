@@ -48,8 +48,29 @@ public sealed class NeighborTenantTests(ApiFactory api) : IClassFixture<ApiFacto
                 continue;
             }
 
-            Assert.Null(endpoint.Metadata.GetMetadata<IAllowAnonymous>());
             var methods = endpoint.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods ?? [];
+            if (tenancy == Tenancy.PublicLink)
+            {
+                // The one exception docs/security.md names: /public/*, opened by a link's key (spec 0009).
+                // Without a key every method is refused with the answer an unknown key gets.
+                Assert.StartsWith("/public/", path, StringComparison.Ordinal);
+                Assert.NotEmpty(methods);
+                foreach (var method in methods)
+                {
+                    using var request = new HttpRequestMessage(new HttpMethod(method), path);
+                    if (method != "GET")
+                    {
+                        request.Content = JsonContent.Create(new { revision = 0, name = "Komşu" });
+                    }
+
+                    var refused = await anonymousClient.SendAsync(request, TestContext.Current.CancellationToken);
+                    Assert.Equal((HttpStatusCode.NotFound, "link_invalid"), (refused.StatusCode, await refused.CodeAsync()));
+                }
+
+                continue;
+            }
+
+            Assert.Null(endpoint.Metadata.GetMetadata<IAllowAnonymous>());
             if (methods.Contains("GET"))
             {
                 var response = await anonymousClient.GetAsync(path.Replace("{id}", DevSeed.KuzeyId.ToString(), StringComparison.Ordinal), TestContext.Current.CancellationToken);

@@ -5,7 +5,8 @@ export default defineConfig({
   plugins: [react()],
   server: {
     // Same origin for the API so the refresh cookie (SameSite=Strict) travels.
-    proxy: { '/api': 'http://localhost:5080' },
+    // /public is the customer page's API (spec 0009).
+    proxy: { '/api': 'http://localhost:5080', '/public': 'http://localhost:5080' },
   },
   test: {
     environment: 'jsdom',

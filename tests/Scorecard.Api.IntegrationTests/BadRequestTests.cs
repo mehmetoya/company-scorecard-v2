@@ -35,6 +35,9 @@ public sealed class BadRequestTests
             (HttpMethod.Put, $"/api/expenses/{Id}", "{\"amount\": \"10\""),
             (HttpMethod.Get, "/api/expenses?categoryId=kimlik-degil", null),
             (HttpMethod.Post, "/api/customers", "null"),
+            (HttpMethod.Post, "/public/quote/approval", "{\"revision\": "),
+            (HttpMethod.Post, "/public/quote/approval", "{\"revision\": \"kimlik-degil\", \"name\": \"X\"}"),
+            (HttpMethod.Post, "/public/quote/approval", "null"),
             (HttpMethod.Get, "/api/quotes/kimlik-degil", null),
             (HttpMethod.Get, "/api/quotes?responsible=kimlik-degil", null),
         ];
@@ -55,7 +58,7 @@ public sealed class BadRequestTests
             using var problem = JsonDocument.Parse(text);
             Assert.True(problem.RootElement.TryGetProperty("code", out var code) && code.GetString() == "bad_request", what);
             Assert.Matches("^[0-9a-f]{32}$", problem.RootElement.GetProperty("traceId").GetString());
-            foreach (var inner in new[] { "Exception", "System.", "Scorecard.", "$.", "kimlik-degil", "QuoteBody", "Guid", "   at " })
+            foreach (var inner in new[] { "Exception", "System.", "Scorecard.", "$.", "kimlik-degil", "QuoteBody", "ApprovalBody", "Guid", "   at " })
             {
                 Assert.False(text.Contains(inner, StringComparison.Ordinal), $"'{inner}' in {what}");
             }

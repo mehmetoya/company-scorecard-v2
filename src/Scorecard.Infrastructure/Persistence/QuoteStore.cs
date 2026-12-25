@@ -86,6 +86,60 @@ internal sealed class QuoteStore(ScorecardDbContext db) : IQuoteStore
     public Task<QuoteJob?> JobOfAsync(Guid quoteId, CancellationToken cancellationToken) =>
         db.Jobs.Where(j => j.QuoteId == quoteId).Select(j => new QuoteJob(j.Id, j.Number)).FirstOrDefaultAsync(cancellationToken);
 
+    public Task<QuoteApprovalLink?> ActiveLinkAsync(Guid quoteId, DateTimeOffset now, CancellationToken cancellationToken) =>
+        db.QuoteApprovalLinks.AsNoTracking().FirstOrDefaultAsync(l => l.QuoteId == quoteId && l.RevokedAt == null && l.ExpiresAt > now, cancellationToken);
+
+    public async Task<bool> ReplaceLinkAsync(QuoteApprovalLink link, EventLogEntry entry, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(link);
+        ArgumentNullException.ThrowIfNull(entry);
+        var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        await using (transaction.ConfigureAwait(false))
+        {
+            await db.QuoteApprovalLinks
+                .Where(l => l.QuoteId == link.QuoteId && l.RevokedAt == null)
+                .ExecuteUpdateAsync(u => u.SetProperty(l => l.RevokedAt, link.CreatedAt), cancellationToken)
+                .ConfigureAwait(false);
+            db.QuoteApprovalLinks.Add(link);
+            db.EventLog.Add(entry);
+            try
+            {
+                await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+            {
+                // Two parallel requests: one link stays in force (plan 0009, R-12).
+                db.ChangeTracker.Clear();
+                return false;
+            }
+
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+    }
+
+    public async Task RevokeLinkAsync(Guid quoteId, EventLogEntry entry, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        var now = entry.OccurredAt;
+        var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        await using (transaction.ConfigureAwait(false))
+        {
+            var revoked = await db.QuoteApprovalLinks
+                .Where(l => l.QuoteId == quoteId && l.RevokedAt == null && l.ExpiresAt > now)
+                .ExecuteUpdateAsync(u => u.SetProperty(l => l.RevokedAt, now), cancellationToken)
+                .ConfigureAwait(false);
+            if (revoked == 0)
+            {
+                return;
+            }
+
+            db.EventLog.Add(entry);
+            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        }
+    }
+
     public void Add(Quote quote) => db.Quotes.Add(quote);
 
     public void Add(EventLogEntry entry) => db.EventLog.Add(entry);

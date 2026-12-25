@@ -18,6 +18,7 @@ using Scorecard.Infrastructure;
 using Scorecard.Infrastructure.Identity;
 using Scorecard.Infrastructure.Persistence;
 using Scorecard.Infrastructure.Seeding;
+using Scorecard.PublicQuotes;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -70,7 +71,7 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
         };
     });
 // docs/security.md: default deny. An endpoint without its own policy still needs a signed-in user;
-// only /api/auth/* opts out with AllowAnonymous.
+// only /api/auth/* and the public module (/public/*, opened by a link's key) opt out with AllowAnonymous.
 builder.Services.AddAuthorizationBuilder()
     .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 
@@ -92,6 +93,7 @@ builder.Services.Configure<RouteHandlerOptions>(o => o.ThrowOnBadRequest = false
 
 builder.Services.AddLoginRateLimit();
 builder.Services.AddHostedService<IdentityCleanupJob>();
+builder.Services.AddPublicQuotes(builder.Configuration);
 
 var app = builder.Build();
 
@@ -117,6 +119,7 @@ app.MapCollections();
 app.MapTargets();
 app.MapExpenses();
 app.MapUsers();
+app.MapPublicQuotes().WithTenancy(Tenancy.PublicLink);
 
 if (app.Environment.IsDevelopment())
 {

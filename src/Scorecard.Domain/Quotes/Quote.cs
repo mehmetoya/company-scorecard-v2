@@ -22,6 +22,11 @@ public sealed class Quote : ITenantOwned
     public static readonly DomainError DraftCannotBeWonOrLost = new("quote_not_sent", "Taslak teklif yalnız vazgeçildi olarak kapanır.");
     public static readonly DomainError LossReasonRequired = new("loss_reason_required", "Kayıp nedeni seçin.", "lossReason");
 
+
+    // Spec 0009: what the customer's page may be told.
+    public static readonly DomainError RevisionChanged = new("quote_changed", "Teklif bu arada güncellendi; güncel hâlini inceleyin.");
+    public static readonly DomainError NotApprovable = new("approval_closed", "Bu teklif şu anda onaylanamaz.");
+
     private readonly List<QuoteRevision> revisions = [];
 
     private Quote()
@@ -89,6 +94,9 @@ public sealed class Quote : ITenantOwned
     public IReadOnlyList<QuoteRevision> Revisions => revisions;
 
     public QuoteRevision Current => revisions.MaxBy(r => r.Number) ?? throw new InvalidOperationException("A quote always has R0.");
+
+    /// <summary>The newest revision the customer has received; an open revision is never shown to them (spec 0009, R-5).</summary>
+    public QuoteRevision? LastSent => revisions.Where(r => r.IsSent).MaxBy(r => r.Number);
 
     public bool IsOpen => Status.IsOpen();
 
@@ -257,6 +265,41 @@ public sealed class Quote : ITenantOwned
 
         WonAmount = Current.Amount;
         return Close(QuoteStatus.Won, now);
+    }
+
+    /// <summary>Spec 0009, R-1: a customer link is made for a quote that is sent and still valid.</summary>
+    public DomainError? CheckLinkable(DateOnly today)
+    {
+        if (!IsOpen)
+        {
+            return Closed;
+        }
+
+        if (Status != QuoteStatus.Sent)
+        {
+            return NotSent;
+        }
+
+        return IsExpired(today) ? Expired : null;
+    }
+
+    /// <summary>
+    /// Spec 0009, R-3 and R-5: the customer accepts exactly the revision they were shown. Unlike
+    /// <see cref="Win"/>, only a sent, unexpired quote can be won this way.
+    /// </summary>
+    public DomainError? Approve(int seenRevision, DateTimeOffset now, DateOnly today)
+    {
+        if (Status != QuoteStatus.Sent)
+        {
+            return NotApprovable;
+        }
+
+        if (Current.Number != seenRevision)
+        {
+            return RevisionChanged;
+        }
+
+        return IsExpired(today) ? NotApprovable : Win(now);
     }
 
     /// <summary>R-4, BR-3: lost from sent or in revision, only with a reason.</summary>

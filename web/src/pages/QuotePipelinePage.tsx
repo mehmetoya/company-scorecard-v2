@@ -7,6 +7,7 @@ import { shownData } from '../api/shownData'
 import type { Pipeline, QuoteDetail, QuoteRow, StatusFilter } from '../api/types'
 import { useMe } from '../auth/AuthProvider'
 import { AppShell } from '../components/AppShell'
+import { ApprovalLinkPanel } from '../components/ApprovalLinkPanel'
 import { AssignQuoteDialog } from '../components/AssignQuoteDialog'
 import { CloseQuoteDialog } from '../components/CloseQuoteDialog'
 import { RevisionChain } from '../components/RevisionChain'
@@ -199,6 +200,12 @@ function ChainPanel({
         </p>
       )}
       <RevisionChain quote={quote} />
+      <ApprovalLinkPanel
+        key={quote.id}
+        quote={quote}
+        canWrite={canWrite}
+        onChanged={(changed) => void refresh(changed)}
+      />
       {failure && (
         <div role="alert" className="alert alert-error">
           {failure}

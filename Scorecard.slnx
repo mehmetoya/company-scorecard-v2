@@ -4,6 +4,7 @@
     <Project Path="src/Scorecard.Application/Scorecard.Application.csproj" />
     <Project Path="src/Scorecard.Domain/Scorecard.Domain.csproj" />
     <Project Path="src/Scorecard.Infrastructure/Scorecard.Infrastructure.csproj" />
+    <Project Path="src/Scorecard.PublicQuotes/Scorecard.PublicQuotes.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Scorecard.Api.IntegrationTests/Scorecard.Api.IntegrationTests.csproj" />

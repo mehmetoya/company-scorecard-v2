@@ -26,6 +26,7 @@ import type {
   UserLink,
   WinRate,
 } from '../api/types'
+import type { PublicQuote } from '../public/publicApi'
 import { fromKurus, splitKurus, toKurus } from '../lib/money'
 import { addMonths, periodRange } from '../lib/period'
 
@@ -89,9 +90,14 @@ export const backend = {
   /** Spec 0010: the organization's users, and the user each open link's key belongs to. */
   users: [] as UserAccount[],
   links: {} as Record<string, string>,
+  /** Spec 0009: what the customer's link opens, and a limit on the public page. */
+  publicQuote: null as PublicQuote | null,
+  publicRetryAfter: null as number | null,
   reset() {
     this.users = sampleUsers()
     this.links = {}
+    this.publicQuote = null
+    this.publicRetryAfter = null
     this.targets = {}
     this.expenses = sampleExpenses()
     this.categories = sampleCategories()
@@ -778,8 +784,89 @@ const userHandlers = [
   }),
 ]
 
+// Spec 0009: customer link and public approval page.
+export const PUBLIC_KEY = 'k'.repeat(43)
+
+/** A sent quote as a customer sees it; the page reads `backend.publicQuote` with `PUBLIC_KEY`. */
+export const samplePublicQuote = (): PublicQuote => ({
+  state: 'Open',
+  organization: 'Boreas Mühendislik A.Ş.',
+  number: 'TKF-2026-044',
+  title: 'Paketleme Hattı Otomasyonu',
+  revision: 0,
+  amount: '480000.00',
+  scopeNote: 'Konveyör, PLC ve devreye alma.\nEğitim dahildir.',
+  validUntil: '2027-01-20',
+  linkExpiresAt: '2027-01-15T13:05:00Z',
+  approval: null,
+})
+
+/** The answer every public call shares: limited, unknown key, or none of the two. */
+function refusedPublicCall(request: Request) {
+  if (backend.publicRetryAfter !== null)
+    return HttpResponse.json(
+      { status: 429, code: 'rate_limited', traceId: TRACE_ID },
+      { status: 429, headers: { 'Retry-After': String(backend.publicRetryAfter) } },
+    )
+  if (!backend.publicQuote || request.headers.get('Authorization') !== `QuoteKey ${PUBLIC_KEY}`)
+    return HttpResponse.json(
+      { status: 404, code: 'link_invalid', traceId: TRACE_ID },
+      { status: 404 },
+    )
+  return undefined
+}
+
+const approvalHandlers = [
+  http.post('*/api/quotes/:id/approval-link', ({ request, params }) => {
+    if (!authorized(request)) return unauthorized()
+    if (!canWrite()) return forbidden()
+    const quote = visible().find((q) => q.id === params.id)
+    if (!quote) return notFound()
+    backend.calls.push(`link-create ${quote.id}`)
+    const count = backend.calls.filter((c) => c.startsWith('link-create')).length
+    const key = `anahtar-${count}`
+    const expiresAt = '2027-01-15T13:05:00Z'
+    quote.approvalLink = {
+      createdByName: backend.signedIn?.displayName ?? '',
+      createdAt: '2026-12-25T13:05:00Z',
+      expiresAt,
+    }
+    return HttpResponse.json({ key, expiresAt, quote }, { status: 201 })
+  }),
+  http.post('*/api/quotes/:id/approval-link/revoke', ({ request, params }) => {
+    if (!authorized(request)) return unauthorized()
+    if (!canWrite()) return forbidden()
+    const quote = visible().find((q) => q.id === params.id)
+    if (!quote) return notFound()
+    backend.calls.push(`link-revoke ${quote.id}`)
+    quote.approvalLink = null
+    return HttpResponse.json(quote)
+  }),
+  http.get('*/public/quote', ({ request }) => {
+    backend.calls.push('public-quote')
+    return refusedPublicCall(request) ?? HttpResponse.json(backend.publicQuote)
+  }),
+  http.post('*/public/quote/approval', async ({ request }) => {
+    const body = (await request.json()) as { revision: number; name: string }
+    backend.calls.push(`public-approve ${JSON.stringify(body)}`)
+    const refused = refusedPublicCall(request)
+    if (refused) return refused
+    const quote = backend.publicQuote
+    if (!quote) return notFound()
+    if (quote.state !== 'Open') return jobRefused('approval_closed', 'Teklif onaya kapalı.')
+    if (body.revision !== quote.revision) return changed()
+    backend.publicQuote = {
+      ...quote,
+      state: 'Approved',
+      approval: { name: body.name, approvedAt: '2026-12-25T13:05:00Z' },
+    }
+    return HttpResponse.json(backend.publicQuote)
+  }),
+]
+
 export const handlers = [
   ...userHandlers,
+  ...approvalHandlers,
   http.post('*/api/auth/login', async ({ request }) => {
     backend.calls.push('login')
     const body = (await request.json()) as { email: string; password: string }

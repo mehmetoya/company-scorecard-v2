@@ -83,7 +83,8 @@ test.each(['/davet#bilinmeyen', '/davet', '/parola-sifirla#bilinmeyen'])(
       level: 1,
       name: 'Bağlantı geçersiz ya da süresi dolmuş',
     })
-    expect(heading).toHaveFocus()
+    // The focus comes in an effect, so a slow machine can show the heading a moment before it.
+    await waitFor(() => expect(heading).toHaveFocus())
     expect(
       screen.getByText(
         'Bağlantılar tek kullanımlıktır. Kurum sahibinizden yeni bir bağlantı isteyin.',

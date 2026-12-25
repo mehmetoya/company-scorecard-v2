@@ -164,7 +164,7 @@ test('spec 0005 AC-2/S-4: the untouched default sends no plan; the new job is an
 
   const message = await screen.findByText('İŞ-005 işi açıldı.')
   expect(message).toHaveAttribute('role', 'status')
-  expect(message).toHaveFocus()
+  await waitFor(() => expect(message).toHaveFocus())
   expect(backend.calls).toContain('close {"version":1,"outcome":"Won","lossReason":null}')
   expect(screen.getByRole('link', { name: 'İŞ-005 gelir planını göster' })).toHaveAttribute(
     'href',

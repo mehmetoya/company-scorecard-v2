@@ -1,4 +1,13 @@
-import { formatMoney, initials, moneyToInput, monthName, parseWholeLira } from './format'
+import {
+  formatInstantInText,
+  formatMoney,
+  initials,
+  moneyToInput,
+  monthName,
+  parseWholeLira,
+  waitLong,
+  waitShort,
+} from './format'
 
 test.each([
   ['0.00', '₺0'],
@@ -62,3 +71,20 @@ test.each(['7.00', '999.00', '1000.00', '120000.00', '1250000.00'])(
     })
   },
 )
+
+test('an instant is shown as the organization’s day and time', () => {
+  expect(formatInstantInText('2026-12-25T13:05:00Z')).toBe('25.12.2026 16.05')
+  // After midnight in Istanbul it is already the next day.
+  expect(formatInstantInText('2026-12-25T21:30:00Z')).toBe('26.12.2026 00.30')
+})
+
+test.each([
+  [42, '42 saniye', '42 sn'],
+  [90, '90 saniye', '90 sn'],
+  [91, '2 dakika', '2 dk'],
+  [3600, '60 dakika', '60 dk'],
+  [80_000, '23 saat', '23 sa'],
+])('a wait of %i seconds reads %s', (seconds, long, short) => {
+  expect(waitLong(seconds)).toBe(long)
+  expect(waitShort(seconds)).toBe(short)
+})

@@ -8,6 +8,7 @@ using Scorecard.Application.Customers;
 using Scorecard.Application.Expenses;
 using Scorecard.Application.Identity;
 using Scorecard.Application.Jobs;
+using Scorecard.Application.PublicQuotes;
 using Scorecard.Application.Quotes;
 using Scorecard.Application.Scorecard;
 using Scorecard.Application.Targets;
@@ -67,6 +68,11 @@ public static class DependencyInjection
         services.AddScoped<ExpenseSchedule>();
         services.AddScoped<IExpenseStore, ExpenseStore>();
         services.AddScoped<IProjectionReadModel, ProjectionReadModel>();
+
+        // Spec 0009: customer links.
+        services.AddScoped<LinkTenant>();
+        services.AddScoped<PublicLinkLookup>();
+        services.AddScoped<IPublicQuoteStore, PublicQuoteStore>();
         return services;
     }
 }

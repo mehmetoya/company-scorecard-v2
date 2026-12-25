@@ -1,23 +1,30 @@
 using Scorecard.Application.Common;
 using Scorecard.Domain.Organizations;
 using Scorecard.Infrastructure.Identity;
+using Scorecard.Infrastructure.Persistence;
 
 namespace Scorecard.Api.Http;
 
-/// <summary>Tenant comes from the validated access token only (docs/security.md): never a header, route or body.</summary>
-internal sealed class HttpTenantContext(IHttpContextAccessor accessor) : ITenantContext, ICallerSession
+/// <summary>
+/// Tenant comes from the validated access token (docs/security.md), never a header, route or body; or,
+/// on the public endpoints, from the row a customer link's key belongs to (ADR 0002, spec 0009). A link
+/// wins over a token and carries no user and no role, so no message that asks for a role runs with it.
+/// </summary>
+internal sealed class HttpTenantContext(IHttpContextAccessor accessor, LinkTenant link) : ITenantContext, ICallerSession
 {
-    public bool IsAuthenticated => accessor.HttpContext?.User.Identity?.IsAuthenticated == true && TenantId != Guid.Empty;
+    public bool IsAuthenticated => SignedIn && TenantId != Guid.Empty;
 
     public Guid UserId => ReadGuid(ScorecardClaims.Subject);
 
-    public Guid TenantId => ReadGuid(ScorecardClaims.Tenant);
+    public Guid TenantId => link.TenantId ?? ReadGuid(ScorecardClaims.Tenant);
 
-    public Role Role => Enum.TryParse<Role>(accessor.HttpContext?.User.FindFirst(ScorecardClaims.Role)?.Value, out var role) ? role : default;
+    public Role Role => SignedIn && Enum.TryParse<Role>(accessor.HttpContext?.User.FindFirst(ScorecardClaims.Role)?.Value, out var role) ? role : default;
 
-    public string? SessionHash => accessor.HttpContext?.User.FindFirst(ScorecardClaims.Session)?.Value;
+    private bool SignedIn => link.TenantId is null && accessor.HttpContext?.User.Identity?.IsAuthenticated == true;
+
+    /// <summary>Null for a link's request: a key is no session (spec 0010, R-20).</summary>
+    public string? SessionHash => SignedIn ? accessor.HttpContext!.User.FindFirst(ScorecardClaims.Session)?.Value : null;
 
     private Guid ReadGuid(string claim) =>
-        accessor.HttpContext?.User.Identity?.IsAuthenticated == true
-        && Guid.TryParse(accessor.HttpContext.User.FindFirst(claim)?.Value, out var id) ? id : Guid.Empty;
+        SignedIn && Guid.TryParse(accessor.HttpContext!.User.FindFirst(claim)?.Value, out var id) ? id : Guid.Empty;
 }

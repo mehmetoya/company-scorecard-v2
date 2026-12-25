@@ -743,6 +743,101 @@ export const strings = {
     failed: 'Şu an yapılamadı. Biraz sonra tekrar deneyin.',
     retry: 'Tekrar dene',
   },
+  // Spec 0009: customer link and the public approval page.
+  waits: {
+    long: {
+      second: (n: number) => `${n} saniye`,
+      minute: (n: number) => `${n} dakika`,
+      hour: (n: number) => `${n} saat`,
+    },
+    short: {
+      second: (n: number) => `${n} sn`,
+      minute: (n: number) => `${n} dk`,
+      hour: (n: number) => `${n} sa`,
+    },
+  },
+  approvalLink: {
+    create: 'Onay bağlantısı oluştur',
+    renew: 'Yeni bağlantı oluştur',
+    revoke: 'Bağlantıyı iptal et',
+    revoked: 'Bağlantı iptal edildi; artık açılmaz.',
+    createFailed: 'Bağlantı oluşturulamadı. Tekrar deneyin.',
+    revokeFailed: 'Bağlantı iptal edilemedi. Tekrar deneyin.',
+    gone: 'Teklif bulunamadı; bu arada başkasına devredilmiş olabilir. Listeyi yenileyin.',
+    activeTitle: 'Müşteri onay bağlantısı etkin',
+    activeMeta: (until: string, by: string, on: string) =>
+      `Son geçerlilik ${until} · oluşturan ${by}, ${on}`,
+    activeNote: 'Bağlantı yeniden gösterilemez.',
+    activeNoteRenew: 'Kaybolduysa yenisini oluşturun; eskisi hemen geçersiz olur.',
+    readyTitle: 'Onay bağlantısı hazır',
+    readyMeta: (number: string, title: string, revision: number, amount: string) =>
+      `${number} · ${title} · R${revision} · ${amount}`,
+    onlyNow: 'Bu bağlantı yalnız şimdi gösterilir. Kopyalayıp müşteriye kendiniz iletin.',
+    linkLabel: 'Müşteri bağlantısı',
+    copy: 'Kopyala',
+    copied: 'Bağlantı kopyalandı.',
+    copyFailed: 'Kopyalanamadı. Bağlantı seçildi; elle kopyalayın.',
+    readyNote: (until: string) =>
+      `${until} tarihine kadar, 21 gün geçerli. Bağlantıyı bilen herkes teklifi görüp onaylayabilir.`,
+    dismiss: 'Kapat',
+  },
+  publicQuote: {
+    pageTitle: (number: string) => `Teklif ${number}`,
+    footer: 'Bu sayfa Şirket Karnesi ile hazırlandı.',
+    loading: 'Teklif yükleniyor…',
+    numberAndRevision: (number: string, revision: number) =>
+      `Teklif ${number} · Revizyon R${revision}`,
+    vatNote: 'KDV hariç',
+    scope: 'Kapsam',
+    validUntil: 'Geçerlilik',
+    approve: 'Teklifi onayla',
+    questions: 'Sorunuz varsa teklifi size gönderen kişiyle görüşün.',
+    changed:
+      'Teklif bu arada güncellendi ve onayınız alınmadı. Güncel hâlini inceleyip yeniden onaylayın.',
+    notTaken: 'Onayınız alınmadı.',
+    updating: {
+      title: 'Teklif güncelleniyor',
+      body: 'Firma yeni bir revizyon hazırlıyor. Yeni revizyon gönderilince onaylayabilirsiniz.',
+    },
+    expiredTitle: 'Teklifin süresi geçti',
+    expiredBody: (date: string) =>
+      `Geçerlilik ${date} tarihinde doldu. Güncel teklif için firmayla görüşün.`,
+    closed: { title: 'Teklif kapandı', body: 'Firma bu teklifi kapattı; artık onaylanamaz.' },
+    approveTitle: 'Teklifi onaylayın',
+    summary: 'Onaylayacağınız teklif',
+    quote: 'Teklif',
+    revision: 'Revizyon',
+    amountVat: 'Tutar, KDV hariç',
+    name: 'Ad soyad',
+    nameHint: 'Onay kaydında bu ad görünür.',
+    nameRequired: 'Ad soyad girin.',
+    nameTooLong: 'Ad soyad en çok 200 karakter olabilir.',
+    // BR-16: the wording is the rule.
+    terms:
+      'Bu onay sipariş teyididir, e-imza değildir. Adınız, onay zamanı ve IP adresiniz kaydedilir.',
+    confirm: 'Onaylıyorum',
+    back: 'Geri dön',
+    approveFailed: 'Onay şu an alınamadı. Biraz sonra tekrar deneyin.',
+    approvedBadge: 'ONAYLANDI',
+    approvedTitle: 'Teklif onaylandı',
+    approvedBody: (name: string, at: string) =>
+      `${name} tarafından ${at} tarihinde onaylandı. Bu bir sipariş teyididir, e-imza değildir.`,
+    approvedAmount: 'Onaylanan tutar, KDV hariç',
+    approver: 'Onaylayan',
+    approvedAt: 'Onay zamanı',
+    recordUntil: (date: string) => `Bağlantı ${date} tarihine kadar bu kaydı gösterir.`,
+    invalidTitle: 'Bağlantı geçersiz ya da süresi dolmuş',
+    invalidBody: 'Teklifi size gönderen kişiden yeni bir bağlantı isteyin.',
+    failedTitle: 'Teklif açılamadı',
+    failedBody: 'İnternet bağlantınızı kontrol edip tekrar deneyin.',
+    retry: 'Tekrar dene',
+    limitTitle: 'Çok fazla istek',
+    limitBody: (wait: string) =>
+      `Kısa sürede çok fazla deneme yapıldı. ${wait} sonra tekrar deneyin.`,
+    // No-break space: a plain leading space is trimmed in the flex button.
+    waitSuffix: (wait: string) => `\u00a0— ${wait}`,
+    canRetry: 'Tekrar deneyebilirsiniz.',
+  },
   forbidden: {
     title: 'Bu sayfaya erişiminiz yok',
     viewerBody: (role: string) =>

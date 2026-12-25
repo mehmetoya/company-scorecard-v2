@@ -221,4 +221,40 @@ public sealed class QuoteTests
         Assert.False(quote.IsExpired(Today.AddDays(30)));
         Assert.Equal(QuoteStatus.Sent, quote.Status);
     }
+
+    [Fact]
+    public void Approve_OnlyTheSentUnexpiredRevisionSeen()
+    {
+        // Spec 0009, R-3 and R-5.
+        var draft = Draft();
+        Assert.Equal(Quote.NotApprovable, draft.Approve(0, Now, Today));
+
+        var revised = Sent();
+        Assert.Null(revised.AddRevision(new Money(395_000m), Today.AddDays(30), null, Now, Today));
+        Assert.Equal(Quote.NotApprovable, revised.Approve(0, Now, Today));
+        Assert.Equal(Quote.NotApprovable, revised.Approve(1, Now, Today));
+        Assert.Equal(0, revised.LastSent!.Number);
+        Assert.Null(revised.Send(Now, Today));
+        Assert.Equal(Quote.RevisionChanged, revised.Approve(0, Now, Today));
+        Assert.Equal(Quote.NotApprovable, revised.Approve(1, Now, Today.AddDays(31)));
+        Assert.Equal(QuoteStatus.Sent, revised.Status);
+
+        Assert.Null(revised.Approve(1, Now, Today.AddDays(30)));
+        Assert.Equal((QuoteStatus.Won, new Money(395_000m)), (revised.Status, revised.WonAmount!.Value));
+        Assert.Equal(Quote.NotApprovable, revised.Approve(1, Now, Today));
+    }
+
+    [Fact]
+    public void CheckLinkable_OnlySentAndUnexpired()
+    {
+        var quote = Draft();
+        Assert.Equal(Quote.NotSent, quote.CheckLinkable(Today));
+        Assert.Null(quote.Send(Now, Today));
+        Assert.Null(quote.CheckLinkable(Today.AddDays(30)));
+        Assert.Equal(Quote.Expired, quote.CheckLinkable(Today.AddDays(31)));
+        Assert.Null(quote.AddRevision(new Money(1m), Today.AddDays(30), null, Now, Today));
+        Assert.Equal(Quote.NotSent, quote.CheckLinkable(Today));
+        Assert.Null(quote.Abandon(Now));
+        Assert.Equal(Quote.Closed, quote.CheckLinkable(Today));
+    }
 }

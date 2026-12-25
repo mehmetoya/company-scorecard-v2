@@ -47,6 +47,15 @@ public interface IQuoteStore
     /// <summary>The job opened from the quote, if there is one.</summary>
     Task<QuoteJob?> JobOfAsync(Guid quoteId, CancellationToken cancellationToken);
 
+    /// <summary>The quote's customer link in force, if there is one (spec 0009).</summary>
+    Task<QuoteApprovalLink?> ActiveLinkAsync(Guid quoteId, DateTimeOffset now, CancellationToken cancellationToken);
+
+    /// <summary>Ends the quote's link and saves the new one with its event; false when a parallel request made one first.</summary>
+    Task<bool> ReplaceLinkAsync(QuoteApprovalLink link, EventLogEntry entry, CancellationToken cancellationToken);
+
+    /// <summary>Ends the link in force and saves the event; without such a link nothing is written.</summary>
+    Task RevokeLinkAsync(Guid quoteId, EventLogEntry entry, CancellationToken cancellationToken);
+
     void Add(Quote quote);
 
     void Add(EventLogEntry entry);
