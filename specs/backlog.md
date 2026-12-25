@@ -41,3 +41,5 @@ fix-2 lands here with `Deferred by: auto`). Nothing lands here without that deci
   — Recommendation: ikisini tek görünüm düzeltmesinde topla — Deferred by: Mehmet Oya, 2026-12-25, kalıcı talimatla; bu spec'ten önce de böyleydi
 - **B-27** — Karne'nin hata başlığı ("Sunucuya ulaşılamadı") `div`; Teklif Hattı ve mockup `h2` kullanıyor, ekran okuyucu başlık listesinde görmez — Source: spec 0011, VERIFY round 1, I-4 (web/src/pages/ScorecardPage.tsx, `Failed`) — Severity: Info
   — Recommendation: başlığı `h2` yap — Deferred by: Mehmet Oya, 2026-12-25, kalıcı talimatla; bu spec'ten önce de böyleydi
+- **B-31** — Hedefler ekranı sunucuya ulaşılamadığında genel hata metnini gösterir; Karne ve Teklif Hattı "Sunucuya ulaşılamadı" der — Source: spec 0007, main (0011) birleştirmesi (web/src/pages/TargetsPage.tsx) — Severity: Info
+  — Recommendation: destek kodu yokken aynı metni kullan; sonraki ekranları da (işler, tahsilat, giderler, kullanıcılar) aynı anda kontrol et — Deferred by: Mehmet Oya, 2026-12-25, kalıcı talimatla; hata yine görünüyor, yalnız metin genel
