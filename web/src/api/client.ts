@@ -166,13 +166,16 @@ export async function login(email: string, password: string): Promise<void> {
 // heard of does not come back through the refresh cookie. Only this flag is stored, nothing secret.
 export const SIGNED_OUT = 'sk_signed_out'
 
-// Storage can be blocked (site data off): reading then counts as signed out, the safe side
-// (review round 1, L-3); writing fails quietly, the in-memory session is gone anyway.
+// Storage can be blocked (site data off). This tab then remembers its own last sign-in or sign-out
+// (spec 0011, R-4), so a session here outlives the access token; a new page load knows neither and
+// counts as signed out, the safe side (review round 1, L-3).
+let signedOutInThisTab: boolean | null = null
+
 export function signedOutOnThisDevice(): boolean {
   try {
     return localStorage.getItem(SIGNED_OUT) !== null
   } catch {
-    return true
+    return signedOutInThisTab ?? true
   }
 }
 
@@ -181,7 +184,7 @@ function markSignedOut(on: boolean): void {
     if (on) localStorage.setItem(SIGNED_OUT, '1')
     else localStorage.removeItem(SIGNED_OUT)
   } catch {
-    // Nothing to keep: see signedOutOnThisDevice.
+    signedOutInThisTab = on
   }
 }
 

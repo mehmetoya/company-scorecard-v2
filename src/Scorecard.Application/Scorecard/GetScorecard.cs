@@ -2,6 +2,7 @@ using Mediator;
 using Scorecard.Application.Common;
 using Scorecard.Domain.Common;
 using Scorecard.Domain.Organizations;
+using Scorecard.Domain.Targets;
 
 namespace Scorecard.Application.Scorecard;
 
@@ -18,6 +19,7 @@ public sealed record ScorecardSummary(
     string Month,
     Money? QuarterTarget,
     Money QuarterActual,
+    long? QuarterPercent,
     Money OpenPipeline,
     int OpenQuoteCount,
     Money MonthIncome,
@@ -70,6 +72,7 @@ public sealed class GetScorecardQueryHandler(ICurrentOrganization currentOrganiz
             month.ToString(),
             quarterTarget,
             quarterActual,
+            Attainment.Percent(quarterTarget, quarterActual),
             Money.Sum(sources.OpenQuotes),
             sources.OpenQuotes.Count,
             monthIncome,

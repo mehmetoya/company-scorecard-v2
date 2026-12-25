@@ -43,6 +43,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         // Every test signs in from the same (test server) address: the login rate limit is out of
         // the way unless a test sets its own (LoginRateLimitTests).
         builder.UseSetting("Auth:LoginPermitLimit", "100000");
+        builder.UseSetting("Auth:CleanupInterval", "00:00:00"); // no cleanup in the background of tests that move the clock
         foreach (var (key, value) in Settings)
         {
             builder.UseSetting(key, value);

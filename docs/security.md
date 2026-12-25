@@ -12,7 +12,7 @@
 - Her komut ve sorgu FluentValidation'dan geçer (pipeline'ın ilk adımı). Sorgular parametreli (EF Core); ham SQL yalnız izin listesinde.
 - Güvenlik başlıkları: HSTS, sıkı CSP, `frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`, public uçlarda `Referrer-Policy: no-referrer`. Her yerde TLS.
 - CORS yalnız SPA origin'ine izin verir.
-- Hatalar ProblemDetails; production'da hata detayı, stack trace, SQL dönmez (`docs/conventions.md`).
+- Hatalar ProblemDetails; production'da hata detayı, stack trace, SQL dönmez (`docs/conventions.md`). Okunamayan istek (bozuk JSON, biçimsiz kimlik) her ortamda 400 `bad_request` alır, ayrıntı taşımaz.
 - Başka kiracının kaynağı her uçta **404** döner (403 değil) — BOLA/IDOR.
 - Excel içe aktarımı: yalnız `.xlsx`, ≤5 MB, ≤5.000 satır; içerik doğrulanır; formül hücreleri metin olarak saklanır (formül enjeksiyonu).
 - Log'a ve izlere parola, token, tam e-posta yazılmaz; public token URL'de maskelenir.
@@ -22,9 +22,10 @@
 - **Tenant çözümleme:** v1'de yalnız JWT claim'i. Kiracı bağlamı olmadan sorgu çalışmaz (EF global filtre).
 - **Parola:** Identity varsayılan hash'i (PBKDF2-SHA512); en az 10 karakter, karakter türü zorunluluğu yok (NIST 800-63B).
 - **Access token:** JWT, 15 dk, istemcide bellekte.
-- **Refresh token:** `HttpOnly; Secure; SameSite=Strict` cookie; DB'de yalnız SHA-256 hash. Her giriş bir zincir (aile) açar; zincirin ömrü girişten 14 gün, yenileme uzatmaz. Her yenilemede rotasyon. Kullanılmış token 30 sn içinde yeniden gelirse (aynı tarayıcıda iki sekme) zincire kardeş token verilir; sonra gelirse yeniden kullanımdır: zincirin bütün token'ları iptal, güvenlik olayı. Çıkış zinciri iptal eder (spec 0002).
+- **Refresh token:** `HttpOnly; Secure; SameSite=Strict` cookie; DB'de yalnız SHA-256 hash. Her giriş bir zincir (aile) açar; zincirin ömrü girişten 14 gün, yenileme uzatmaz. Her yenilemede rotasyon. Kullanılmış token 30 sn içinde yeniden gelirse (aynı tarayıcıda iki sekme) zincire kardeş token verilir; sonra gelirse yeniden kullanımdır: zincirin bütün token'ları iptal, güvenlik olayı. Çıkış zinciri iptal eder (spec 0002). Yenileme çerez ister: tarayıcı site verisini tümden engelliyorsa çerez de saklanmaz ve oturum access token'ın süresiyle biter.
 - **Çıkış başarısız olursa:** istemci bu cihazda oturumu kapatır ve "bu cihazda çıkıldı" bayrağını saklar (anahtar değil); açılışta yenileme yapılmaz, çıkış yeniden denenir.
-- **Hesap kilidi:** 5 başarısız girişte 15 dk; sayaç e-posta hash'ine göre tutulur, var olmayan e-posta için de aynı işler (hesabın varlığı sızmaz); kilit sırasındaki denemeler süreyi uzatmaz; başarılı giriş sayacı sıfırlar. Eşikler `Auth:` yapılandırmasından (B-7).
+- **Hesap kilidi:** 5 başarısız girişte 15 dk; sayaç e-posta hash'ine göre tutulur, var olmayan e-posta için de aynı işler (hesabın varlığı sızmaz); kilit sırasındaki denemeler süreyi uzatmaz; başarılı giriş sayacı sıfırlar. Hatalar ve henüz sonuçlanmamış denemeler ayrı sayılır, toplamları 5'i aşamaz: kilidi yalnız gerçek hatalar oluşturur, paralel istekler de fazladan parola deneyemez. Yer yalnız süren denemelerle doluysa istek en çok 5 sn bekler, sonra 409 `login_busy` alır (kilit değildir; her e-posta için aynı). Kapanmamış deneme (çöken süreç) yerini, o e-postadaki son kayıtlı hareketten 15 dk sonrasına kadar tutar; yer alan ya da kapanan her deneme süreyi yeniden başlatır, `login_busy` ile reddedilen başlatmaz (spec 0011). Eşikler `Auth:` yapılandırmasından (B-7).
+- **Kimlik deposu temizliği:** açılışta ve sonra günde bir (`Auth:CleanupInterval`) süresi dolmuş yenileme anahtarları ile 15 dakikadan eski giriş sayaçları silinir. Süren zincirin kullanılmış anahtarları kalır, yeniden kullanım tespiti bozulmaz. Biten kilit 15 dk daha tutulur; sayacı silindikten sonra gelen girişte açılma olayı yazılmaz, çünkü satırda yalnız e-posta özeti vardır (spec 0011).
 - **Güvenlik olayları:** hesap kilidi, kilidin açılması, token yeniden kullanımı — `SecurityEvent` (EventId 4000) log kaydı: zaman, kurum, kullanıcı, tür; parola, token, e-posta yok.
 - **RBAC** pipeline'da zorunlu; matris (v1):
 
@@ -35,6 +36,8 @@
 | Finans | okuma | tahsilat işler | tümü | — | okuma |
 | Görüntüleyici | — | — | — | — | okuma |
 
+- **Hedef:** `/api/targets` (okuma, yazma ve tarihçe) yalnız Sahip'indir. Diğer roller çeyrek hedefini,
+  yüzdesini ve aylık hedefi yalnız karnede görür (spec 0007).
 - **Teklif devri (spec 0004):** atanabilir kullanıcı listesini (kurumun Sahip ve Satış kullanıcıları: kimlik, ad, rol) yalnız Sahip okur; diğer roller 403 alır. Karnedeki açık hat toplamını dört rol de kurumun tamamı için görür; teklif satırı karneye gitmez.
 - **İş yazma yalnız Sahip'indir** (açma, plan, bitirme, tamamlama, iptal; spec 0005). Tek istisna: teklifi
   KAZANILDI ile kapatan Satış'ın işi, teklifi kapatma yetkisiyle açılır.

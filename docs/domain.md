@@ -110,6 +110,20 @@ aktivite, pazarlama yok) ve muhasebe programı değildir (fatura, KDV, resmi def
 - Açılış, plan düzenleme, bitirme, tamamlama ve iptal EventLog'a önce/sonra ve kimin yaptığıyla yazılır
   (BR-10). Süresiz planın kendiliğinden uzaması olay yazmaz.
 
+### Hedef kuralları (spec 0007)
+
+- **Ay hedefi:** kuruşsuz tam sayı, 0 ya da büyük. Boş ay "hedef yok" demektir ve 0'dan farklıdır.
+  Geçmiş ay da düzeltilir (BR-14).
+- **Toplam:** çeyrek ve yıl hedefi, girilen ayların toplamıdır; hiç ay girilmediyse hedef yoktur. Çeyrekler
+  kurumun mali yıl başlangıcına göredir; mali yıl N, N takvim yılındaki başlangıç ayıyla başlar.
+- **Elle çeyrek hedefi:** isteğe bağlıdır, yalnız ayların toplamıyla karşılaştırılır; fark uyarıdır, kaydı
+  engellemez. Karne her zaman ayların toplamını kullanır.
+- **Seçilebilir yıllar:** önceki, içinde bulunulan ve sonraki mali yıl ile kaydı olan yıllar.
+- **Gerçekleşme yüzdesi:** gerçekleşme / çeyrek hedefi, tam yüzdeye yarım yukarı yuvarlanır; %100'ü aşabilir.
+  Hedef yoksa ya da 0 ise yüzde yoktur ("—").
+- **Tarihçe:** değişen her ay ve elle çeyrek için kim, ne zaman, eski ve yeni değer EventLog'a yazılır;
+  değişmeyen değer kayıt üretmez.
+
 ## Key domain invariants
 
 - Bir kiracının verisi başka bir kiracıya hiçbir yoldan (sorgu, önbellek, public uç, içe aktarım) görünmez.

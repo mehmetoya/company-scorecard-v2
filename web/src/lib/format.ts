@@ -60,12 +60,15 @@ export type AmountCheck =
   | { ok: false; reason: 'required' | 'notNumber' | 'cents' | 'notPositive' }
 
 export function parseWholeLira(input: string): AmountCheck {
-  const text = input.trim().replace(/[\s.]/g, '')
+  const text = input.replace(/\s/g, '')
   if (text === '') return { ok: false, reason: 'required' }
-  if (/^-?\d+,\d*$/.test(text)) return { ok: false, reason: 'cents' }
-  if (/^-\d+$/.test(text)) return { ok: false, reason: 'notPositive' }
-  if (!/^\d+$/.test(text)) return { ok: false, reason: 'notNumber' }
-  const digits = text.replace(/^0+(?=\d)/, '')
+  // "1.500,50", and "1.5" or "120000.50" typed with a decimal point: kuruş either way.
+  if (/^-?[\d.]*\d,\d*$/.test(text) || /^-?[\d.]*\d\.\d{1,2}$/.test(text))
+    return { ok: false, reason: 'cents' }
+  // A dot separates thousands only in its place; dropping any other dot would change the amount (B-23).
+  if (!/^-?(\d+|[1-9]\d{0,2}(\.\d{3})+)$/.test(text)) return { ok: false, reason: 'notNumber' }
+  if (text.startsWith('-')) return { ok: false, reason: 'notPositive' }
+  const digits = text.replace(/\./g, '').replace(/^0+(?=\d)/, '')
   if (/^0+$/.test(digits)) return { ok: false, reason: 'notPositive' }
   return { ok: true, digits }
 }
@@ -74,4 +77,14 @@ export function parseWholeLira(input: string): AmountCheck {
 export function moneyToInput(value: string): string {
   const whole = value.split('.')[0] ?? value
   return whole.replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+}
+
+/** An instant with its time of day: "25.12.2026 14:32". */
+export function formatInstant(isoInstant: string): string {
+  const time = new Date(isoInstant).toLocaleTimeString('tr-TR', {
+    timeZone: 'Europe/Istanbul',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+  return `${formatInstantDate(isoInstant)} ${time}`
 }

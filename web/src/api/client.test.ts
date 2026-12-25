@@ -88,3 +88,49 @@ test('review M-1: after a sign-out on this device a 401 does not renew the sessi
   expect(backend.calls).not.toContain('refresh')
   expect(ended).toBe(true)
 })
+
+function blockStorage() {
+  const blocked = () => {
+    throw new DOMException('blocked', 'SecurityError')
+  }
+  vi.spyOn(Storage.prototype, 'getItem').mockImplementation(blocked)
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(blocked)
+  vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(blocked)
+  onTestFinished(() => {
+    vi.restoreAllMocks()
+  })
+}
+
+test('spec 0011 AC-4: with storage blocked the session in this tab is still renewed', async () => {
+  blockStorage()
+  await login('selim@boreas.test', PASSWORD)
+  backend.validToken = 'rotated-on-server' // 15 minutes later
+
+  const summary = await apiGet<{ quarterLabel: string }>('/api/scorecard')
+
+  expect(summary.quarterLabel).toBe('2026 Q4')
+  expect(backend.calls.filter((c) => c === 'refresh')).toHaveLength(1)
+})
+
+test('spec 0011 AC-4: with storage blocked a failed sign-out still ends the session in this tab', async () => {
+  blockStorage()
+  await login('selim@boreas.test', PASSWORD)
+  backend.logoutFails = true
+
+  expect(await logout()).toBe(false)
+
+  expect(signedOutOnThisDevice()).toBe(true)
+  await expect(apiGet('/api/scorecard')).rejects.toBeInstanceOf(SessionExpiredError)
+  expect(backend.calls).not.toContain('refresh')
+})
+
+test('spec 0011 AC-4: with storage blocked a new page load still counts as signed out', async () => {
+  blockStorage()
+  await login('selim@boreas.test', PASSWORD)
+  expect(signedOutOnThisDevice()).toBe(false)
+
+  vi.resetModules()
+  const reloaded = await import('./client')
+
+  expect(reloaded.signedOutOnThisDevice()).toBe(true)
+})

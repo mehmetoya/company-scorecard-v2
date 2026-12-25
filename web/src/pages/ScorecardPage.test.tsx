@@ -94,6 +94,29 @@ test('AC-4/S-6: a failure shows the full traceId and Tekrar dene recovers', asyn
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })
 
+test.each([
+  ['an empty 502 from a proxy', () => new HttpResponse(null, { status: 502 })],
+  ['a network error', () => HttpResponse.error()],
+])('spec 0011 AC-1/S-1: %s says the server was not reached, without a code', async (_, answer) => {
+  let down = true
+  server.use(
+    http.get('*/api/scorecard', () => (down ? answer() : HttpResponse.json(emptyScorecard))),
+  )
+  signedInAs('Owner')
+  const { user } = renderApp('/')
+
+  const alert = await screen.findByRole('alert')
+  expect(within(alert).getByText('Sunucuya ulaşılamadı')).toBeInTheDocument()
+  expect(alert).toHaveTextContent('İnternet bağlantınızı kontrol edip tekrar deneyin.')
+  expect(alert).not.toHaveTextContent(/kod/i)
+  expect(alert.querySelector('code')).toBeNull()
+  expect(within(alert).queryByText('Karne şu an yüklenemedi')).not.toBeInTheDocument()
+
+  down = false
+  await user.click(within(alert).getByRole('button', { name: 'Tekrar dene' }))
+  expect(await screen.findByText('— → ₺0')).toBeInTheDocument()
+})
+
 test('AC-7/S-3: a session that cannot be renewed returns to sign-in with the expiry message', async () => {
   signedInAs('Owner')
   const { router } = renderApp('/')
@@ -105,12 +128,63 @@ test('AC-7/S-3: a session that cannot be renewed returns to sign-in with the exp
       HttpResponse.json({ status: 401, code: 'session_expired' }, { status: 401 }),
     ),
   )
-  await router.navigate('/hedefler') // Owner: permitted, not built → back to the scorecard, which refetches
+  await router.navigate('/yok-boyle-bir-yer') // unknown address → back to the scorecard, which refetches
 
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'Oturumunuzun süresi doldu, tekrar giriş yapın.',
   )
   expect(router.state.location.pathname).toBe('/giris')
+})
+
+const targetSeries = {
+  ...emptyScorecard,
+  quarterTarget: '500000.00',
+  quarterActual: '414000.50',
+  quarterPercent: 83,
+  lastSixMonths: [
+    { period: '2026-11', target: '170000.00', actual: '180000.00' },
+    { period: '2026-12', target: null, actual: '99000.50' },
+  ],
+}
+
+test('spec 0007 AC-8/S-6: the quarter target, its percent and the target series', async () => {
+  server.use(http.get('*/api/scorecard', () => HttpResponse.json(targetSeries)))
+  signedInAs('Viewer')
+  const { container } = renderApp('/')
+
+  expect(await screen.findByText('₺500.000 → ₺414.000,50')).toBeInTheDocument()
+  expect(screen.getByText('%83 gerçekleşti')).toBeInTheDocument()
+  expect(container.querySelector('.progress-fill')).toHaveStyle({ width: '83%' })
+  expect(screen.getByRole('row', { name: 'KASIM ₺170.000 ₺180.000' })).toBeInTheDocument()
+  expect(screen.getByRole('row', { name: 'ARALIK — ₺99.000,50' })).toBeInTheDocument()
+})
+
+test('spec 0007 AC-8: the percent may pass 100, the bar stops there', async () => {
+  server.use(
+    http.get('*/api/scorecard', () => HttpResponse.json({ ...targetSeries, quarterPercent: 140 })),
+  )
+  signedInAs('Owner')
+  const { container } = renderApp('/')
+
+  expect(await screen.findByText('%140 gerçekleşti')).toBeInTheDocument()
+  expect(container.querySelector('.progress-fill')).toHaveStyle({ width: '100%' })
+})
+
+test.each([
+  ['zero', '0.00', '₺0 → ₺100'],
+  ['missing', null, '— → ₺100'],
+])('spec 0007 AC-8: a %s target has no percent', async (_, quarterTarget, value) => {
+  server.use(
+    http.get('*/api/scorecard', () =>
+      HttpResponse.json({ ...emptyScorecard, quarterTarget, quarterActual: '100.00' }),
+    ),
+  )
+  signedInAs('Owner')
+  renderApp('/')
+
+  expect(await screen.findByText(value)).toBeInTheDocument()
+  expect(screen.getByText('Gerçekleşme: —')).toBeInTheDocument()
+  expect(screen.queryByText(/gerçekleşti/)).not.toBeInTheDocument()
 })
 
 test('0004 AC-3: coming back to the scorecard never shows the total of the last visit', async () => {

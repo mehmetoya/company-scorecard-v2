@@ -9,9 +9,10 @@ public sealed record ExpenseInPeriod(Period Period, string Category, Money Amoun
 public sealed record OpenRevenueLine(string JobTitle, Period Period, Money Amount);
 
 /// <summary>
-/// The chain's sources for one tenant and period range. <c>OpenQuotes</c> holds the current amount of
-/// every open quote of the organization, whatever the period and the caller's role (spec 0004 R-3).
-/// Jobs, revenue lines, expenses and targets are empty until the specs that add them fill these in.
+/// The chain's sources for one tenant and period range. Targets are the month targets of spec 0007.
+/// <c>OpenQuotes</c> holds the current amount of every open quote of the organization, whatever the
+/// period and the caller's role (spec 0004 R-3). Jobs, revenue lines and expenses are empty until the
+/// specs that add them fill these in.
 /// </summary>
 public sealed record ScorecardSources(
     IReadOnlyList<AmountInPeriod> Targets,
