@@ -171,6 +171,39 @@ public sealed class PublicQuoteSecurityTests
         Assert.DoesNotContain(key, body.RootElement.GetRawText(), StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("{\"revision\": ")]
+    [InlineData("{\"revision\": \"sıfır\", \"name\": \"Deniz\"}")]
+    [InlineData("null")]
+    [InlineData("")]
+    public async Task UnreadableBody_Is400_AndTellsNothing(string json)
+    {
+        await using var api = await StartAsync(new PublicApi());
+        var sales = await api.SignedInClientAsync(Seed.BoreasSales);
+        var valid = (await sales.NewLinkAsync((await sales.SentAsync(api)).Id)).Key;
+        var client = api.CreateHttpsClient(handleCookies: false);
+
+        // A valid and an unknown key get the same answer: the body fails before the key is looked at.
+        var answers = new List<string>();
+        foreach (var key in new[] { valid, QuoteLinkKey.Create().Value })
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, "/public/quote/approval");
+            request.Headers.Authorization = new AuthenticationHeaderValue("QuoteKey", key);
+            request.Content = new StringContent(json, Encoding.UTF8, "application/json");
+            var response = await client.SendAsync(request, Ct);
+
+            Assert.Equal((HttpStatusCode.BadRequest, "bad_request"), (response.StatusCode, await response.CodeAsync()));
+            Assert.Equal("no-referrer", response.Headers.GetValues("Referrer-Policy").Single());
+            Assert.Equal("no-store", response.Headers.GetValues("Cache-Control").Single());
+            Assert.Equal("nosniff", response.Headers.GetValues("X-Content-Type-Options").Single());
+            using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct));
+            Assert.Equal(["code", "status", "title", "traceId", "type"], body.RootElement.EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal));
+            answers.Add(await AnswerAsync(response));
+        }
+
+        Assert.Single(answers.Distinct(StringComparer.Ordinal));
+    }
+
     private static async Task<HttpResponseMessage> SendAsync(HttpClient client, string key, int size, bool chunked)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, "/public/quote/approval");
