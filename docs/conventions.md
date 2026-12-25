@@ -105,6 +105,9 @@ Kesin patch sürümleri walking skeleton'da pinlenir. UI bileşen kütüphanesi 
 - Yalnız alt satırları değişen bir kayıtta EF üst satırı `UPDATE` etmez ve `xmin` denetlenmez; saat ilerlemediyse
   `UpdatedAt` ataması da değişiklik sayılmaz — sürüm taşıyan satırda `IsModified = true` açıkça verilir — from
   spec 0007 build.
+- Aynı milisaniyede üretilen iki UUID v7'nin sırası rastgeledir; "kimliğe göre sırala" sabit saatli testte ara sıra
+  kırmızı olur — anlamlı bir alana göre sıralanır (bölünmede önce asıl satır, sonra kalanı), kimlik yalnız son
+  ayırıcıdır — from spec 0006 build.
 - Excel'de `=`, `+`, `-`, `@` ile başlayan hücre formül enjeksiyonudur — içe aktarımda metin olarak saklanır, dışa verilirken etkisizleştirilir — from bootstrap.
 
 ## Enforced by tooling

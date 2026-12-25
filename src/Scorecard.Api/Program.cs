@@ -112,6 +112,7 @@ app.MapScorecard();
 app.MapCustomers();
 app.MapQuotes();
 app.MapJobs();
+app.MapCollections();
 app.MapTargets();
 
 if (app.Environment.IsDevelopment())

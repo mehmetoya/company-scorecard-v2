@@ -28,7 +28,8 @@ Sorgular: `GetScorecard`, `GetPipeline`, `GetRevenuePlan`, …
 Web rotaları ve rol tablosu (`web/src/sections.ts`, rol matrisi `docs/security.md`): `/` Karne
 (dört rol), `/teklifler`, `/musteriler` ve `/isler` (Sahip, Satış, Finans; teklif ve müşteri
 yazan ekranlar — `/teklifler/yeni`, `/teklifler/:id/duzenle`, `/teklifler/:id/revizyon` — yalnız
-Sahip ve Satış; iş yazan ekranlar — `/isler/yeni`, `/isler/:id/plan` — yalnız Sahip),
+Sahip ve Satış; iş yazan ekranlar — `/isler/yeni`, `/isler/:id/plan` — yalnız Sahip; `/isler/tahsilat` bölümün
+üç rolüne açıktır, Satış yalnız okur),
 `/giderler` (Sahip, Finans),
 `/hedefler` ve `/ayarlar` (Sahip); `/giris` anonim. Rolün göremediği bölüm "erişiminiz yok" sayfası
 gösterir, görebildiği ama henüz yapılmamış bölüm karneye yönlendirir.
@@ -40,7 +41,7 @@ gösterir, görebildiği ama henüz yapılmamış bölüm karneye yönlendirir.
   Yol: `Application/Common` içindeki `IWonQuoteJobs` portu (`Quotes`, `Jobs` tiplerini görmez). Port kaydetmez,
   işi, satırları ve olayı ortak DbContext'e ekler; teklifle tek `SaveChanges`'ta yazılırlar. Aktörü
   parametre alır, böylece girişsiz onay da (BR-16) aynı yoldan geçer.
-- Tahsilat, gider ve hedef yazan her komut ilgili dönemin önbellek anahtarlarını `ICacheInvalidator` ile düşürür. Teklif hattı ve karnedeki açık hat toplamı önbelleğe alınmaz (tazelik > hız); ikisi aynı sorgu tanımını (`OpenQuotes`) okur.
+- Tahsilat, gider ve hedef yazan her komut ilgili dönemin önbellek anahtarlarını `ICacheInvalidator` ile düşürür. Teklif hattı ve karnedeki açık hat toplamı önbelleğe alınmaz (tazelik > hız); ikisi aynı sorgu tanımını (`OpenQuotes`) okur. Önbellek henüz yoktur (spec 0006 onu kapsam dışı bıraktı): karne her istekte veritabanından hesaplanır, anahtar düşürme önbelleği getiren spec'le gelir.
 - `web/` yalnız iç API'yi HTTP ile çağırır; tutarla hesap yapmaz. İstisna: kaydedilmemiş girişin canlı
   önizlemesi (`BigInt` kuruş); kayıtlı toplamlar API'den gelir (spec 0007).
 - **EventLog salt-eklemedir:** uygulama yalnız ekler; veritabanında `event_log` tablosundaki
@@ -72,6 +73,9 @@ gösterir, görebildiği ama henüz yapılmamış bölüm karneye yönlendirir.
   kaydeder; yarışı kaybeden yeniden okur, çift satır oluşmaz. Beş deneme de kaybedilirse okuma eldeki planla
   yanıt verir ve `OpenEndedPlansShort` uyarısı (EventId 5000; kurum kimliği, kalan iş sayısı) loglanır. İş listesi uzatmaz. Planların toplamını okuyan her
   yeni sorgu önce bunu çağırır.
+- **Karne okuması (tahsilat):** `ScorecardReadModel` tahsil edilen ve bekleyen satırları tek sorguda okur; araya giren
+  tahsilat aynı satırı hem gerçekleşmiş hem gecikmiş saydırmaz. `OpenRevenueLines` AKTİF işlerin bütün aylardaki
+  bekleyen satırlarıdır; geciken ve ileri aylar ondan süzülür.
 
 ## Forbidden dependencies (make them testable)
 

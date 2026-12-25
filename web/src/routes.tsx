@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Navigate, type RouteObject } from 'react-router'
 import { useMe } from './auth/AuthProvider'
 import { RequireAuth } from './auth/RequireAuth'
+import { CollectionsPage } from './pages/CollectionsPage'
 import { CustomersPage } from './pages/CustomersPage'
 import { ForbiddenPage } from './pages/ForbiddenPage'
 import { JobFormPage } from './pages/JobFormPage'
@@ -107,6 +108,14 @@ export const routes: RouteObject[] = [
         element: (
           <Allowed section={jobs}>
             <JobsPage />
+          </Allowed>
+        ),
+      },
+      {
+        path: '/isler/tahsilat',
+        element: (
+          <Allowed section={jobs}>
+            <CollectionsPage />
           </Allowed>
         ),
       },

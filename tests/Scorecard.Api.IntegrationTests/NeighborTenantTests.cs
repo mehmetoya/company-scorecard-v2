@@ -135,6 +135,8 @@ public sealed class NeighborTenantTests(ApiFactory api) : IClassFixture<ApiFacto
             userId = await boreas.UserIdAsync(),
             lines = new[] { new { period = "2026-12", amount = "48000" } },
             lastMonth = "2027-03",
+            collectedOn = api.Today(),
+            note = "Komşu",
         };
         var idRoutes = 0;
 
@@ -158,7 +160,9 @@ public sealed class NeighborTenantTests(ApiFactory api) : IClassFixture<ApiFacto
             {
                 var prefix = neighborIds.Keys.SingleOrDefault(p => path.StartsWith(p, StringComparison.Ordinal));
                 Assert.True(prefix is not null, $"No neighbor record for the id route {path}: add one to this suite.");
-                var route = path.Replace("{id}", neighborIds[prefix].ToString(), StringComparison.Ordinal);
+                var route = path.Replace("{id}", neighborIds[prefix].ToString(), StringComparison.Ordinal)
+                    .Replace("{lineId}", kuzeyJob.Lines[0].Id.ToString(), StringComparison.Ordinal);
+                Assert.DoesNotContain("{", route, StringComparison.Ordinal);
                 foreach (var method in methods)
                 {
                     using var request = new HttpRequestMessage(new HttpMethod(method), route);

@@ -50,6 +50,11 @@ public readonly record struct Period : IComparable<Period>
     /// <summary>Whole months from this month to the other: 0 for the same month, negative when it is earlier.</summary>
     public int MonthsUntil(Period other) => ((other.Year * 12) + other.Month) - ((Year * 12) + Month);
 
+    public DateOnly LastDay => new(Year, Month, DateTime.DaysInMonth(Year, Month));
+
+    /// <summary>BR-5: the days from the month's last day to today; 0 while the month has not passed.</summary>
+    public int DaysPast(DateOnly today) => Math.Max(0, today.DayNumber - LastDay.DayNumber);
+
     public int CompareTo(Period other) => ((Year * 12) + Month).CompareTo((other.Year * 12) + other.Month);
 
     public override string ToString() => $"{Year:D4}-{Month:D2}";

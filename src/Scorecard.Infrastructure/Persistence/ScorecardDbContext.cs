@@ -215,6 +215,13 @@ public sealed class ScorecardDbContext(DbContextOptions<ScorecardDbContext> opti
             e.Property(l => l.Status).HasConversion<string>().HasMaxLength(16);
             e.Ignore(l => l.IsWaiting);
             e.ToTable(t => t.HasCheckConstraint("ck_revenue_lines_amount_positive", "amount > 0"));
+
+            // Spec 0006: a collected line says when and by whom; a waiting one carries neither.
+            e.Property(l => l.CollectionNote).HasMaxLength(Job.CollectionNoteMaxLength);
+            e.HasOne<RevenueLine>().WithMany().HasForeignKey(l => l.SplitFromId).OnDelete(DeleteBehavior.SetNull);
+            e.ToTable(t => t.HasCheckConstraint(
+                "ck_revenue_lines_collected",
+                "(status = 'Collected' AND collected_on IS NOT NULL AND collected_by IS NOT NULL) OR (status <> 'Collected' AND collected_on IS NULL AND collected_by IS NULL AND collection_note IS NULL)"));
             e.HasIndex(l => new { l.TenantId, l.Status, l.Period });
         });
 
