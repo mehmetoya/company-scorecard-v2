@@ -29,8 +29,6 @@ fix-2 lands here with `Deferred by: auto`). Nothing lands here without that deci
   — Recommendation: v1'de BR-16 metni; pilot öncesi hukuk görüşü al — Deferred by: human, 2026-12-20, hukuk + satış kararı
 - **B-7** — Rate limit eşikleri ve token ömrünün kalibrasyonu (`docs/security.md` başlangıç değerleri) — Source: bootstrap 2026-12-20 — Severity: Info
   — Recommendation: pilotta 429 oranını izle, meşru müşteri kesiliyorsa gevşet — Deferred by: human, 2026-12-20, pilot verisi gerekli
-- **B-27** — Karne'nin hata başlığı ("Sunucuya ulaşılamadı") `div`; Teklif Hattı ve mockup `h2` kullanıyor, ekran okuyucu başlık listesinde görmez — Source: spec 0011, VERIFY round 1, I-4 (web/src/pages/ScorecardPage.tsx, `Failed`) — Severity: Info
-  — Recommendation: başlığı `h2` yap — Deferred by: Mehmet Oya, 2026-12-25, kalıcı talimatla; bu spec'ten önce de böyleydi
 - **B-29** — Giderler'deki ay süzgeci bugünün 24 ay gerisini ve ilerisini sunar, API ise 2000–2099 arasını kabul eder: daha eski ya da daha ileri tarihli tek seferlik gidere yalnız adresteki `?ay=` ile ulaşılır — Source: spec 0008, review round 1, I-2 (web/src/pages/ExpensesPage.tsx) — Severity: Info
   — Recommendation: süzgecin aralığını kurumun ilk ve son giderinin ayına göre genişlet ya da yıl seçimi ekle — Deferred by: Mehmet Oya, 2026-12-25, kalıcı talimatla; kayıt sonrası sayfa giderin kendi ayını açar, tutarlar etkilenmiyor
 - **B-37** — Bağlantıyla parola kaydedilince giriş sayfası açılır ama işlemin başarılı olduğunu söyleyen bir şey görünmez — Source: spec 0010, VERIFY round 1, I-1 (web/src/pages/SetPasswordPage.tsx, LoginPage.tsx) — Severity: Info
@@ -63,3 +61,4 @@ fix-2 lands here with `Deferred by: auto`). Nothing lands here without that deci
 - B-32 — kapandı, 2026-12-26: bütün serbest metin alanları ve teklif/iş araması tek ortak kuralı kullanır (src/Scorecard.Application/Common/TypedText.cs): denetim karakteri 400 ve alan hatasıdır, çok satırlı alanlarda satır sonu ve sekme kalır
 - B-24 — kapandı, 2026-12-26: devredilecek kimse yoksa pencere "Devredilebilecek başka kullanıcı yok." der ve Kaydet kapalıdır
 - B-26 — kapandı, 2026-12-26: Karne serisinde ay adları "Temmuz" biçiminde ve normal kalınlıkta; üst çubuktaki Çıkış düğmesi her genişlikte 44 px
+- B-27 — kapandı, 2026-12-26: Karne'nin hata başlığı `h2`

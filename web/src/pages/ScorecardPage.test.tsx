@@ -84,7 +84,9 @@ test('AC-4/S-6: a failure shows the full traceId and Tekrar dene recovers', asyn
   const { user } = renderApp('/')
 
   const alert = await screen.findByRole('alert')
-  expect(within(alert).getByText('Karne şu an yüklenemedi')).toBeInTheDocument()
+  expect(
+    within(alert).getByRole('heading', { level: 2, name: 'Karne şu an yüklenemedi' }),
+  ).toBeInTheDocument()
   expect(within(alert).getByText(TRACE_ID)).toBeInTheDocument()
 
   fail = false
@@ -106,7 +108,9 @@ test.each([
   const { user } = renderApp('/')
 
   const alert = await screen.findByRole('alert')
-  expect(within(alert).getByText('Sunucuya ulaşılamadı')).toBeInTheDocument()
+  expect(
+    within(alert).getByRole('heading', { level: 2, name: 'Sunucuya ulaşılamadı' }),
+  ).toBeInTheDocument()
   expect(alert).toHaveTextContent('İnternet bağlantınızı kontrol edip tekrar deneyin.')
   expect(alert).not.toHaveTextContent(/kod/i)
   expect(alert.querySelector('code')).toBeNull()

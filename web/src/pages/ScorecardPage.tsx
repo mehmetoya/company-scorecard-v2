@@ -47,7 +47,7 @@ function Failed({ traceId, onRetry }: { traceId: string | undefined; onRetry: ()
         <path d="M20 12v10" />
         <path d="M20 27v1" />
       </svg>
-      <div className="panel-title-sm">{traceId ? t.errorTitle : strings.unreachable.title}</div>
+      <h2 className="panel-title-sm">{traceId ? t.errorTitle : strings.unreachable.title}</h2>
       <p className="panel-body">
         {traceId ? (
           <>
