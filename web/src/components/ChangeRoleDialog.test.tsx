@@ -1,4 +1,5 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { onlineManager } from '@tanstack/react-query'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import { backend } from '../test/handlers'
 import { renderApp, signedInAs } from '../test/renderApp'
 
@@ -57,6 +58,28 @@ test('AC-4: an owner who gives up the own role is signed out at once', async () 
     expect(router.state.location.pathname).toBe('/giris')
   })
   expect(backend.users.find((u) => u.id === 'u-1')?.role).toBe('Sales')
+})
+
+test('AC-4: an untouched role never overwrites what another owner saved meanwhile', async () => {
+  const { dialog, user } = await openRoleDialog('Aslı Demir')
+
+  const sales = backend.users.find((u) => u.id === 'u-2')
+  if (!sales) throw new Error('u-2 missing')
+  sales.role = 'Finance'
+  // TanStack Query reads the list again on reconnect.
+  act(() => {
+    onlineManager.setOnline(false)
+    onlineManager.setOnline(true)
+  })
+  expect(
+    await screen.findByRole('row', { name: /Aslı Demir.*Finans/, hidden: true }),
+  ).toBeInTheDocument()
+  expect(dialog.getByLabelText('Yeni rol')).toHaveValue('Sales')
+
+  await user.click(dialog.getByRole('button', { name: 'Kaydet' }))
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(backend.calls.some((c) => c.startsWith('role'))).toBe(false)
+  expect(sales.role).toBe('Finance')
 })
 
 test.each(['{Escape}', 'Vazgeç'])('S-7: %s changes nothing', async (how) => {

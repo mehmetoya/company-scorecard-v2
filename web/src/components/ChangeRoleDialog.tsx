@@ -8,9 +8,13 @@ import { useModalDialog } from './useModalDialog'
 const t = strings.users
 const roles = Object.keys(strings.roles) as Role[]
 
-/** S-7 (spec 0010, R-4). The server keeps the last active Owner; its reason is shown here. */
+/**
+ * S-7 (spec 0010, R-4). The server keeps the last active Owner; its reason is shown here. The user is
+ * pinned as opened: the list may refetch meanwhile, and saving an untouched role must not write the
+ * old one over another Owner's change.
+ */
 export function ChangeRoleDialog({
-  user,
+  user: current,
   onClose,
   onChanged,
 }: {
@@ -18,6 +22,7 @@ export function ChangeRoleDialog({
   onClose: () => void
   onChanged: (changed: UserAccount) => void
 }) {
+  const [user] = useState(current)
   const select = useRef<HTMLSelectElement>(null)
   const { dialogProps, dismiss, leave } = useModalDialog(select, onClose)
   const [role, setRole] = useState<Role>(user.role)
@@ -26,6 +31,7 @@ export function ChangeRoleDialog({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
+    if (role === user.role) return dismiss()
     setBusy(true)
     setFailure(null)
     try {

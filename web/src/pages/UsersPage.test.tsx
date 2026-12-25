@@ -1,4 +1,5 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { onlineManager } from '@tanstack/react-query'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { backend } from '../test/handlers'
 import { renderApp, signedInAs } from '../test/renderApp'
@@ -102,6 +103,29 @@ test('S-1: a failed list offers a retry with the support code', async () => {
   expect(await screen.findByRole('table', { name: 'Kullanıcılar' })).toBeInTheDocument()
 })
 
+test('S-2: a failed background read keeps the open form and what was typed', async () => {
+  const { user } = await openUsers()
+
+  await user.click(screen.getByRole('button', { name: 'Davet et' }))
+  await user.type(screen.getByLabelText('Ad soyad'), 'Lale Çınar')
+  const failed = vi.fn()
+  server.use(
+    http.get('*/api/users', () => {
+      failed()
+      return HttpResponse.json({}, { status: 500 })
+    }),
+  )
+  act(() => {
+    onlineManager.setOnline(false)
+    onlineManager.setOnline(true)
+  })
+  await waitFor(() => {
+    expect(failed).toHaveBeenCalled()
+  })
+  expect(screen.getByLabelText('Ad soyad')).toHaveValue('Lale Çınar')
+  expect(screen.queryByText('Kullanıcılar yüklenemedi.')).not.toBeInTheDocument()
+})
+
 test('AC-2/S-2: inviting creates a waiting user and shows the link once', async () => {
   const { user } = await openUsers()
 
@@ -184,19 +208,22 @@ test('AC-5/S-6: a closed user is opened again from the panel', async () => {
   expect(screen.getByText('Can Toprak yeniden açıldı.')).toHaveAttribute('role', 'status')
 })
 
-test('S-1: a refused action says why and keeps the panel', async () => {
+test('S-1: a refused action says why, keeps the panel and reads the list again', async () => {
   server.use(
-    http.post('*/api/users/:id/:action', () =>
-      HttpResponse.json(
+    http.post('*/api/users/:id/:action', () => {
+      const user = backend.users.find((u) => u.id === 'u-2')
+      if (user) user.status = 'Closed'
+      return HttpResponse.json(
         { status: 409, code: 'user_state', detail: 'Kullanıcının durumu değişmiş.' },
         { status: 409 },
-      ),
-    ),
+      )
+    }),
   )
   const { user, table } = await openUsers()
 
   await user.click(within(table).getByRole('button', { name: 'Aslı Demir' }))
   await user.click(screen.getByRole('button', { name: 'Parola sıfırlama bağlantısı' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('Kullanıcının durumu değişmiş.')
+  expect(await screen.findByRole('button', { name: 'Yeniden aç' })).toBeInTheDocument()
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 })

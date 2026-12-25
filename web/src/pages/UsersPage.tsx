@@ -248,6 +248,7 @@ function UserPanel({
   heading: RefObject<HTMLHeadingElement | null>
   onChanged: (changed: UserAccount, message: string | null) => Promise<void>
 }) {
+  const queryClient = useQueryClient()
   const roleButton = useRef<HTMLButtonElement>(null)
   const closeButton = useRef<HTMLButtonElement>(null)
   const linkButton = useRef<HTMLButtonElement>(null)
@@ -263,6 +264,9 @@ function UserPanel({
       await action()
     } catch (error) {
       setFailure((error instanceof ApiError && error.detail) || t.failed)
+      // Refused for the user's state: the panel was out of date, so read it again.
+      if (error instanceof ApiError && error.status === 409)
+        void queryClient.invalidateQueries({ queryKey: userKeys.all })
     } finally {
       setBusy(false)
     }
