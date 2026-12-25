@@ -245,11 +245,12 @@ export function PlanEditPage() {
         {strings.jobs.planLoading}
       </p>
     )
-  else if (query.isError || job?.status !== 'Active')
+  // A failed refetch keeps the job it had, and so the form with what was typed; saving an old copy ends in a 409.
+  else if (job?.status !== 'Active')
     body = (
       <>
         <div role="alert" className="alert alert-error">
-          {!query.isError
+          {job
             ? t.closed
             : query.error instanceof ApiError && query.error.status === 404
               ? strings.jobs.notFound
