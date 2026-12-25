@@ -1144,3 +1144,16 @@ body {
     flex: 0 1 auto;
   }
 }
+.hero-amount {
+  container-type: inline-size;
+}
+/* 0.6em is a little more than a bold digit takes, so --chars of them fit the card. */
+.hero-amount .hero-value {
+  font-size: min(24px, calc(100cqi / (var(--chars) * 0.6)));
+  line-height: 29px;
+  white-space: nowrap;
+}
+/* "target → actual" may still break at its spaces; neither amount can be negative. */
+.hero-card-emphasis .hero-value {
+  white-space: normal;
+}
