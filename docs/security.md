@@ -60,6 +60,7 @@
 | Login | IP başına 10 istek/dk + hesap kilidi |
 | İç API | kullanıcı başına 300 istek/dk |
 
+  Public uçlarda istek gövdesi en çok 16 KB'dir (sabit, yapılandırılmaz); aşımda 413 döner, fazlası okunmaz.
   Public sınırlar `PublicQuotes:` yapılandırmasındadır (B-7). Bağlantı sayaçları yalnız geçerli bir anahtardan sonra artar
   (bilinmeyen anahtar bellek doldurmaz, onu IP sınırı durdurur); doğrulamadan dönen 400 onay denemesi sayılmaz. Sayaçlar
   process belleğindedir: yeniden başlatınca sıfırlanır, birden çok örnek çalışırsa her örnek ayrı sayar.

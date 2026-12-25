@@ -2,6 +2,7 @@ using System.Threading.RateLimiting;
 using Mediator;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
@@ -18,6 +19,9 @@ namespace Scorecard.PublicQuotes;
 public static class PublicQuotesModule
 {
     private const string PerIp = "public-quote-ip";
+
+    /// <summary>An approval is a number and a name. Anyone can post here, so the server's 30 MB default is refused.</summary>
+    private const int MaxRequestBytes = 16 * 1024;
 
     private sealed record ApprovalBody(int? Revision, string? Name);
 
@@ -45,7 +49,8 @@ public static class PublicQuotesModule
 
     public static IEndpointConventionBuilder MapPublicQuotes(this IEndpointRouteBuilder app)
     {
-        var quote = app.MapGroup("/public/quote").AllowAnonymous().RequireRateLimiting(PerIp);
+        var quote = app.MapGroup("/public/quote").AllowAnonymous().RequireRateLimiting(PerIp)
+            .WithMetadata(new RequestSizeLimitAttribute(MaxRequestBytes));
 
         quote.MapGet("", async (HttpContext http, IMediator mediator, CancellationToken ct) =>
             PublicQuoteHttp.ToHttp(await mediator.Send(new OpenPublicQuoteQuery(PublicQuoteHttp.Key(http), PublicQuoteHttp.ClientIp(http)), ct).ConfigureAwait(false), http));

@@ -2,8 +2,12 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Globalization;
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
+using Microsoft.AspNetCore.Http.Metadata;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -126,6 +130,55 @@ public sealed class PublicQuoteSecurityTests
 
         Assert.All([query, route, body], r => Assert.False(r.IsSuccessStatusCode));
         Assert.Equal(HttpStatusCode.OK, (await api.OpenAsync(key)).StatusCode);
+    }
+
+    [Fact]
+    public async Task EveryPublicEndpoint_LimitsTheRequestTo16Kb()
+    {
+        await using var api = await StartAsync(new PublicApi());
+
+        var endpoints = api.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+            .Where(e => e.RoutePattern.RawText!.StartsWith("/public", StringComparison.Ordinal)).ToList();
+
+        Assert.Equal(2, endpoints.Count);
+        Assert.All(endpoints, e => Assert.Equal(16 * 1024, e.Metadata.GetMetadata<IRequestSizeLimitMetadata>()?.MaxRequestBodySize));
+    }
+
+    /// <summary>The test server ignores the limit, so this one runs on Kestrel, as production does.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TooLargeBody_Is413_AndTellsNothing(bool chunked)
+    {
+        await using var api = new PublicApi();
+        api.UseKestrel(0);
+        await api.InitializeAsync();
+        using var client = api.CreateClient();
+        var key = QuoteLinkKey.Create().Value;
+
+        var fits = await SendAsync(client, key, 15 * 1024, chunked);
+        var tooLarge = await SendAsync(client, key, 17 * 1024, chunked);
+
+        // The smaller body is read to its end: its name is too long.
+        Assert.Equal(["name"], (await fits.FieldErrorsAsync()).Keys);
+        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, tooLarge.StatusCode);
+        Assert.Equal("no-referrer", tooLarge.Headers.GetValues("Referrer-Policy").Single());
+        Assert.Equal("no-store", tooLarge.Headers.GetValues("Cache-Control").Single());
+        Assert.Equal("nosniff", tooLarge.Headers.GetValues("X-Content-Type-Options").Single());
+        Assert.Equal("default-src 'none'; frame-ancestors 'none'", tooLarge.Headers.GetValues("Content-Security-Policy").Single());
+        using var body = JsonDocument.Parse(await tooLarge.Content.ReadAsStringAsync(Ct));
+        Assert.Equal(["status", "title", "traceId", "type"], body.RootElement.EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal));
+        Assert.DoesNotContain(key, body.RootElement.GetRawText(), StringComparison.Ordinal);
+    }
+
+    private static async Task<HttpResponseMessage> SendAsync(HttpClient client, string key, int size, bool chunked)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/public/quote/approval");
+        request.Headers.Authorization = new AuthenticationHeaderValue("QuoteKey", key);
+        request.Headers.TransferEncodingChunked = chunked;
+        const string Start = "{\"revision\":0,\"name\":\"";
+        request.Content = new StringContent($"{Start}{new string('a', size - Start.Length - 2)}\"}}", Encoding.UTF8, "application/json");
+        return await client.SendAsync(request, Ct);
     }
 
     /// <summary>One request per outcome, with the key each one carried.</summary>
