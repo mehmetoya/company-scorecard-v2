@@ -62,7 +62,9 @@ public sealed class LoginCommandHandler(
 
         await throttle.RecordSuccessAsync(email, closing).ConfigureAwait(false);
         var refresh = await refreshTokens.CreateAsync(user, cancellationToken).ConfigureAwait(false);
-        return Result<SignInResult>.Ok(new SignInResult(accessTokens.Issue(user), refresh));
+        return refresh is null
+            ? Result<SignInResult>.Fail(InvalidCredentials)
+            : Result<SignInResult>.Ok(new SignInResult(accessTokens.Issue(user), refresh));
     }
 
     private AppError AccountLocked() =>

@@ -90,10 +90,14 @@ public sealed class NeighborTenantTests(ApiFactory api) : IClassFixture<ApiFacto
         var kuzeyCustomer = (await kuzey.CustomersAsync())[0];
         var kuzeyQuote = (await kuzey.PipelineAsync()).Items[0];
         var kuzeyBefore = (await kuzey.GetStringAsync("/api/customers", TestContext.Current.CancellationToken), await kuzey.GetStringAsync($"/api/quotes/{kuzeyQuote.Id}", TestContext.Current.CancellationToken));
+        // Spec 0010 (AC-7): a neighbor's user, and the neighbor's whole user list before and after.
+        var kuzeyUser = await kuzey.UserAsync(Seed.KuzeySales);
+        var kuzeyUsersBefore = await kuzey.GetStringAsync("/api/users", TestContext.Current.CancellationToken);
         var neighborIds = new Dictionary<string, Guid>(StringComparer.Ordinal)
         {
             ["/api/customers/"] = kuzeyCustomer.Id,
             ["/api/quotes/"] = kuzeyQuote.Id,
+            ["/api/users/"] = kuzeyUser.Id,
         };
         var body = new
         {
@@ -106,6 +110,7 @@ public sealed class NeighborTenantTests(ApiFactory api) : IClassFixture<ApiFacto
             outcome = "Abandoned",
             lossReason = (string?)null,
             userId = await boreas.UserIdAsync(),
+            role = "Viewer",
         };
         var idRoutes = 0;
 
@@ -123,6 +128,7 @@ public sealed class NeighborTenantTests(ApiFactory api) : IClassFixture<ApiFacto
                 Assert.DoesNotContain(Seed.BoreasName, asKuzey, StringComparison.Ordinal);
                 Assert.DoesNotContain(kuzeyQuote.Id.ToString(), asBoreas, StringComparison.Ordinal);
                 Assert.DoesNotContain(kuzeyCustomer.Id.ToString(), asBoreas, StringComparison.Ordinal);
+                Assert.DoesNotContain(kuzeyUser.Id.ToString(), asBoreas, StringComparison.Ordinal);
             }
             else if (tenancy == Tenancy.TenantIdRoute)
             {
@@ -146,6 +152,7 @@ public sealed class NeighborTenantTests(ApiFactory api) : IClassFixture<ApiFacto
 
         // Nothing the calls above sent reached Kuzey's records.
         Assert.True(idRoutes > 0);
+        Assert.Equal(kuzeyUsersBefore, await kuzey.GetStringAsync("/api/users", TestContext.Current.CancellationToken));
         Assert.Equal(kuzeyBefore, (await kuzey.GetStringAsync("/api/customers", TestContext.Current.CancellationToken), await kuzey.GetStringAsync($"/api/quotes/{kuzeyQuote.Id}", TestContext.Current.CancellationToken)));
     }
 }

@@ -26,7 +26,9 @@ internal sealed class UserDirectory(ScorecardDbContext db, ITenantContext caller
     public async Task<Role?> RoleOfAsync(Guid userId, CancellationToken cancellationToken)
     {
         var tenantId = caller.TenantId;
-        var roles = await db.Users.Where(u => u.Id == userId && u.TenantId == tenantId).Select(u => u.Role).ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        // Only an active user takes over a quote (spec 0010, R-12 of its plan): not a closed or invited one.
+        var roles = await db.Users.Where(u => u.Id == userId && u.TenantId == tenantId && u.ClosedAt == null && u.PasswordHash != null).Select(u => u.Role).ToListAsync(cancellationToken).ConfigureAwait(false);
         return roles.Count == 1 ? roles[0] : null;
     }
 }

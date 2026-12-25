@@ -2,7 +2,8 @@ using Scorecard.Domain.Organizations;
 
 namespace Scorecard.Application.Identity;
 
-public sealed record AuthenticatedUser(Guid UserId, Guid TenantId, Role Role, string DisplayName);
+/// <param name="SessionStamp">Changes when the user's sessions end; a session is only opened while it still matches (spec 0010, R-6).</param>
+public sealed record AuthenticatedUser(Guid UserId, Guid TenantId, Role Role, string DisplayName, string SessionStamp);
 
 public sealed record IssuedToken(string Value, DateTimeOffset ExpiresAt);
 
@@ -27,7 +28,8 @@ public interface IAccessTokenIssuer
 /// </summary>
 public interface IRefreshTokenStore
 {
-    Task<IssuedToken> CreateAsync(AuthenticatedUser user, CancellationToken cancellationToken);
+    /// <summary>Null when the user was closed or changed role or password since the credentials were checked.</summary>
+    Task<IssuedToken?> CreateAsync(AuthenticatedUser user, CancellationToken cancellationToken);
 
     Task<RotationResult> RotateAsync(string token, CancellationToken cancellationToken);
 

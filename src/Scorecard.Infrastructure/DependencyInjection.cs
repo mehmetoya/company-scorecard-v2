@@ -24,7 +24,7 @@ public static class DependencyInjection
         services.AddIdentityCore<AppUser>(o =>
             {
                 o.User.RequireUniqueEmail = true;
-                o.Password.RequiredLength = 10;
+                o.Password.RequiredLength = UserRules.PasswordMinLength;
                 o.Password.RequireDigit = false;
                 o.Password.RequireLowercase = false;
                 o.Password.RequireUppercase = false;
@@ -41,6 +41,9 @@ public static class DependencyInjection
         services.AddScoped<IRefreshTokenStore, RefreshTokenStore>();
         services.AddScoped<ILoginThrottle, LoginThrottle>();
         services.AddSingleton<ISecurityEvents, SecurityEventLog>();
+        services.AddScoped<LoginLock>();
+        services.AddScoped<IUserAccounts, UserAccounts>();
+        services.AddScoped<IUserLinks, UserLinks>();
         services.AddSingleton<IAccessTokenIssuer, AccessTokenIssuer>();
         services.AddScoped<ICurrentOrganization, CurrentOrganization>();
         services.AddScoped<IScorecardReadModel, ScorecardReadModel>();
