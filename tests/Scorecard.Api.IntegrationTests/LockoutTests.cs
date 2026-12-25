@@ -98,11 +98,13 @@ public sealed class LockoutTests : IAsyncLifetime
     [Fact]
     public async Task ParallelFailures_StillLock()
     {
-        // Review round 1, H-1: parallel guesses cannot get past the limit.
-        var responses = await Task.WhenAll(Enumerable.Range(0, 12).Select(_ => api.LoginAsync(Seed.BoreasFinance, Wrong)));
+        // Review round 1, H-1: parallel guesses cannot get past the limit. The long wait keeps a
+        // starved machine from answering "login_busy" (spec 0011, review round 2, I-2).
+        await using var patient = await PatientApi.StartAsync();
+        var responses = await Task.WhenAll(Enumerable.Range(0, 12).Select(_ => patient.LoginAsync(Seed.BoreasFinance, Wrong)));
         var codes = await Task.WhenAll(responses.Select(r => r.CodeAsync()));
 
-        var locked = await api.LoginAsync(Seed.BoreasFinance, ApiFactory.Password);
+        var locked = await patient.LoginAsync(Seed.BoreasFinance, ApiFactory.Password);
 
         Assert.True(codes.Count(c => c == "invalid_credentials") <= 5, string.Join(",", codes));
         Assert.All(codes, c => Assert.True(c is "invalid_credentials" or "account_locked", c));
