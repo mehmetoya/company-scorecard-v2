@@ -1,6 +1,7 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useRef, useState, type FormEvent } from 'react'
 import { ApiError } from '../api/client'
-import { addCategory } from '../api/expenses'
+import { addCategory, expenseKeys } from '../api/expenses'
 import type { ExpenseCategory } from '../api/types'
 import { strings } from '../strings.tr'
 import { useModalDialog } from './useModalDialog'
@@ -17,6 +18,7 @@ export function CategoryDialog({
   onAdded: (category: ExpenseCategory) => void
   onClose: () => void
 }) {
+  const queryClient = useQueryClient()
   const input = useRef<HTMLInputElement>(null)
   const { dialogProps, dismiss, leave } = useModalDialog(input, onClose)
   const [name, setName] = useState('')
@@ -41,6 +43,9 @@ export function CategoryDialog({
       const refused = caught instanceof ApiError ? caught : null
       const field =
         refused?.fields.name?.[0] ?? (refused?.status === 409 ? refused.detail : undefined)
+      // Someone else may have added it: read the list again, so the name can be chosen there.
+      if (refused?.status === 409)
+        void queryClient.invalidateQueries({ queryKey: expenseKeys.categories })
       if (field) setError(field)
       else setFailure(t.failed)
       setBusy(false)

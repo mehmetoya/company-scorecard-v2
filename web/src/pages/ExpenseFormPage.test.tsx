@@ -224,3 +224,20 @@ test('a failed read behind the open form leaves the form and what was typed', as
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   expect(screen.getByLabelText('Tutar (₺, KDV hariç)')).toHaveValue('13.000')
 })
+
+test('AC-3: a category someone else added meanwhile is refused and then offered in the list', async () => {
+  const { user } = await openForm()
+  backend.categories.push({ id: 'cat-7', name: 'Seyahat' })
+  expect(screen.queryByRole('option', { name: 'Seyahat' })).not.toBeInTheDocument()
+
+  await user.click(screen.getByRole('button', { name: 'Yeni kategori ekle' }))
+  const dialog = within(screen.getByRole('dialog', { name: 'Yeni kategori' }))
+  await user.type(dialog.getByLabelText('Kategori adı'), 'seyahat')
+  await user.click(dialog.getByRole('button', { name: 'Kategoriyi ekle' }))
+  expect(await dialog.findByText('Bu adla bir kategori zaten var: Seyahat.')).toBeInTheDocument()
+  expect(await dialog.findByText(/^Mevcut kategoriler: .*Seyahat\./)).toBeInTheDocument()
+  await user.click(dialog.getByRole('button', { name: 'Vazgeç' }))
+
+  await user.selectOptions(screen.getByLabelText('Kategori'), 'Seyahat')
+  expect(screen.getByLabelText('Kategori')).toHaveValue('cat-7')
+})
