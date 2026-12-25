@@ -63,7 +63,8 @@ Mimari testler (ArchUnitNET) bunları `scripts/check` içinde doğrular:
 4. Kiracıya ait her entity `ITenantOwned` uygular. `IgnoreQueryFilters`, `FromSqlRaw`, `ExecuteSqlRaw` yalnız isimli izin listesinde kullanılır; listede tek kayıt: public token araması (tenant token'dan çözülür). İstisna: kimlik deposu
    (`AppUser`, `RefreshToken`, `LoginThrottleEntry`) filtresizdir — giriş, kiracı bilinmeden e-postayla
    aranır. Yalnız `Infrastructure/Identity` okur; okuma yalnız e-posta, kullanıcı kimliği (kiracıyla
-   birlikte), token hash'i, token zinciri (aynı token'dan) ya da e-posta hash'i ile yapılır.
+   birlikte), token hash'i, token zinciri (aynı token'dan) ya da e-posta hash'i ile yapılır; tek
+   istisna günlük temizliktir (`IdentityCleanup`), satırları yalnız sürelerine göre siler.
    `LoginThrottleEntry` kiracı taşımaz (var olmayan e-postalar için de tutulur, spec 0002). Mimari
    test bu üç tipi adıyla ayırır.
 5. Bir feature başka bir feature'ın iç tiplerine (handler, entity yapılandırması) referans vermez.
