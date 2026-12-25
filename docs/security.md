@@ -65,7 +65,8 @@
   (bilinmeyen anahtar bellek doldurmaz, onu IP sınırı durdurur); doğrulamadan dönen 400 onay denemesi sayılmaz. Sayaçlar
   process belleğindedir: yeniden başlatınca sıfırlanır, birden çok örnek çalışırsa her örnek ayrı sayar.
 
-- **Güvenlik olayları** EventLog'a: başarısız girişler, yetki ihlali denemeleri, public uç anomalileri (A09).
+- **Güvenlik olayları** EventLog'a: başarısız girişler, yetki ihlali denemeleri, public uç anomalileri (A09). Public uç kısmı henüz yapılmadı (B-34):
+  geçersiz bağlantı (404 `link_invalid`) ve sınır aşımı (429) olay yazmaz.
 
 ## Dependencies
 - Yeni paket plan'da gerekçesiyle yazılır; plan onayı paketin onayıdır.
