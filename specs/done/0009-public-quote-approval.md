@@ -1,6 +1,6 @@
 # Spec 0009 — Public teklif onayı
 
-- Status: In progress
+- Status: Shipped
 - Mode: lite
 - Plan: `specs/plans/0009-plan.md`
 - Self-critique: done
@@ -50,28 +50,28 @@ bağlantının ürün içinden e-postayla gönderilmesi.
 - Out of scope: e-imza, ret/yorum, e-postayla gönderim, PDF, çok dilli sayfa.
 
 ## Acceptance criteria
-- [ ] AC-1 — Sahip ve sorumlu Satış GÖNDERİLDİ teklife bağlantı oluşturur; TASLAK, kapalı ve süresi geçmiş teklifte reddedilir; Finans
+- [x] AC-1 — Sahip ve sorumlu Satış GÖNDERİLDİ teklife bağlantı oluşturur; TASLAK, kapalı ve süresi geçmiş teklifte reddedilir; Finans
   yetkisizdir; başka Satış ve başka kurum "bulunamadı" alır; veritabanında anahtar değil özeti durur (S-1).
-- [ ] AC-2 — Bağlantı 21 gün dolana kadar çalışır, dolunca çalışmaz; yenisi oluşturulunca ve iptalde eskisi çalışmaz;
+- [x] AC-2 — Bağlantı 21 gün dolana kadar çalışır, dolunca çalışmaz; yenisi oluşturulunca ve iptalde eskisi çalışmaz;
   bilinmeyen, dolmuş ve iptal edilmiş anahtarların yanıtı aynıdır (S-2, S-6).
-- [ ] AC-3 — Müşteri sayfası yalnız R-2'deki alanları alır; yanıtta iç bilgi yoktur (S-3).
-- [ ] AC-4 — Onayda ad zorunludur (en çok 200), BR-16 metni ve özet görünür; onay teklifi KAZANILDI yapar, tek iş açar; ikinci ve
+- [x] AC-3 — Müşteri sayfası yalnız R-2'deki alanları alır; yanıtta iç bilgi yoktur (S-3).
+- [x] AC-4 — Onayda ad zorunludur (en çok 200), BR-16 metni ve özet görünür; onay teklifi KAZANILDI yapar, tek iş açar; ikinci ve
   paralel onay ikinci iş açmaz (S-4, S-5).
-- [ ] AC-5 — Sayfa R0'ı gösterirken R1 gönderilirse R0 onayı reddedilir ve R1 gösterilir; REVİZYONDA, süresi
+- [x] AC-5 — Sayfa R0'ı gösterirken R1 gönderilirse R0 onayı reddedilir ve R1 gösterilir; REVİZYONDA, süresi
   geçmiş ve kapanmış teklifte onay kapalıdır (S-7).
-- [ ] AC-6 — Onay kaydı veritabanında değiştirilemez ve silinemez; görüntüleme ve onay IP ve zamanla EventLog'dadır.
-- [ ] AC-7 — Üç sınırın her biri aşılınca 429 ve Retry-After döner, S-8 görünür; sınır yapılandırmadan değişir.
-- [ ] AC-8 — Anahtar API loglarında, izlerde ve EventLog'da yer almaz; public yanıtlar `Referrer-Policy: no-referrer` ve
+- [x] AC-6 — Onay kaydı veritabanında değiştirilemez ve silinemez; görüntüleme ve onay IP ve zamanla EventLog'dadır.
+- [x] AC-7 — Üç sınırın her biri aşılınca 429 ve Retry-After döner, S-8 görünür; sınır yapılandırmadan değişir.
+- [x] AC-8 — Anahtar API loglarında, izlerde ve EventLog'da yer almaz; public yanıtlar `Referrer-Policy: no-referrer` ve
   `Cache-Control: no-store` taşır.
-- [ ] AC-9 — Bir kurumun anahtarı yalnız kendi teklifini açar; public modül iç kimlik tiplerine bağımlı değildir (mimari test).
-- [ ] AC-10 — Müşteri sayfası 390 px'te yatay kaymaz, klavyeyle onaylanır.
+- [x] AC-9 — Bir kurumun anahtarı yalnız kendi teklifini açar; public modül iç kimlik tiplerine bağımlı değildir (mimari test).
+- [x] AC-10 — Müşteri sayfası 390 px'te yatay kaymaz, klavyeyle onaylanır.
 
 ## Definition of Done
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
-- [ ] Docs / ADRs updated if behavior or architecture changed
-- [ ] Spec moved to `specs/done/` (it becomes immutable there)
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
+- [x] Docs / ADRs updated if behavior or architecture changed
+- [x] Spec moved to `specs/done/` (it becomes immutable there)
 
 ## Scorecard (fill at ship — honest numbers make the process improvable)
 | Metric | Value |
