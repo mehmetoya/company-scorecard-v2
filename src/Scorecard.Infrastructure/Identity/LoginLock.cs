@@ -9,10 +9,10 @@ namespace Scorecard.Infrastructure.Identity;
 /// R-5). Only the failures and the lock are cleared: the row and its pending count stay,
 /// so the attempts in flight are still counted (spec 0011, R-3).
 /// </summary>
-internal sealed class LoginLock(ScorecardDbContext db, ILookupNormalizer normalizer)
+internal sealed class LoginLock(ILookupNormalizer normalizer)
 {
-    /// <summary>True when a lock was still running.</summary>
-    public async Task<bool> ReleaseAsync(string email, DateTimeOffset now, CancellationToken cancellationToken)
+    /// <summary>True when a lock was still running. Runs in the caller's transaction, on its context.</summary>
+    public async Task<bool> ReleaseAsync(ScorecardDbContext db, string email, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var key = LoginThrottle.Key(normalizer, email);
         var lifted = await db.LoginThrottle.Where(e => e.EmailHash == key && e.LockedUntil > now)

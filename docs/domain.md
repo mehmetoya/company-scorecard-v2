@@ -99,8 +99,9 @@ aktivite, pazarlama yok) ve muhasebe programı değildir (fatura, KDV, resmi def
   kapanmaz. Davet bekleyen Sahip sayılmaz.
 - **Bağlantı:** davet 7 gün, parola sıfırlama 24 saat geçerlidir; tek kullanımlıktır ve yenisi eskisini
   geçersiz kılar. Bağlantıyı Sahip iletir; sistem e-posta göndermez. Bağlantıyı oluşturan kişi etkin
-  Sahip olmaktan çıkınca (rolü değişir ya da hesabı kapanır) açık bağlantılarının hepsi biter;
-  davet bekleyen kullanıcı kalır, başka bir Sahip onu yeniden davet eder.
+  Sahip olmaktan çıkınca (rolü değişir ya da hesabı kapanır) ya da parolasını bağlantıyla yeniden
+  belirleyince oluşturduğu açık bağlantıların hepsi biter, gerçek davetleri de. Davet bekleyen
+  kullanıcı listede kalır; bir Sahip (parolasını yenileyen kişi de) onu yeniden davet eder.
 - **Teklif sorumlusu** olarak yalnız etkin kullanıcı seçilir.
 - Davet, rol, kapatma, açma, bağlantı ve parola belirleme EventLog'a önce/sonra ve kimin yaptığıyla yazılır.
 

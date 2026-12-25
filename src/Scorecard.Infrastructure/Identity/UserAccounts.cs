@@ -120,7 +120,7 @@ internal sealed class UserAccounts(ScorecardDbContext db, ITenantContext caller,
 
             if (wasActiveOwner && !IsActiveOwner(user))
             {
-                await EndLinksCreatedByAsync(user.Id, cancellationToken).ConfigureAwait(false);
+                await UserLinks.EndCreatedByAsync(db, tenantId, user.Id, cancellationToken).ConfigureAwait(false);
             }
 
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
@@ -147,9 +147,8 @@ internal sealed class UserAccounts(ScorecardDbContext db, ITenantContext caller,
     {
         var tenantId = caller.TenantId;
         var callerId = caller.UserId;
-        var locked = await db.Organizations.Where(o => o.Id == tenantId)
-            .ExecuteUpdateAsync(s => s.SetProperty(o => o.Name, o => o.Name), cancellationToken).ConfigureAwait(false);
-        var owner = locked == 1
+        var locked = await UserLinks.LockOrganizationAsync(db, tenantId, cancellationToken).ConfigureAwait(false);
+        var owner = locked
             ? await ActiveOwners().Where(u => u.Id == callerId).Select(u => new { u.SecurityStamp }).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false)
             : null;
         if (owner is null)
@@ -167,23 +166,6 @@ internal sealed class UserAccounts(ScorecardDbContext db, ITenantContext caller,
     }
 
     private static bool IsActiveOwner(AppUser user) => user is { Role: Role.Owner, Status: UserStatus.Active };
-
-    /// <summary>
-    /// The links a former Owner created end with the authority that created them: one of them would
-    /// open a colleague's account, or a new Owner's (plan 0010, R-19). A link being used holds its
-    /// user's row, so this waits for it; a use that comes later finds no link. A use locks only that
-    /// user's row and tokens, never this Owner's, so the two cannot deadlock.
-    /// </summary>
-    private Task<int> EndLinksCreatedByAsync(Guid creatorId, CancellationToken cancellationToken)
-    {
-        var tenantId = caller.TenantId;
-        return db.Users.Where(u => u.TenantId == tenantId && u.LinkCreatedByUserId == creatorId)
-            .ExecuteUpdateAsync(
-                s => s.SetProperty(u => u.LinkKeyHash, (string?)null)
-                    .SetProperty(u => u.LinkExpiresAt, (DateTimeOffset?)null)
-                    .SetProperty(u => u.LinkCreatedByUserId, (Guid?)null),
-                cancellationToken);
-    }
 
     private string? Apply(AppUser user, UserDecision decision, DateTimeOffset now)
     {

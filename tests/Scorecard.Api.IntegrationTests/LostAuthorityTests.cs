@@ -94,6 +94,93 @@ public sealed class LostAuthorityTests : IAsyncLifetime
 
     [Theory]
     [InlineData("reset")]
+    [InlineData("invitation")]
+    public async Task LinksOfAnOwner_EndWhenTheirPasswordIsReset(string link)
+    {
+        // A stolen session made the link; the reset that ends the session must end the link too.
+        var (owner, secondId, second) = await TwoOwnersAsync();
+        var key = await LinkAsync(second, link);
+        var colleagues = await LinkAsync(owner, "invitation", "baskasinin@boreas.test");
+        Assert.Equal(HttpStatusCode.OK, (await api.OpenLinkAsync(key)).StatusCode);
+
+        var reset = await api.SetPasswordAsync(await ResetKeyAsync(owner, secondId));
+
+        Assert.Equal(HttpStatusCode.NoContent, reset.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await api.OpenLinkAsync(key)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await api.SetPasswordAsync(key)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await api.SetPasswordAsync(colleagues)).StatusCode);
+
+        // Not an end for the person who was invited: any Owner invites them again.
+        if (link == "invitation")
+        {
+            var invited = await owner.UserAsync("arka.kapi@boreas.test");
+            Assert.Equal(("Invited", null), (invited.Status, invited.LinkExpiresAt));
+            var renewed = await (await owner.PostUserAsync(invited.Id, "invitation")).ReadLinkAsync();
+            Assert.Equal(HttpStatusCode.NoContent, (await api.SetPasswordAsync(renewed.Key)).StatusCode);
+        }
+    }
+
+    [Fact]
+    public async Task LinkInUse_WhenItsCreatorsPasswordIsReset_DoesNotSucceed()
+    {
+        var (owner, secondId, second) = await TwoOwnersAsync();
+        var key = await LinkAsync(second, "reset");
+        var resetKey = await ResetKeyAsync(owner, secondId);
+
+        HttpStatusCode? reset = null;
+        api.Hasher.BeforeNextHash = () => reset = Task.Run(() => api.SetPasswordAsync(resetKey)).GetAwaiter().GetResult().StatusCode;
+        var used = await api.SetPasswordAsync(key);
+
+        Assert.Equal(HttpStatusCode.NoContent, reset);
+        Assert.Equal(HttpStatusCode.NotFound, used.StatusCode);
+    }
+
+    [Fact]
+    public async Task Reset_InParallelWithADemotionAndTheUseOfALink_LeavesNoLink()
+    {
+        var (owner, secondId, second) = await TwoOwnersAsync();
+        for (var round = 0; round < 6; round++)
+        {
+            var key = await LinkAsync(second, "reset");
+            var resetKey = await ResetKeyAsync(owner, secondId);
+
+            var reset = api.SetPasswordAsync(resetKey);
+            var use = api.SetPasswordAsync(key);
+            var demotion = owner.PutRoleAsync(secondId, "Viewer");
+
+            Assert.Equal(HttpStatusCode.NoContent, (await reset).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await demotion).StatusCode);
+            Assert.Contains((await use).StatusCode, new[] { HttpStatusCode.NoContent, HttpStatusCode.NotFound });
+            Assert.Equal(HttpStatusCode.NotFound, (await api.SetPasswordAsync(key)).StatusCode);
+
+            (await owner.PutRoleAsync(secondId, "Owner")).EnsureSuccessStatusCode();
+            second = await api.SignedInWithAsync(Second, UserCalls.NewPassword);
+        }
+    }
+
+    [Fact]
+    public async Task TwoOwners_UseEachOthersLinks_OneSucceeds()
+    {
+        // Each reset ends the link the other one uses: without the organization lock each would hold
+        // its own row and wait for the other's.
+        var (owner, secondId, second) = await TwoOwnersAsync();
+        var ownerId = (await owner.UserAsync(Seed.BoreasOwner)).Id;
+        var ownersPassword = ApiFactory.Password;
+        for (var round = 0; round < 8; round++)
+        {
+            var keys = new[] { await ResetKeyAsync(second, ownerId), await ResetKeyAsync(owner, secondId) };
+
+            var results = await Task.WhenAll(keys.Select(k => api.SetPasswordAsync(k)));
+
+            Assert.Equal([HttpStatusCode.NoContent, HttpStatusCode.NotFound], results.Select(r => r.StatusCode).Order());
+            ownersPassword = results[0].IsSuccessStatusCode ? UserCalls.NewPassword : ownersPassword;
+            owner = await api.SignedInWithAsync(Seed.BoreasOwner, ownersPassword);
+            second = await api.SignedInWithAsync(Second, UserCalls.NewPassword);
+        }
+    }
+
+    [Theory]
+    [InlineData("reset")]
     [InlineData("close")]
     [InlineData("demote")]
     public async Task OldAccessToken_CannotManageUsers_OnceItsSessionsWereEnded(string change)
@@ -204,6 +291,9 @@ public sealed class LostAuthorityTests : IAsyncLifetime
         link == "invitation"
             ? (await creator.InviteAsync(invited, "Owner")).Key
             : (await (await creator.PostUserAsync((await creator.UserAsync(Seed.BoreasSales)).Id, "password-link")).ReadLinkAsync()).Key;
+
+    private static async Task<string> ResetKeyAsync(HttpClient creator, Guid userId) =>
+        (await (await creator.PostUserAsync(userId, "password-link")).ReadLinkAsync()).Key;
 
     private static async Task TakeAuthorityAsync(HttpClient owner, Guid id, string change) =>
         (await (change == "close" ? owner.PostUserAsync(id, "close") : owner.PutRoleAsync(id, "Viewer"))).EnsureSuccessStatusCode();

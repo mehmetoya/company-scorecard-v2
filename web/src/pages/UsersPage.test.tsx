@@ -83,6 +83,19 @@ test('S-1: an invitation says when its link ended or is gone', async () => {
   expect(within(table).getByText('Geçerli bağlantı yok')).toBeInTheDocument()
 })
 
+test('S-1: an invited user without a valid link is invited again', async () => {
+  const invited = backend.users.find((u) => u.id === 'u-5')
+  if (!invited) throw new Error('u-5 missing')
+  invited.linkExpiresAt = null
+  const { user, table } = await openUsers()
+
+  await user.click(within(table).getByRole('button', { name: 'Mert Ilgaz' }))
+  await user.click(screen.getByRole('button', { name: 'Yeniden davet et' }))
+
+  expect(await screen.findByRole('dialog', { name: 'Davet bağlantısı hazır' })).toBeInTheDocument()
+  expect(backend.calls).toContain('invitation u-5')
+})
+
 test('S-1: a failed list offers a retry with the support code', async () => {
   server.use(
     http.get(
