@@ -59,8 +59,12 @@ function PlanTable({ job }: { job: JobDetail }) {
   )
 }
 
-/** Which dialog is open, and the button that opened it: it gets focus back on Vazgeç. */
+/**
+ * Which dialog is open, the button that opened it (it gets focus back on Vazgeç), and the job as it
+ * was then: the panel may read the job again meanwhile, and what the owner confirms is that one (R-9).
+ */
 interface OpenDialog {
+  job: JobDetail
   which: 'end' | 'complete' | 'cancel'
   trigger: HTMLButtonElement
 }
@@ -129,7 +133,7 @@ export function JobPlanPanel({ id, canWrite }: { id: string; canWrite: boolean }
               <button
                 type="button"
                 className="button-secondary button-tall"
-                onClick={(e) => setDialog({ which: 'end', trigger: e.currentTarget })}
+                onClick={(e) => setDialog({ job, which: 'end', trigger: e.currentTarget })}
               >
                 {t.end}
               </button>
@@ -139,14 +143,14 @@ export function JobPlanPanel({ id, canWrite }: { id: string; canWrite: boolean }
               className="button-secondary button-tall"
               disabled={blocked}
               aria-describedby={blocked ? 'complete-blocked' : undefined}
-              onClick={(e) => setDialog({ which: 'complete', trigger: e.currentTarget })}
+              onClick={(e) => setDialog({ job, which: 'complete', trigger: e.currentTarget })}
             >
               {t.complete}
             </button>
             <button
               type="button"
               className="button-secondary button-tall"
-              onClick={(e) => setDialog({ which: 'cancel', trigger: e.currentTarget })}
+              onClick={(e) => setDialog({ job, which: 'cancel', trigger: e.currentTarget })}
             >
               {t.cancel}
             </button>
@@ -161,8 +165,8 @@ export function JobPlanPanel({ id, canWrite }: { id: string; canWrite: boolean }
       {!canWrite && <p className="chain-foot">{t.readOnly}</p>}
       {dialog?.which === 'end' && (
         <EndJobDialog
-          job={job}
-          onSubmit={(lastMonth) => save(endJob(job.id, job.version, lastMonth))}
+          job={dialog.job}
+          onSubmit={(lastMonth) => save(endJob(dialog.job.id, dialog.job.version, lastMonth))}
           onDone={done}
           onClose={close}
         />
@@ -174,7 +178,7 @@ export function JobPlanPanel({ id, canWrite }: { id: string; canWrite: boolean }
           submitLabel={d.completeSubmit}
           dismissLabel={d.dismiss}
           failed={d.completeFailed}
-          onConfirm={() => save(completeJob(job.id, job.version))}
+          onConfirm={() => save(completeJob(dialog.job.id, dialog.job.version))}
           onDone={done}
           onClose={close}
         />
@@ -186,7 +190,7 @@ export function JobPlanPanel({ id, canWrite }: { id: string; canWrite: boolean }
           submitLabel={d.cancelSubmit}
           dismissLabel={d.dismiss}
           failed={d.cancelFailed}
-          onConfirm={() => save(cancelJob(job.id, job.version))}
+          onConfirm={() => save(cancelJob(dialog.job.id, dialog.job.version))}
           onDone={done}
           onClose={close}
         />

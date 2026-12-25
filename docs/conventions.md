@@ -82,6 +82,10 @@ Kesin patch sürümleri walking skeleton'da pinlenir. UI bileşen kütüphanesi 
   bir komutta sayaç kendi kısa ömürlü DbContext'iyle çalışır (`JobNumbers`) — from spec 0005 plan (R-3).
 - "Eksik ayı ekle" kuralı kullanıcının bilerek çıkardığı satırı geri getirir — neyin var olduğuna değil,
   nereye kadar planlandığına bakılır (`Job.PlannedThrough`) — from spec 0005 plan (R-1).
+- TanStack Query açık bir formun altında sorguyu yeniden okur (bağlantı dönünce): alanlar açılışta kopyalanıp
+  sürüm canlı sorgudan alınırsa eski satırlar yeni sürümle gider, sunucu 409 vermeden başkasının
+  değişikliğini ezer — alanlar açılışta kopyalanıyorsa sürüm de aynı kopyadan gelir
+  (`const [job] = useState(opened)`); onay penceresi de açıldığı kaydı taşır — from spec 0005 review (M-1).
 - `UseExceptionHandler` 500 yanıtını yazmadan önce başlıkları temizler; istek başında konan güvenlik başlığı tam hatada
   kaybolur — güvenlik başlıkları `Response.OnStarting` içinde yazılır — from spec 0009 plan (R-15).
 - Aynı sekmede adresin yalnız `#` parçası değişirse tarayıcı sayfayı yeniden yüklemez; sayfa eski bağlantının verisini

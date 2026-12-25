@@ -23,7 +23,7 @@ const reasons: LossReason[] = ['Price', 'Competitor', 'Timing', 'Other']
  * Vazgeç close it, and the caller puts focus back on its Sonuçlandır button (onClose).
  */
 export function CloseQuoteDialog({
-  quote,
+  quote: opened,
   onClose,
   onClosed,
 }: {
@@ -31,6 +31,9 @@ export function CloseQuoteDialog({
   onClose: () => void
   onClosed: (closed: QuoteDetail) => void
 }) {
+  // The amount and the version the user decides on are those of the opening; the pipeline may read
+  // the quote again meanwhile, and that must end in a 409 (spec 0005, R-9).
+  const [quote] = useState(opened)
   const firstChoice = useRef<HTMLInputElement>(null)
   const { dialogProps, dismiss } = useModalDialog(firstChoice, onClose)
   const [outcome, setOutcome] = useState<QuoteOutcome | null>(null)

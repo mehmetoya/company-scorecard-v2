@@ -30,7 +30,11 @@ function differenceText(total: bigint, contract: bigint): string | null {
     : t.extra(formatExact(fromKurus(total - contract)))
 }
 
-function PlanForm({ job }: { job: JobDetail }) {
+function PlanForm({ job: opened }: { job: JobDetail }) {
+  // The rows are a copy, so the version saved with them comes from the same copy. The page's query
+  // may read the job again (after a reconnect); a newer version there must end in a 409, not in
+  // these rows replacing someone else's change (R-9).
+  const [job] = useState(opened)
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const added = useRef(0)
@@ -234,7 +238,7 @@ export function PlanEditPage() {
   const job = query.data
 
   let body
-  // The form keeps the job it opened with, so it waits for a fresh one instead of a cached copy.
+  // PlanForm copies the job once, when it opens, so it waits for a fresh one instead of a cached copy.
   if (query.isPending || !query.isFetchedAfterMount)
     body = (
       <p role="status" className="small muted">

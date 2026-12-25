@@ -402,6 +402,7 @@ export const strings = {
     source: 'Kaynak',
     fromQuote: 'Kazanılmış tekliften',
     direct: 'Teklifsiz',
+    customersFailed: 'Müşteriler yüklenemedi; sayfayı yenileyin.',
     quotesFailed: 'Kazanılmış teklifler yüklenemedi; sayfayı yenileyin.',
     noQuotes: 'İşi açılmamış kazanılmış teklif yok.',
     quote: 'Teklif',
