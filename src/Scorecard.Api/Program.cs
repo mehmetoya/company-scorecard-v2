@@ -99,6 +99,7 @@ app.MapMe();
 app.MapScorecard();
 app.MapCustomers();
 app.MapQuotes();
+app.MapJobs();
 
 if (app.Environment.IsDevelopment())
 {
