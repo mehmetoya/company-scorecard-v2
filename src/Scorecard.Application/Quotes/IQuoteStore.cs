@@ -33,6 +33,9 @@ public interface IQuoteStore
     /// <summary>Current amounts of the open quotes the caller may see (R-5 header).</summary>
     Task<IReadOnlyList<Money>> OpenAmountsAsync(Guid? visibleTo, CancellationToken cancellationToken);
 
+    /// <summary>The quotes the caller may see that closed at or after <paramref name="since"/> (spec 0004 R-1).</summary>
+    Task<IReadOnlyList<ClosedQuote>> ClosedSinceAsync(Guid? visibleTo, DateTimeOffset since, CancellationToken cancellationToken);
+
     Task<IReadOnlyList<Guid>> ResponsibleIdsAsync(Guid? visibleTo, CancellationToken cancellationToken);
 
     /// <summary>Tracked with its revisions, for a change or a detail view.</summary>
@@ -56,11 +59,14 @@ public interface IQuoteStore
     Task<bool> SaveAsync(Quote quote, uint? expectedVersion, CancellationToken cancellationToken);
 }
 
-/// <summary>Users of the caller's organization, by id only (docs/architecture.md, rule 4).</summary>
+/// <summary>Users of the caller's organization: by id, or the ones a quote may be handed to (docs/architecture.md, rule 4).</summary>
 public interface IQuoteUsers
 {
     Task<IReadOnlyDictionary<Guid, string>> NamesAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken);
 
     /// <summary>The user's role in the caller's organization; null when the user is not in it.</summary>
     Task<Role?> RoleOfAsync(Guid userId, CancellationToken cancellationToken);
+
+    /// <summary>The caller's organization's Owner and Sales users (spec 0004 R-4), in no order.</summary>
+    Task<IReadOnlyList<Assignee>> AssignableAsync(CancellationToken cancellationToken);
 }

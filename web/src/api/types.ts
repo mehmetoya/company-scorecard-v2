@@ -88,8 +88,26 @@ export interface QuoteRow {
   version: number
 }
 
+/** Spec 0004: the last 12 months; the percent is null when nothing was decided. */
+export interface WinRate {
+  won: number
+  lost: number
+  abandoned: number
+  decided: number
+  percent: number | null
+  lossReasons: { reason: LossReason; count: number }[]
+}
+
+/** Spec 0004: someone a quote may be handed to. */
+export interface Assignee {
+  id: string
+  name: string
+  role: Role
+}
+
 export interface Pipeline {
   summary: { openCount: number; openTotal: Money }
+  winRate: WinRate
   items: QuoteRow[]
   responsibles: { id: string; name: string }[]
 }

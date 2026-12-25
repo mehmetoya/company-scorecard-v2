@@ -41,7 +41,7 @@ gösterir, görebildiği ama henüz yapılmamış bölüm karneye yönlendirir.
   Yol: `Application/Common` içindeki `IWonQuoteJobs` portu (`Quotes`, `Jobs` tiplerini görmez). Port kaydetmez,
   işi, satırları ve olayı ortak DbContext'e ekler; teklifle tek `SaveChanges`'ta yazılırlar. Aktörü
   parametre alır, böylece girişsiz onay da (BR-16) aynı yoldan geçer.
-- Tahsilat, gider ve hedef yazan her komut ilgili dönemin önbellek anahtarlarını `ICacheInvalidator` ile düşürür. Teklif hattı önbelleğe alınmaz (tazelik > hız). Önbellek henüz yoktur (spec 0006 onu kapsam dışı bıraktı): karne her istekte veritabanından hesaplanır, anahtar düşürme önbelleği getiren spec'le gelir.
+- Tahsilat, gider ve hedef yazan her komut ilgili dönemin önbellek anahtarlarını `ICacheInvalidator` ile düşürür. Teklif hattı ve karnedeki açık hat toplamı önbelleğe alınmaz (tazelik > hız); ikisi aynı sorgu tanımını (`OpenQuotes`) okur. Önbellek henüz yoktur (spec 0006 onu kapsam dışı bıraktı): karne her istekte veritabanından hesaplanır, anahtar düşürme önbelleği getiren spec'le gelir.
 - `web/` yalnız iç API'yi HTTP ile çağırır; tutarla hesap yapmaz.
 - **EventLog salt-eklemedir:** uygulama yalnız ekler; veritabanında `event_log` tablosundaki
   `UPDATE`, `DELETE` ve `TRUNCATE` bir trigger ile reddedilir ("event_log is append-only"), yani
@@ -80,6 +80,9 @@ Mimari testler (ArchUnitNET) bunları `scripts/check` içinde doğrular:
    (`AppUser`, `RefreshToken`, `LoginThrottleEntry`) filtresizdir — giriş, kiracı bilinmeden e-postayla
    aranır. Yalnız `Infrastructure/Identity` okur; okuma yalnız e-posta, kullanıcı kimliği (kiracıyla
    birlikte), token hash'i, token zinciri (aynı token'dan) ya da e-posta hash'i ile yapılır.
+   Tek liste okuması teklif devri içindir (spec 0004): `UserDirectory.AssignableAsync` çağıranın
+   kiracısındaki Sahip ve Satış kullanıcılarını, kiracı koşulu açıkça yazılarak okur; kimlik, ad ve
+   rol döner, e-posta dönmez.
    `LoginThrottleEntry` kiracı taşımaz (var olmayan e-postalar için de tutulur, spec 0002). Mimari
    test bu üç tipi adıyla ayırır.
 5. Bir feature başka bir feature'ın iç tiplerine (handler, entity yapılandırması) referans vermez.

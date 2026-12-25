@@ -11,14 +11,15 @@ public sealed record OpenRevenueLine(string JobTitle, Period Period, Money Amoun
 
 /// <summary>
 /// The chain's sources for one tenant and period range. Collections are in the month the money came in
-/// (BR-6). <c>OpenRevenueLines</c> is not cut to the range: an overdue line can be of any age. The lists
-/// whose spec has not shipped yet are empty.
+/// (BR-6). <c>OpenQuotes</c> holds the current amount of every open quote of the organization, whatever
+/// the period and the caller's role (spec 0004 R-3). <c>OpenRevenueLines</c> is not cut to the range: an
+/// overdue line can be of any age. Expenses and targets are empty until the specs that add them.
 /// </summary>
 public sealed record ScorecardSources(
     IReadOnlyList<AmountInPeriod> Targets,
     IReadOnlyList<AmountInPeriod> Collections,
     IReadOnlyList<ExpenseInPeriod> Expenses,
-    IReadOnlyList<AmountInPeriod> OpenQuotes,
+    IReadOnlyList<Money> OpenQuotes,
     IReadOnlyList<OpenRevenueLine> OpenRevenueLines);
 
 public interface IScorecardReadModel

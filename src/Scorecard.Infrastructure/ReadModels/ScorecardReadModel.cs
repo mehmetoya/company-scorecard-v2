@@ -8,14 +8,15 @@ using Scorecard.Infrastructure.Persistence;
 
 namespace Scorecard.Infrastructure.ReadModels;
 
-/// <summary>The scorecard's sources, read through the tenant filter only.</summary>
+/// <summary>Read through the tenant filter only; the open quotes are never cached (docs/architecture.md).</summary>
 internal sealed class ScorecardReadModel(ScorecardDbContext db, IOpenEndedPlans plans, ICurrentOrganization organization, TimeProvider clock) : IScorecardReadModel
 {
     // No expense or target tables yet; their specs replace the empty lists.
     public async Task<ScorecardSources> GetSourcesAsync(Period first, Period last, CancellationToken cancellationToken)
     {
         var (collections, openLines) = await RevenueLinesAsync(first, last, cancellationToken).ConfigureAwait(false);
-        return new ScorecardSources([], collections, [], [], openLines);
+        var openQuotes = await db.Quotes.AsNoTracking().WhereOpen().CurrentAmounts().ToListAsync(cancellationToken).ConfigureAwait(false);
+        return new ScorecardSources([], collections, [], openQuotes, openLines);
     }
 
     /// <summary>

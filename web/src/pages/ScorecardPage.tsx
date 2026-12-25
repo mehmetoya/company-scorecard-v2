@@ -184,6 +184,9 @@ export function ScorecardPage() {
   const query = useQuery({
     queryKey: ['scorecard'],
     queryFn: () => apiGet<ScorecardSummary>('/api/scorecard'),
+    // The open pipeline is never cached (docs/architecture.md): every visit reads it again.
+    staleTime: 0,
+    gcTime: 0,
   })
   const data = query.data
 

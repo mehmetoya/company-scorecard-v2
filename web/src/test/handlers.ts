@@ -1,5 +1,6 @@
 import { HttpResponse, http } from 'msw'
 import type {
+  Assignee,
   CollectionItem,
   Customer,
   JobDetail,
@@ -14,6 +15,7 @@ import type {
   RevenuePlanInput,
   Role,
   ScorecardSummary,
+  WinRate,
 } from '../api/types'
 import { fromKurus, splitKurus, toKurus } from '../lib/money'
 import { addMonths, periodRange } from '../lib/period'
@@ -411,6 +413,33 @@ const visible = () =>
     (q) => backend.signedIn?.role !== 'Sales' || q.responsibleUserId === backend.signedIn.userId,
   )
 
+/** Spec 0004: the organization's Owner and Sales users; "Can Toprak" is a second Sales user. */
+export const assignees: Assignee[] = [
+  { id: 'u-2', name: 'Aslı Demir', role: 'Sales' },
+  { id: 'u-5', name: 'Can Toprak', role: 'Sales' },
+  { id: 'u-1', name: 'Selim Boreas', role: 'Owner' },
+]
+
+/** The server's count over what the user may see (every sample quote closed within 12 months). */
+const winRateOf = (quotes: QuoteDetail[]): WinRate => {
+  const count = (status: QuoteStatus) => quotes.filter((q) => q.status === status)
+  const won = count('Won').length
+  const lost = count('Lost')
+  const abandoned = count('Abandoned').filter((q) => q.revisions[0]?.sentAt).length
+  const decided = won + lost.length + abandoned
+  return {
+    won,
+    lost: lost.length,
+    abandoned,
+    decided,
+    percent: decided === 0 ? null : Math.round((won * 100) / decided),
+    lossReasons: (['Price', 'Competitor', 'Timing', 'Other'] as const).map((reason) => ({
+      reason,
+      count: lost.filter((q) => q.lossReason === reason).length,
+    })),
+  }
+}
+
 const canWrite = () => backend.signedIn?.role === 'Owner' || backend.signedIn?.role === 'Sales'
 
 /** The server's own date check: the fixed test clock's day in Istanbul is 2026-12-20. */
@@ -531,9 +560,33 @@ export const handlers = [
     )
     return HttpResponse.json({
       summary: { openCount: open.length, openTotal: sum(open.map((q) => rowOf(q).amount)) },
+      winRate: winRateOf(mine),
       items,
       responsibles,
     })
+  }),
+  http.get('*/api/quotes/assignees', ({ request }) => {
+    if (!authorized(request)) return unauthorized()
+    backend.calls.push('assignees')
+    return backend.signedIn?.role === 'Owner' ? HttpResponse.json(assignees) : forbidden()
+  }),
+  http.post('*/api/quotes/:id/assign', async ({ request, params }) => {
+    if (!authorized(request)) return unauthorized()
+    if (backend.signedIn?.role !== 'Owner') return forbidden()
+    const quote = visible().find((q) => q.id === params.id)
+    if (!quote) return notFound()
+    const body = (await request.json()) as { version: number; userId: string }
+    backend.calls.push(`assign ${JSON.stringify(body)}`)
+    if (body.version !== quote.version) return changed()
+    const target = assignees.find((a) => a.id === body.userId)
+    if (!target)
+      return fieldErrors({
+        userId: ['Teklif yalnız kurumunuzdaki bir Sahip ya da Satış kullanıcısına devredilebilir.'],
+      })
+    quote.responsibleUserId = target.id
+    quote.responsibleName = target.name
+    quote.version += 1
+    return HttpResponse.json(quote)
   }),
   http.get('*/api/quotes/:id', ({ request, params }) => {
     if (!authorized(request)) return unauthorized()

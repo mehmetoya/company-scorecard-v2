@@ -26,7 +26,7 @@ aktivite, pazarlama yok) ve muhasebe programı değildir (fatura, KDV, resmi def
 | Teklif (Quote) | `TKF-YYYY-NNN`; durumlu, sürümlü teklif | |
 | Revizyon (QuoteRevision) | Aynı teklifin sürümü (R0, R1, …): tutar, kapsam notu, tarih | Ayrı teklif değildir; silinmez |
 | Teklif Hattı (Pipeline) | Açık teklifler, durum ve yaşlarıyla | Önbelleğe alınmaz |
-| Kazanma oranı (Win rate) | Kazanılan / sonuçlanan teklifler | Kayıp nedenleri buradan raporlanır |
+| Kazanma oranı (Win rate) | Kazanılan / sonuçlanan teklifler, son 12 ay | Kayıp nedenleri buradan raporlanır; kural aşağıda |
 | İş (Job) | `İŞ-NNN`; kazanılan tekliften ya da doğrudan açılan sözleşme | |
 | Sözleşme tutarı | İşin tutarı; teklif kaynaklıysa son revizyonun tutarı | |
 | Dağıtım şablonu (Allocation template) | Tek seferlik · N eşit taksit · aylık tekrarlı (bitişli/süresiz) · elle | |
@@ -79,6 +79,13 @@ aktivite, pazarlama yok) ve muhasebe programı değildir (fatura, KDV, resmi def
   (Finans yalnız okur). Sorumluyu yalnız Sahip değiştirir, hedef aynı kurumda Sahip ya da Satış olur.
 - **Müşteri unvanı:** kurum içinde benzersizdir; karşılaştırma baştaki/sondaki boşluk atılmış,
   Türkçe kurala göre küçük harfe çevrilmiş anahtarla yapılır (`İ`→`i`, `I`→`ı`).
+- **Kazanma oranı (spec 0004):** kazanılan / sonuçlanan teklif; kapanış günü kurum saat diliminde
+  bugünden 12 ay öncesinden sonra olan teklifler sayılır (tam 12 ay önce bugün kapanan sayılmaz).
+  Sonuçlanan = KAZANILDI + KAYBEDİLDİ + gönderildikten sonra VAZGEÇİLDİ; hiç gönderilmeden vazgeçilen
+  taslak müşteri kararı içermez, sayılmaz. Yüzde tam sayıya, yarım yukarı yuvarlanır; sonuçlanan
+  yoksa oran yoktur ("—"). Satış yalnız kendi tekliflerinin oranını görür.
+- **Karnede açık hat (spec 0004):** açık tekliflerin geçerli tutarlarının toplamı ve sayısıdır;
+  kurumun tamamı için hesaplanır ve dört rol de aynı toplamı görür.
 - Her teklif geçişi (açılış, gönderim, revizyon, kapanış, devir) EventLog'a önce/sonra ve kimin
   yaptığıyla yazılır (BR-10).
 

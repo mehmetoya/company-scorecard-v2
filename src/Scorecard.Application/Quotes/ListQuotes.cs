@@ -15,8 +15,8 @@ public sealed record PipelineSummary(int OpenCount, Money OpenTotal);
 
 public sealed record Responsible(Guid Id, string Name);
 
-/// <summary>S-1: the header counts the open quotes the caller may see, whatever the filters.</summary>
-public sealed record Pipeline(PipelineSummary Summary, IReadOnlyList<QuoteRow> Items, IReadOnlyList<Responsible> Responsibles);
+/// <summary>S-1: the header and the win rate (spec 0004 R-2) cover every quote the caller may see, whatever the filters.</summary>
+public sealed record Pipeline(PipelineSummary Summary, WinRate WinRate, IReadOnlyList<QuoteRow> Items, IReadOnlyList<Responsible> Responsibles);
 
 /// <summary>R-5 Teklif Hattı; never cached (docs/architecture.md): every load reads the database.</summary>
 [AllowRoles(Role.Owner, Role.Sales, Role.Finance)]
@@ -45,6 +45,7 @@ public sealed class ListQuotesQueryHandler(IQuoteStore store, IQuoteUsers users,
         var visibleTo = QuoteAccess.VisibleTo(caller);
         var items = await store.ListAsync(visibleTo, new QuoteFilter(query.Status, query.Responsible, query.Search), cancellationToken).ConfigureAwait(false);
         var open = await store.OpenAmountsAsync(visibleTo, cancellationToken).ConfigureAwait(false);
+        var closed = await store.ClosedSinceAsync(visibleTo, WinRate.EarliestClosing(now.Today), cancellationToken).ConfigureAwait(false);
         var responsibleIds = await store.ResponsibleIdsAsync(visibleTo, cancellationToken).ConfigureAwait(false);
         var names = await users.NamesAsync([.. responsibleIds.Union(items.Select(i => i.ResponsibleUserId))], cancellationToken).ConfigureAwait(false);
 
@@ -70,6 +71,6 @@ public sealed class ListQuotesQueryHandler(IQuoteStore store, IQuoteUsers users,
             .OrderBy(r => r.Name, StringComparer.Create(System.Globalization.CultureInfo.GetCultureInfo("tr-TR"), false))
             .ToList();
 
-        return Result<Pipeline>.Ok(new Pipeline(new PipelineSummary(open.Count, Money.Sum(open)), rows, responsibles));
+        return Result<Pipeline>.Ok(new Pipeline(new PipelineSummary(open.Count, Money.Sum(open)), WinRate.Of(closed, now.Today, now.TimeZone), rows, responsibles));
     }
 }
