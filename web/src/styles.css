@@ -1138,3 +1138,9 @@ body {
 .button-danger:hover {
   background: #991b1b;
 }
+/* A month among filters keeps a filter's width; in forms it still fills its row. */
+@media (min-width: 768px) {
+  .filters .grow {
+    flex: 0 1 auto;
+  }
+}
