@@ -1,4 +1,7 @@
 using System.Data.Common;
+using System.Net;
+using System.Text;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Scorecard.Api.IntegrationTests.Infrastructure;
@@ -121,6 +124,25 @@ public sealed class LoginThrottleTests : IAsyncLifetime
 
         Assert.Equal(LockState.Busy, state);
         Assert.InRange(api.Commands.Count, 1, 12);
+    }
+
+    // Review round 1, L-3: PostgreSQL refuses U+0000 in text and Unicode normalization refuses broken
+    // text. Such an e-mail is the client's error, and it must be refused before a slot is reserved.
+    [Theory]
+    [InlineData("a\\u0000b@boreas.test")]
+    [InlineData("a\\u0007b@boreas.test")]
+    [InlineData("a\\u0085b@boreas.test")]
+    [InlineData("a\\ud800b@boreas.test")]
+    [InlineData("a\\ufffeb@boreas.test")]
+    public async Task UnusableEmail_Is400_AndReservesNoSlot(string escapedEmail)
+    {
+        using var body = new StringContent($$"""{"email":"{{escapedEmail}}","password":"yanlis-parola-1"}""", Encoding.UTF8, "application/json");
+
+        var response = await api.CreateHttpsClient().PostAsync("/api/auth/login", body, TestContext.Current.CancellationToken);
+
+        await using var scope = api.Services.CreateAsyncScope();
+        var rows = await scope.ServiceProvider.GetRequiredService<ScorecardDbContext>().LoginThrottle.CountAsync(TestContext.Current.CancellationToken);
+        Assert.Equal((HttpStatusCode.BadRequest, 0), (response.StatusCode, rows));
     }
 
     private async Task FailAsync(int times)

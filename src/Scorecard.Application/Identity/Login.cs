@@ -13,9 +13,16 @@ public sealed class LoginCommandValidator : AbstractValidator<LoginCommand>
 {
     public LoginCommandValidator()
     {
-        RuleFor(c => c.Email).NotEmpty().MaximumLength(256);
+        RuleFor(c => c.Email).NotEmpty().MaximumLength(256).Must(IsUsable).WithMessage("E-posta geçersiz.");
         RuleFor(c => c.Password).NotEmpty().MaximumLength(512);
     }
+
+    /// <summary>
+    /// No control character inside the e-mail: PostgreSQL refuses U+0000, and the failure would come
+    /// after an attempt was reserved. U+FFFE cannot be normalized (review round 1, L-3).
+    /// </summary>
+    private static bool IsUsable(string? email) =>
+        email is null || !email.Trim().Any(c => char.IsControl(c) || c == '\uFFFE');
 }
 
 public sealed class LoginCommandHandler(
