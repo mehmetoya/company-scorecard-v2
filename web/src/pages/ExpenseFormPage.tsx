@@ -86,8 +86,9 @@ function ExpenseForm({
   const [busy, setBusy] = useState(false)
   const errorCount = Object.keys(errors).length
   const series = expense?.recurrence === 'Monthly'
-  const firstMonth = values.date ? monthOf(values.date) : currentPeriod()
   const now = currentPeriod()
+  // While the year is being typed the date is already a date, of year 2 or 202 (R-1: 2000 to 2099).
+  const firstMonth = /^20\d{2}-/.test(values.date) ? monthOf(values.date) : now
 
   const set = (change: Partial<Values>) => setValues({ ...values, ...change })
 

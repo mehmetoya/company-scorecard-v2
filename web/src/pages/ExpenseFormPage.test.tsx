@@ -252,3 +252,16 @@ test('AC-8: saving an expense someone deleted meanwhile says so and keeps what w
   )
   expect(screen.getByLabelText('Tutar (₺, KDV hariç)')).toHaveValue('12.000')
 })
+
+test.each(['0002-01-15', '0202-01-15', '1999-12-31', '2100-01-01'])(
+  'S-3: the date %s, on the way to a real one, does not fill the last-month list',
+  async (date) => {
+    const { user } = await openForm()
+    await user.click(screen.getByRole('radio', { name: 'Aylık' }))
+    setDate(date)
+
+    const options = within(screen.getByLabelText('Son ay (isteğe bağlı)')).getAllByRole('option')
+    expect(options).toHaveLength(62)
+    expect(options[1]).toHaveTextContent('Aralık 2026')
+  },
+)
