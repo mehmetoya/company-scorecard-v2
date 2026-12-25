@@ -94,6 +94,29 @@ test('AC-4/S-6: a failure shows the full traceId and Tekrar dene recovers', asyn
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })
 
+test.each([
+  ['an empty 502 from a proxy', () => new HttpResponse(null, { status: 502 })],
+  ['a network error', () => HttpResponse.error()],
+])('spec 0011 AC-1/S-1: %s says the server was not reached, without a code', async (_, answer) => {
+  let down = true
+  server.use(
+    http.get('*/api/scorecard', () => (down ? answer() : HttpResponse.json(emptyScorecard))),
+  )
+  signedInAs('Owner')
+  const { user } = renderApp('/')
+
+  const alert = await screen.findByRole('alert')
+  expect(within(alert).getByText('Sunucuya ulaşılamadı')).toBeInTheDocument()
+  expect(alert).toHaveTextContent('İnternet bağlantınızı kontrol edip tekrar deneyin.')
+  expect(alert).not.toHaveTextContent(/kod/i)
+  expect(alert.querySelector('code')).toBeNull()
+  expect(within(alert).queryByText('Karne şu an yüklenemedi')).not.toBeInTheDocument()
+
+  down = false
+  await user.click(within(alert).getByRole('button', { name: 'Tekrar dene' }))
+  expect(await screen.findByText('— → ₺0')).toBeInTheDocument()
+})
+
 test('AC-7/S-3: a session that cannot be renewed returns to sign-in with the expiry message', async () => {
   signedInAs('Owner')
   const { router } = renderApp('/')
@@ -105,7 +128,7 @@ test('AC-7/S-3: a session that cannot be renewed returns to sign-in with the exp
       HttpResponse.json({ status: 401, code: 'session_expired' }, { status: 401 }),
     ),
   )
-  await router.navigate('/hedefler') // Owner: permitted, not built → back to the scorecard, which refetches
+  await router.navigate('/yok-boyle-bir-yer') // unknown address → back to the scorecard, which refetches
 
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'Oturumunuzun süresi doldu, tekrar giriş yapın.',
@@ -113,16 +136,81 @@ test('AC-7/S-3: a session that cannot be renewed returns to sign-in with the exp
   expect(router.state.location.pathname).toBe('/giris')
 })
 
-test('spec 0008 AC-4/S-7: the breakdown closes with the month total; the net may be negative', async () => {
+const targetSeries = {
+  ...emptyScorecard,
+  quarterTarget: '500000.00',
+  quarterActual: '414000.50',
+  quarterPercent: 83,
+  lastSixMonths: [
+    { period: '2026-11', target: '170000.00', actual: '180000.00' },
+    { period: '2026-12', target: null, actual: '99000.50' },
+  ],
+}
+
+test('spec 0007 AC-8/S-6: the quarter target, its percent and the target series', async () => {
+  server.use(http.get('*/api/scorecard', () => HttpResponse.json(targetSeries)))
+  signedInAs('Viewer')
+  const { container } = renderApp('/')
+
+  expect(await screen.findByText('₺500.000 → ₺414.000,50')).toBeInTheDocument()
+  expect(screen.getByText('%83 gerçekleşti')).toBeInTheDocument()
+  expect(container.querySelector('.progress-fill')).toHaveStyle({ width: '83%' })
+  expect(screen.getByRole('row', { name: 'KASIM ₺170.000 ₺180.000' })).toBeInTheDocument()
+  expect(screen.getByRole('row', { name: 'ARALIK — ₺99.000,50' })).toBeInTheDocument()
+})
+
+test('spec 0007 AC-8: the percent may pass 100, the bar stops there', async () => {
+  server.use(
+    http.get('*/api/scorecard', () => HttpResponse.json({ ...targetSeries, quarterPercent: 140 })),
+  )
+  signedInAs('Owner')
+  const { container } = renderApp('/')
+
+  expect(await screen.findByText('%140 gerçekleşti')).toBeInTheDocument()
+  expect(container.querySelector('.progress-fill')).toHaveStyle({ width: '100%' })
+})
+
+test.each([
+  ['zero', '0.00', '₺0 → ₺100'],
+  ['missing', null, '— → ₺100'],
+])('spec 0007 AC-8: a %s target has no percent', async (_, quarterTarget, value) => {
+  server.use(
+    http.get('*/api/scorecard', () =>
+      HttpResponse.json({ ...emptyScorecard, quarterTarget, quarterActual: '100.00' }),
+    ),
+  )
+  signedInAs('Owner')
+  renderApp('/')
+
+  expect(await screen.findByText(value)).toBeInTheDocument()
+  expect(screen.getByText('Gerçekleşme: —')).toBeInTheDocument()
+  expect(screen.queryByText(/gerçekleşti/)).not.toBeInTheDocument()
+})
+
+test('0006 AC-3, AC-4/S-8: actuals and overdue lines, each with its planned month and days', async () => {
+  const item = (jobTitle: string, period: string, amount: string, daysOverdue: number) => ({
+    jobTitle,
+    period,
+    amount,
+    daysOverdue,
+  })
   server.use(
     http.get('*/api/scorecard', () =>
       HttpResponse.json({
         ...emptyScorecard,
-        monthExpense: '106000.50',
-        monthNet: '-6000.50',
-        expenseBreakdown: [
-          { category: 'Personel', amount: '62000.00' },
-          { category: 'Yazılım', amount: '44000.50' },
+        quarterActual: '414000.50',
+        monthIncome: '99000.50',
+        monthNet: '99000.50',
+        overdue: '66000.00',
+        overdueCount: 3,
+        lastSixMonths: emptyScorecard.lastSixMonths.map((m) =>
+          m.period === '2026-12' ? { ...m, actual: '99000.50' } : m,
+        ),
+        overdueItems: [
+          item('Barkod Entegrasyonu', '2026-10', '60000.00', 55),
+          // A split and undone line leaves two rows of one job and month.
+          item('Saha Veri Toplama', '2026-11', '3000.00', 25),
+          item('Saha Veri Toplama', '2026-11', '3000.00', 25),
         ],
       }),
     ),
@@ -130,13 +218,16 @@ test('spec 0008 AC-4/S-7: the breakdown closes with the month total; the net may
   signedInAs('Viewer')
   renderApp('/')
 
-  const breakdown = within(await screen.findByRole('region', { name: 'GİDER DAĞILIMI — ARALIK' }))
-  expect(breakdown.getAllByRole('listitem').map((row) => row.textContent)).toEqual([
-    'Personel₺62.000',
-    'Yazılım₺44.000,50',
-    'Toplam₺106.000,50',
+  expect(await screen.findByText('— → ₺414.000,50')).toBeInTheDocument()
+  expect(screen.getByText('gelir ₺99.000,50 · gider ₺0')).toBeInTheDocument()
+  expect(screen.getByText('3 kalem')).toBeInTheDocument()
+  expect(screen.getByRole('row', { name: 'ARALIK — ₺99.000,50' })).toBeInTheDocument()
+  const overdue = within(screen.getByRole('region', { name: 'GECİKEN TAHSİLATLAR' }))
+  expect(overdue.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+    'Barkod EntegrasyonuEkim 2026 · 55 gün₺60.000',
+    'Saha Veri ToplamaKasım 2026 · 25 gün₺3.000',
+    'Saha Veri ToplamaKasım 2026 · 25 gün₺3.000',
   ])
-  expect(screen.getByText('−₺6.000,50')).toBeInTheDocument()
 })
 
 test('0004 AC-3: coming back to the scorecard never shows the total of the last visit', async () => {
@@ -172,4 +263,30 @@ test('0004 AC-3: coming back to the scorecard never shows the total of the last 
   answer()
   expect(await screen.findByText('₺395.000')).toBeInTheDocument()
   expect(screen.getByText('1 açık teklif')).toBeInTheDocument()
+})
+
+test('spec 0008 AC-4/S-7: the breakdown closes with the month total; the net may be negative', async () => {
+  server.use(
+    http.get('*/api/scorecard', () =>
+      HttpResponse.json({
+        ...emptyScorecard,
+        monthExpense: '106000.50',
+        monthNet: '-6000.50',
+        expenseBreakdown: [
+          { category: 'Personel', amount: '62000.00' },
+          { category: 'Yazılım', amount: '44000.50' },
+        ],
+      }),
+    ),
+  )
+  signedInAs('Viewer')
+  renderApp('/')
+
+  const breakdown = within(await screen.findByRole('region', { name: 'GİDER DAĞILIMI — ARALIK' }))
+  expect(breakdown.getAllByRole('listitem').map((row) => row.textContent)).toEqual([
+    'Personel₺62.000',
+    'Yazılım₺44.000,50',
+    'Toplam₺106.000,50',
+  ])
+  expect(screen.getByText('−₺6.000,50')).toBeInTheDocument()
 })

@@ -1,4 +1,5 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { onlineManager } from '@tanstack/react-query'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import { HttpResponse, http } from 'msw'
 import { backend } from '../test/handlers'
 import { renderApp, signedInAs } from '../test/renderApp'
@@ -172,4 +173,92 @@ test('AC-6: a closed job has no plan form; an unknown one is not found', async (
 
   renderApp('/isler/yok/plan')
   expect(await screen.findByRole('alert')).toHaveTextContent('İş bulunamadı.')
+})
+
+// Review round 1, M-1: TanStack Query reads the job again when the network comes back. The rows stay
+// as they were typed, so the save must carry the version they were copied with.
+test('AC-9: after a reconnect brought a newer job, the open form still saves with its own version', async () => {
+  const { user } = await openPlan('j-4', 'İŞ-004 · planı düzenle')
+  await retype(user, 1, '33.333,32')
+  await retype(user, 3, '33.333,35')
+  const job = backend.jobs[0]
+  if (!job) throw new Error('no job')
+  job.version = 2
+  job.title = 'Web Portalı 2'
+  job.lines = job.lines.slice(0, 1).map((line) => ({ ...line, amount: '100000.00' }))
+
+  act(() => onlineManager.setOnline(false))
+  act(() => onlineManager.setOnline(true))
+  await screen.findByText(/^Web Portalı 2 · Vega Lojistik/)
+  await user.click(screen.getByRole('button', { name: 'Planı kaydet' }))
+
+  expect(
+    await screen.findByText('İş bu arada değişti; sayfayı yenileyip tekrar deneyin.'),
+  ).toBeInTheDocument()
+  expect(backend.calls.filter((c) => c.startsWith('plan'))).toEqual([
+    expect.stringContaining('{"version":1,'),
+  ])
+  expect(row(1).getByLabelText('Tutar (₺)')).toHaveValue('33.333,32')
+  expect(job.lines[0]?.amount).toBe('100000.00')
+})
+
+test('AC-10: when the refetch after a reconnect fails, the open form and what was typed stay', async () => {
+  const { user } = await openPlan('j-4', 'İŞ-004 · planı düzenle')
+  await retype(user, 1, '33.333,32')
+  await retype(user, 3, '33.333,35')
+  let refused = 0
+  server.use(
+    http.get('*/api/jobs/:id', () => {
+      refused += 1
+      return HttpResponse.json({ status: 503 }, { status: 503 })
+    }),
+  )
+
+  act(() => onlineManager.setOnline(false))
+  act(() => onlineManager.setOnline(true))
+  await waitFor(() => {
+    expect(refused).toBe(1)
+  })
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  expect(row(1).getByLabelText('Tutar (₺)')).toHaveValue('33.333,32')
+  await user.click(screen.getByRole('button', { name: 'Planı kaydet' }))
+  await waitFor(() => {
+    expect(backend.jobs[0]?.lines[0]?.amount).toBe('33333.32')
+  })
+})
+
+// Review round 2, L-1: a failed read is not a fresh one, so the cached job may not open the form.
+test('AC-9: with the job in the cache, the form waits for a read that succeeds', async () => {
+  signedInAs('Owner')
+  const { user } = renderApp('/isler?is=j-4')
+  const link = await screen.findByRole('link', { name: 'Planı düzenle' })
+  let fail = true
+  server.use(
+    http.get('*/api/jobs/:id', () =>
+      fail ? HttpResponse.json({ status: 503 }, { status: 503 }) : undefined,
+    ),
+  )
+
+  await user.click(link)
+  expect(await screen.findByRole('alert')).toHaveTextContent('Gelir planı yüklenemedi.')
+  expect(screen.queryByRole('button', { name: 'Planı kaydet' })).not.toBeInTheDocument()
+
+  fail = false
+  act(() => onlineManager.setOnline(false))
+  act(() => onlineManager.setOnline(true))
+  expect(await screen.findByRole('button', { name: 'Planı kaydet' })).toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+})
+
+test('AC-9: a job that is gone when it is read again takes the open form with it', async () => {
+  await openPlan('j-4', 'İŞ-004 · planı düzenle')
+  server.use(http.get('*/api/jobs/:id', () => HttpResponse.json({ status: 404 }, { status: 404 })))
+
+  act(() => onlineManager.setOnline(false))
+  act(() => onlineManager.setOnline(true))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('İş bulunamadı.')
+  expect(screen.queryByRole('button', { name: 'Planı kaydet' })).not.toBeInTheDocument()
 })

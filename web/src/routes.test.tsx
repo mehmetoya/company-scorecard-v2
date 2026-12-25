@@ -1,5 +1,6 @@
 import { screen } from '@testing-library/react'
 import type * as SectionsModule from './sections'
+import { backend } from './test/handlers'
 import { renderApp, signedInAs } from './test/renderApp'
 
 test('AC-6/S-7: a viewer on a section outside their role sees the no-access page', async () => {
@@ -95,3 +96,16 @@ test('an unknown address falls back to the scorecard', async () => {
   expect(await screen.findByRole('heading', { name: 'Çeyreğin durumu' })).toBeInTheDocument()
   expect(router.state.location.pathname).toBe('/')
 })
+
+test.each(['Sales', 'Finance', 'Viewer'] as const)(
+  'spec 0007 AC-5: %s sees the no-access page on /hedefler and asks the API for nothing',
+  async (role) => {
+    signedInAs(role)
+    renderApp('/hedefler')
+
+    expect(
+      await screen.findByRole('heading', { name: 'Bu sayfaya erişiminiz yok' }),
+    ).toBeInTheDocument()
+    expect(backend.calls.filter((c) => c.startsWith('targets'))).toEqual([])
+  },
+)

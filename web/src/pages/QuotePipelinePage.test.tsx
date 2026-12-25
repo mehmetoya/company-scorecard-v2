@@ -1,4 +1,5 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { onlineManager } from '@tanstack/react-query'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import { HttpResponse, http } from 'msw'
 import type { QuoteDetail } from '../api/types'
 import { TRACE_ID, backend } from '../test/handlers'
@@ -254,6 +255,17 @@ test('R-5: the pipeline is read again on every visit, never served from a cache'
   expect(backend.calls.filter((c) => c === 'quotes')).toHaveLength(2)
 })
 
+test('spec 0011 AC-1: an answer without a body says the server was not reached, without a code', async () => {
+  server.use(http.get('*/api/quotes', () => new HttpResponse(null, { status: 502 })))
+  signedInAs('Owner')
+  renderApp('/teklifler')
+
+  const alert = await screen.findByRole('alert')
+  expect(within(alert).getByRole('heading', { name: 'Sunucuya ulaşılamadı' })).toBeInTheDocument()
+  expect(alert).not.toHaveTextContent(/kod/i)
+  expect(within(alert).getByRole('button', { name: 'Tekrar dene' })).toBeInTheDocument()
+})
+
 // Spec 0004: win rate, loss reasons and who may hand a quote over.
 const closed = (id: string, status: 'Won' | 'Lost' | 'Abandoned', sent = true): QuoteDetail => ({
   id,
@@ -355,3 +367,39 @@ test.each(['Sales', 'Finance'] as const)(
     expect(backend.calls).not.toContain('assignees')
   },
 )
+
+// Spec 0005, review round 2, L-2: a Sales user whose quote was handed over gets a 404 on the next read.
+test('spec 0005 AC-9: a quote that is gone when it is read again leaves the panel, with its buttons', async () => {
+  signedInAs('Sales')
+  renderApp('/teklifler?teklif=q-1')
+  const panel = await screen.findByRole('region', { name: 'TKF-2026-001 — revizyon zinciri' })
+  expect(within(panel).getByRole('button', { name: 'Sonuçlandır' })).toBeInTheDocument()
+  server.use(
+    http.get('*/api/quotes/:id', () => HttpResponse.json({ status: 404 }, { status: 404 })),
+  )
+
+  act(() => onlineManager.setOnline(false))
+  act(() => onlineManager.setOnline(true))
+
+  expect(await screen.findByText('Teklif bulunamadı.')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Sonuçlandır' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: 'Revizyon ekle' })).not.toBeInTheDocument()
+})
+
+test('spec 0005 AC-9: a pipeline the server refuses on a later read does not stay on the screen', async () => {
+  signedInAs('Owner')
+  renderApp('/teklifler')
+  await screen.findByRole('table', { name: 'Teklifler' })
+  server.use(
+    http.get('*/api/quotes', () =>
+      HttpResponse.json({ status: 403, traceId: TRACE_ID }, { status: 403 }),
+    ),
+  )
+
+  act(() => onlineManager.setOnline(false))
+  act(() => onlineManager.setOnline(true))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(TRACE_ID)
+  expect(screen.queryByRole('table', { name: 'Teklifler' })).not.toBeInTheDocument()
+  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Açık teklifler$/)
+})

@@ -6,6 +6,9 @@ namespace Scorecard.Domain.Jobs;
 /// <summary>A waiting line as the owner wants it: an existing one by id, or a new one without.</summary>
 public sealed record PlanLineEdit(Guid? Id, Period Period, Money Amount);
 
+/// <summary>A collection as Finance records it: the day the money came in, how much, and a note.</summary>
+public sealed record CollectionEntry(DateOnly CollectedOn, Money Amount, string? Note);
+
 /// <summary>
 /// A contract and its revenue plan (spec 0005; BR-4, BR-12, BR-15). The plan's lines sum to the
 /// contract amount, except for an open-ended job, whose contract amount is each month's amount.
@@ -16,6 +19,7 @@ public sealed class Job : ITenantOwned
 {
     public const int TitleMaxLength = 200;
     public const int MaxPlanLines = 600;
+    public const int CollectionNoteMaxLength = 500;
 
     public static readonly DomainError Closed = new("job_closed", "Kapalı iş değiştirilemez.");
     public static readonly DomainError HasWaitingLines = new("job_has_waiting_lines", "Bekleyen satır varken iş tamamlanamaz.");
@@ -23,6 +27,7 @@ public sealed class Job : ITenantOwned
     public static readonly DomainError NotOpenEnded = new("job_not_open_ended", "Yalnız süresiz iş son ay seçilerek bitirilir.");
     public static readonly DomainError AlreadyEnded = new("job_already_ended", "Bu işin son ayı zaten seçilmiş.");
     public static readonly DomainError LineCollected = new("line_collected", "Tahsil edilmiş satır değiştirilemez.");
+    public static readonly DomainError LineNotCollected = new("line_not_collected", "Bu satır tahsil edilmiş değil.");
     public static readonly DomainError LineUnknown = new("line_unknown", "Kayıt bulunamadı.");
 
     private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
@@ -268,6 +273,98 @@ public sealed class Job : ITenantOwned
 
     /// <summary>R-7: the waiting lines stay to be seen but count nowhere.</summary>
     public DomainError? Cancel(DateTimeOffset now) => IsActive ? Close(JobStatus.Cancelled, now) : Closed;
+
+    /// <summary>
+    /// Spec 0006 R-1, R-2: a waiting line is collected. When less than the whole came in, the line keeps
+    /// the collected part and the rest waits in the same month as a new, linked line, so the plan's
+    /// total does not change (BR-12, BR-13).
+    /// </summary>
+    public DomainError? Collect(Guid lineId, CollectionEntry entry, Guid collectedBy, DateOnly today, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        if (!IsActive)
+        {
+            return Closed;
+        }
+
+        var line = lines.Find(l => l.Id == lineId);
+        if (line is null)
+        {
+            return LineUnknown;
+        }
+
+        if (!line.IsWaiting)
+        {
+            return LineCollected;
+        }
+
+        var note = string.IsNullOrWhiteSpace(entry.Note) ? null : entry.Note.Trim();
+        if (CheckCollection(line, entry, note, today) is { } error)
+        {
+            return error;
+        }
+
+        var rest = line.Amount - entry.Amount;
+        line.Collect(entry.Amount, entry.CollectedOn, collectedBy, note);
+        if (rest > Money.Zero)
+        {
+            lines.Add(new RevenueLine(Guid.CreateVersion7(now), TenantId, Id, line.Period, rest, line.Id));
+        }
+
+        UpdatedAt = now;
+        return null;
+    }
+
+    /// <summary>Spec 0006 R-5, BR-14: a line marked by mistake waits again, in a past month too; a split stays split.</summary>
+    public DomainError? UndoCollection(Guid lineId, DateTimeOffset now)
+    {
+        if (!IsActive)
+        {
+            return Closed;
+        }
+
+        var line = lines.Find(l => l.Id == lineId);
+        if (line is null)
+        {
+            return LineUnknown;
+        }
+
+        if (line.IsWaiting)
+        {
+            return LineNotCollected;
+        }
+
+        line.UndoCollection();
+        UpdatedAt = now;
+        return null;
+    }
+
+    private static DomainError? CheckCollection(RevenueLine line, CollectionEntry entry, string? note, DateOnly today)
+    {
+        if (entry.CollectedOn > today)
+        {
+            return new DomainError("collected_in_future", "Tahsil tarihi bugünden sonra olamaz.", "collectedOn");
+        }
+
+        if (entry.CollectedOn.Year < 2000)
+        {
+            return new DomainError("collected_too_early", "Tahsil tarihi 2000 yılından önce olamaz.", "collectedOn");
+        }
+
+        if (entry.Amount <= Money.Zero)
+        {
+            return new DomainError("amount_not_positive", "Tutar 0'dan büyük olmalı.", "amount");
+        }
+
+        if (entry.Amount > line.Amount)
+        {
+            return new DomainError("amount_above_line", string.Create(Turkish, $"Tutar satırdan büyük olamaz; en çok ₺{line.Amount.Amount:N2}."), "amount");
+        }
+
+        return note?.Length > CollectionNoteMaxLength
+            ? new DomainError("note_too_long", "Not en çok 500 karakter olabilir.", "note")
+            : null;
+    }
 
     private DomainError? CheckEdit(IReadOnlyList<PlanLineEdit> waiting)
     {

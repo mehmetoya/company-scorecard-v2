@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Navigate, type RouteObject } from 'react-router'
 import { useMe } from './auth/AuthProvider'
 import { RequireAuth } from './auth/RequireAuth'
+import { CollectionsPage } from './pages/CollectionsPage'
 import { CustomersPage } from './pages/CustomersPage'
 import { ExpenseFormPage } from './pages/ExpenseFormPage'
 import { ExpensesPage } from './pages/ExpensesPage'
@@ -14,6 +15,7 @@ import { QuoteFormPage } from './pages/QuoteFormPage'
 import { QuotePipelinePage } from './pages/QuotePipelinePage'
 import { RevisionPage } from './pages/RevisionPage'
 import { ScorecardPage } from './pages/ScorecardPage'
+import { TargetsPage } from './pages/TargetsPage'
 import type { Role } from './api/types'
 import { canWriteJobs, canWriteQuotes, sections, type Section } from './sections'
 
@@ -56,6 +58,7 @@ const quotes = section('teklifler')
 const customers = section('musteriler')
 const jobs = section('isler')
 const expenses = section('giderler')
+const targets = section('hedefler')
 
 export const routes: RouteObject[] = [
   { path: '/giris', element: <LoginPage /> },
@@ -112,6 +115,14 @@ export const routes: RouteObject[] = [
         ),
       },
       {
+        path: '/isler/tahsilat',
+        element: (
+          <Allowed section={jobs}>
+            <CollectionsPage />
+          </Allowed>
+        ),
+      },
+      {
         path: '/isler/yeni',
         element: (
           <Allowed section={jobs} only={canWriteJobs}>
@@ -149,6 +160,14 @@ export const routes: RouteObject[] = [
         element: (
           <Allowed section={expenses}>
             <ExpenseFormPage key="edit" />
+          </Allowed>
+        ),
+      },
+      {
+        path: '/hedefler',
+        element: (
+          <Allowed section={targets}>
+            <TargetsPage />
           </Allowed>
         ),
       },

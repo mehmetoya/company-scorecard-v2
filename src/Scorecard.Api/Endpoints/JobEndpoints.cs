@@ -17,6 +17,9 @@ internal static class JobEndpoints
 
     public sealed record JobVersionBody(uint? Version);
 
+    /// <summary>Spec 0006: <c>collectedOn</c> is "YYYY-MM-DD".</summary>
+    public sealed record CollectBody(uint? Version, DateOnly? CollectedOn, string? Amount, string? Note);
+
     public static void MapJobs(this IEndpointRouteBuilder app)
     {
         var jobs = app.MapGroup("/api/jobs").RequireAuthorization();
@@ -68,6 +71,14 @@ internal static class JobEndpoints
 
         jobs.MapPost("/{id}/cancel", async (Guid id, JobVersionBody body, IMediator mediator, CancellationToken ct) =>
                 (await mediator.Send(new CancelJobCommand(id, body.Version), ct)).ToHttp())
+            .WithTenancy(Tenancy.TenantIdRoute);
+
+        jobs.MapPost("/{id}/lines/{lineId}/collect", async (Guid id, Guid lineId, CollectBody body, IMediator mediator, CancellationToken ct) =>
+                (await mediator.Send(new RecordCollectionCommand(id, lineId, body.Version, body.CollectedOn, body.Amount, body.Note), ct)).ToHttp())
+            .WithTenancy(Tenancy.TenantIdRoute);
+
+        jobs.MapPost("/{id}/lines/{lineId}/undo-collection", async (Guid id, Guid lineId, JobVersionBody body, IMediator mediator, CancellationToken ct) =>
+                (await mediator.Send(new UndoCollectionCommand(id, lineId, body.Version), ct)).ToHttp())
             .WithTenancy(Tenancy.TenantIdRoute);
     }
 }

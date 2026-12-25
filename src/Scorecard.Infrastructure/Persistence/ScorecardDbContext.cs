@@ -9,6 +9,7 @@ using Scorecard.Domain.Expenses;
 using Scorecard.Domain.Jobs;
 using Scorecard.Domain.Organizations;
 using Scorecard.Domain.Quotes;
+using Scorecard.Domain.Targets;
 using Scorecard.Infrastructure.Identity;
 
 namespace Scorecard.Infrastructure.Persistence;
@@ -52,11 +53,21 @@ public sealed class ScorecardDbContext(DbContextOptions<ScorecardDbContext> opti
     /// <summary>Append-only (BR-10): the migration's trigger refuses UPDATE, DELETE and TRUNCATE.</summary>
     public DbSet<EventLogEntry> EventLog => Set<EventLogEntry>();
 
+    public DbSet<TargetYear> TargetYears => Set<TargetYear>();
+
+    public DbSet<MonthTarget> MonthTargets => Set<MonthTarget>();
+
+    public DbSet<QuarterTarget> QuarterTargets => Set<QuarterTarget>();
+
     private static readonly Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<Money, decimal> MoneyConverter =
         new(m => m.Amount, d => new Money(d));
 
-    /// <summary>A month is stored as its first day, so it sorts and compares in SQL.</summary>
-    private static readonly Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<Period, DateOnly> PeriodConverter =
+    /// <summary>A month is stored as "YYYY-MM"; the text order is the calendar order.</summary>
+    private static readonly Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<Period, string> PeriodConverter =
+        new(p => p.ToString(), s => ReadPeriod(s));
+
+    /// <summary>Spec 0005 stores a job's months as their first day (a date column).</summary>
+    private static readonly Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<Period, DateOnly> MonthDateConverter =
         new(p => new DateOnly(p.Year, p.Month, 1), d => new Period(d.Year, d.Month));
 
     protected override void OnModelCreating(ModelBuilder builder)
@@ -168,6 +179,8 @@ public sealed class ScorecardDbContext(DbContextOptions<ScorecardDbContext> opti
             e.HasIndex(x => new { x.TenantId, x.EntityId });
         });
 
+        ConfigureTargets(builder);
+
         // Spec 0005: jobs and revenue plans.
         builder.Entity<Job>(e =>
         {
@@ -178,9 +191,9 @@ public sealed class ScorecardDbContext(DbContextOptions<ScorecardDbContext> opti
             e.Property(j => j.ContractAmount).HasConversion(MoneyConverter).HasPrecision(18, 2);
             e.Property(j => j.Allocation).HasConversion<string>().HasMaxLength(16);
             e.Property(j => j.Status).HasConversion<string>().HasMaxLength(16);
-            e.Property(j => j.FirstMonth).HasConversion(PeriodConverter);
-            e.Property(j => j.PlannedThrough).HasConversion(PeriodConverter);
-            e.Property(j => j.EndMonth).HasConversion(PeriodConverter);
+            e.Property(j => j.FirstMonth).HasConversion(MonthDateConverter);
+            e.Property(j => j.PlannedThrough).HasConversion(MonthDateConverter);
+            e.Property(j => j.EndMonth).HasConversion(MonthDateConverter);
             e.Property(j => j.Version).IsRowVersion();
             e.HasOne<Customer>().WithMany().HasForeignKey(j => j.CustomerId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Quote>().WithMany().HasForeignKey(j => j.QuoteId).OnDelete(DeleteBehavior.Restrict);
@@ -203,11 +216,18 @@ public sealed class ScorecardDbContext(DbContextOptions<ScorecardDbContext> opti
         {
             e.HasKey(l => l.Id);
             e.Property(l => l.Id).ValueGeneratedNever();
-            e.Property(l => l.Period).HasConversion(PeriodConverter);
+            e.Property(l => l.Period).HasConversion(MonthDateConverter);
             e.Property(l => l.Amount).HasConversion(MoneyConverter).HasPrecision(18, 2);
             e.Property(l => l.Status).HasConversion<string>().HasMaxLength(16);
             e.Ignore(l => l.IsWaiting);
             e.ToTable(t => t.HasCheckConstraint("ck_revenue_lines_amount_positive", "amount > 0"));
+
+            // Spec 0006: a collected line says when and by whom; a waiting one carries neither.
+            e.Property(l => l.CollectionNote).HasMaxLength(Job.CollectionNoteMaxLength);
+            e.HasOne<RevenueLine>().WithMany().HasForeignKey(l => l.SplitFromId).OnDelete(DeleteBehavior.SetNull);
+            e.ToTable(t => t.HasCheckConstraint(
+                "ck_revenue_lines_collected",
+                "(status = 'Collected' AND collected_on IS NOT NULL AND collected_by IS NOT NULL) OR (status <> 'Collected' AND collected_on IS NULL AND collected_by IS NULL AND collection_note IS NULL)"));
             e.HasIndex(l => new { l.TenantId, l.Status, l.Period });
         });
 
@@ -228,7 +248,7 @@ public sealed class ScorecardDbContext(DbContextOptions<ScorecardDbContext> opti
             e.Property(x => x.Amount).HasConversion(MoneyConverter).HasPrecision(18, 2);
             e.Property(x => x.Description).HasMaxLength(Expense.DescriptionMaxLength);
             e.Property(x => x.Recurrence).HasConversion<string>().HasMaxLength(16);
-            e.Property(x => x.LastMonth).HasConversion(PeriodConverter);
+            e.Property(x => x.LastMonth).HasConversion(MonthDateConverter);
             e.Property(x => x.Version).IsRowVersion();
             e.Ignore(x => x.IsMonthly);
             e.Ignore(x => x.FirstMonth);
@@ -245,4 +265,44 @@ public sealed class ScorecardDbContext(DbContextOptions<ScorecardDbContext> opti
             builder.Entity(entityType.ClrType).HasQueryFilter(Expression.Lambda(Expression.Equal(tenantId, current), parameter));
         }
     }
+
+    /// <summary>Spec 0007 (plan 0007, R-1): a year with its months and hand-typed quarters; null amount = no target.</summary>
+    private static void ConfigureTargets(ModelBuilder builder)
+    {
+        builder.Entity<TargetYear>(e =>
+        {
+            e.HasKey(y => y.Id);
+            e.Property(y => y.Id).ValueGeneratedNever();
+            e.Property(y => y.Version).IsRowVersion();
+            e.Ignore(y => y.Months);
+            e.Ignore(y => y.Quarters);
+            e.Ignore(y => y.Total);
+            e.HasMany<MonthTarget>("months").WithOne().HasForeignKey(m => m.TargetYearId).OnDelete(DeleteBehavior.Restrict);
+            e.HasMany<QuarterTarget>("quarters").WithOne().HasForeignKey(q => q.TargetYearId).OnDelete(DeleteBehavior.Restrict);
+
+            // R-6: two parallel first saves cannot both open the year.
+            e.HasIndex(y => new { y.TenantId, y.FiscalYear }).IsUnique();
+        });
+
+        builder.Entity<MonthTarget>(e =>
+        {
+            e.HasKey(m => m.Id);
+            e.Property(m => m.Id).ValueGeneratedNever();
+            e.Property(m => m.Period).HasConversion(PeriodConverter).HasMaxLength(7);
+            e.Property(m => m.Amount).HasConversion(MoneyConverter).HasPrecision(18, 2);
+            e.HasIndex(m => new { m.TenantId, m.Period }).IsUnique();
+        });
+
+        builder.Entity<QuarterTarget>(e =>
+        {
+            e.HasKey(q => q.Id);
+            e.Property(q => q.Id).ValueGeneratedNever();
+            e.Property(q => q.Amount).HasConversion(MoneyConverter).HasPrecision(18, 2);
+            e.HasIndex(q => new { q.TargetYearId, q.Quarter }).IsUnique();
+            e.HasIndex(q => q.TenantId);
+        });
+    }
+
+    private static Period ReadPeriod(string text) =>
+        new(int.Parse(text.AsSpan(0, 4), System.Globalization.CultureInfo.InvariantCulture), int.Parse(text.AsSpan(5, 2), System.Globalization.CultureInfo.InvariantCulture));
 }

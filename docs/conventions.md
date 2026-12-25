@@ -48,7 +48,7 @@ Kesin patch sürümleri walking skeleton'da pinlenir. UI bileşen kütüphanesi 
 
 ## Data rules
 - **Para:** C#'ta `decimal` + `Money` value object; PostgreSQL'de `numeric(18,2)`; kuruş hassasiyeti 2 hane. `double`/`float` ile para yasaktır.
-- **API'de para:** JSON'da string (`"12500.00"`). Frontend tutarla hesap yapmaz; yalnız gösterir ve gönderir. Girişler bin ayracıyla, kuruşsuz varsayılan.
+- **API'de para:** JSON'da string (`"12500.00"`). Frontend tutarla hesap yapmaz; yalnız gösterir ve gönderir. Tek istisna, henüz kaydedilmemiş girişin canlı önizlemesidir: `BigInt` kuruşla yapılır, kayıtlı toplamları API verir (spec 0007). Girişler bin ayracıyla, kuruşsuz varsayılan.
 - **Dağıtım yuvarlaması:** taksit tutarı aşağı yuvarlanır, kalan kuruş son satıra eklenir (BR-12).
 - **Dönem:** `Period` value object, `YYYY-MM`.
 - **Zaman:** anlar UTC `timestamptz`; vade ve tahsilat tarihi `DateOnly`; kurum saat dilimi kurum ayarı (varsayılan `Europe/Istanbul`), GECİKTİ onunla hesaplanır.
@@ -66,9 +66,17 @@ Kesin patch sürümleri walking skeleton'da pinlenir. UI bileşen kütüphanesi 
 - EF ile oku-artır-kaydet sayacı eşzamanlı isteklerde artış kaybeder (kilit, kota, limit delinir) — sayaç tek koşullu `ExecuteUpdate(x => x + 1)` ile değişir, sınır aynı `WHERE`'de — from spec 0002 review (H-1).
 - Identity e-postayı `Normalize().ToUpperInvariant()` ile eşler; kendi anahtarını `ToLowerInvariant` ile üreten kod farklı bir eşdeğerlik kurar (`ſ`→`S` hesabı bulur, anahtar farklı) — e-posta anahtarı yalnız `ILookupNormalizer.NormalizeEmail` ile — from spec 0002 review (H-2).
 - Rezervasyon/sayaç deseninde kapanış adımı istek iptal token'ıyla çalışırsa, istemci bağlantıyı kesince yarım kalır (sayaç süresiz dolu) — rezervasyondan sonrası `CancellationToken.None` ile kapanır, kapanmayan rezervasyonun süre sınırı olur — from spec 0002 review round 2 (H-1).
-- Başarılı kapanış sayaç satırını siliyorsa, o anda süren paralel istek satırı bulamaz; "satır yok"u
-  "sınır dolu" saymak yanlış ret üretir — ret yalnız dolu/kilitli satır okunarak verilir, satır yoksa
-  yeniden denenir — from B-22.
+- Sayaç satırını silen başarılı kapanış, o anda süren paralel denemeleri de unutur: "satır yok"u "sınır
+  dolu" saymak yanlış ret üretir, yok saymak sınırı deler — başarı satırı silmez, hataları sıfırlar ve
+  yalnız kendi yerini bırakır; "kilitli" yanıtı yalnız kilitli satırdan verilir — from B-22, B-15.
+- Süren denemeyi hata sayan tek sayaç yanlış kilit üretir; bir durumu bitirip (kilit açma) yeri ayrı
+  ifadeyle ayırmak araya giren isteğe olayı kaybettirir — hata ve süren deneme ayrı kolonda, durum
+  geçişi ile ayırma tek `UPDATE`'te — from B-15.
+- Minimal API bozuk gövde ya da kimlikte Development'ta istisna atar (500), başka ortamlarda gövdesiz 400
+  döner — `RouteHandlerOptions.ThrowOnBadRequest` her ortamda kapalı, `code` `Program.cs`'te eklenir —
+  from B-21.
+- Tutardaki noktaları koşulsuz silmek "1.5"i 15, "120000.50"yi 12000050 yapar — nokta ancak
+  üçlü grup ayırıcısı yerindeyse kabul edilir, başka her nokta alan hatasıdır (`parseWholeLira`) — from B-23.
 - `ToLowerInvariant` Türkçe `I`/`İ`'yi yanlış katlar (`"İ"` olduğu gibi kalır, `"I"` → `i`):
   "ILGAZ" ile "ılgaz" farklı, "İZMİR" ile "izmir" farklı anahtar olur — Türkçe
   metin anahtarı (müşteri unvanı, arama) yalnız `TurkishText.Fold` ile (tr-TR kültürü, `Trim`),
@@ -82,6 +90,24 @@ Kesin patch sürümleri walking skeleton'da pinlenir. UI bileşen kütüphanesi 
   bir komutta sayaç kendi kısa ömürlü DbContext'iyle çalışır (`JobNumbers`) — from spec 0005 plan (R-3).
 - "Eksik ayı ekle" kuralı kullanıcının bilerek çıkardığı satırı geri getirir — neyin var olduğuna değil,
   nereye kadar planlandığına bakılır (`Job.PlannedThrough`) — from spec 0005 plan (R-1).
+- TanStack Query açık bir formun altında sorguyu yeniden okur (bağlantı dönünce): alanlar açılışta kopyalanıp
+  sürüm canlı sorgudan alınırsa eski satırlar yeni sürümle gider, sunucu 409 vermeden başkasının
+  değişikliğini ezer — alanlar açılışta kopyalanıyorsa sürüm de aynı kopyadan gelir
+  (`const [job] = useState(opened)`); onay penceresi de açıldığı kaydı taşır — from spec 0005 review (M-1).
+- Açık sayfa yeniden okunurken alınan hata iki türdür: 5xx ve ağ hatası ekrandaki veriyi (ve açık formu) korur,
+  403 ve 404 ise sunucunun cevabıdır ve veri ekrandan kalkar — `query.isError` ya da `!query.data` ile
+  dallanılmaz, veri `shownData(query)` ile alınır (`web/src/api/shownData.ts`). Formu taze veriyle açmak için
+  `isFetchedAfterMount` yetmez, hatadan sonra da true olur; `isSuccess` ile birlikte bakılır — from spec 0005
+  review (round 2, L-1, L-2).
+- Form, kaydederken sorgunun o anki sürümünü gönderirse iyimser kilit delinir: TanStack Query arka planda
+  yeni sürümü getirir, form eski değerleri yeni sürümle yollar ve başkasının değişikliğini sessizce
+  ezer — sürüm, değerlerle birlikte ilk düzenlemede taslağa alınır ve o gönderilir — from spec 0007 build.
+- Yalnız alt satırları değişen bir kayıtta EF üst satırı `UPDATE` etmez ve `xmin` denetlenmez; saat ilerlemediyse
+  `UpdatedAt` ataması da değişiklik sayılmaz — sürüm taşıyan satırda `IsModified = true` açıkça verilir — from
+  spec 0007 build.
+- Aynı milisaniyede üretilen iki UUID v7'nin sırası rastgeledir; "kimliğe göre sırala" sabit saatli testte ara sıra
+  kırmızı olur — anlamlı bir alana göre sıralanır (bölünmede önce asıl satır, sonra kalanı), kimlik yalnız son
+  ayırıcıdır — from spec 0006 build.
 - `new DateOnly(yıl, ay, gün)` kısa ayda atar (31 Ocak başlangıçlı aylık gider, Şubat) — tekrarın günü
   `Math.Min(gün, DaysInMonth)` ile bulunur, ay karşılaştırması `Period` ile yapılır — from spec 0008 build.
 - Excel'de `=`, `+`, `-`, `@` ile başlayan hücre formül enjeksiyonudur — içe aktarımda metin olarak saklanır, dışa verilirken etkisizleştirilir — from bootstrap.

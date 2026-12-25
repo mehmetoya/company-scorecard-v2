@@ -12,6 +12,7 @@ export function ConfirmDialog({
   submitLabel,
   dismissLabel,
   failed,
+  missing = failed,
   danger = false,
   onConfirm,
   onDone,
@@ -22,6 +23,8 @@ export function ConfirmDialog({
   submitLabel: string
   dismissLabel: string
   failed: string
+  /** Said when the record is gone (404); trying again later would not help. */
+  missing?: string
   /** The answer destroys something: its button is red. */
   danger?: boolean
   onConfirm: () => Promise<void>
@@ -41,9 +44,9 @@ export function ConfirmDialog({
       leave()
       onDone()
     } catch (error) {
-      setFailure(
-        error instanceof ApiError && error.status === 409 ? (error.detail ?? failed) : failed,
-      )
+      const status = error instanceof ApiError ? error.status : undefined
+      if (status === 409) setFailure((error as ApiError).detail ?? failed)
+      else setFailure(status === 404 ? missing : failed)
       setBusy(false)
     }
   }

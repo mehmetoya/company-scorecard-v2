@@ -143,6 +143,8 @@ public sealed class NeighborTenantTests(ApiFactory api) : IClassFixture<ApiFacto
             date = new DateOnly(2026, 12, 1),
             categoryId = await boreas.CategoryIdAsync("Kira"),
             recurrence = "Monthly",
+            collectedOn = api.Today(),
+            note = "Komşu",
         };
         var idRoutes = 0;
 
@@ -170,7 +172,9 @@ public sealed class NeighborTenantTests(ApiFactory api) : IClassFixture<ApiFacto
             {
                 var prefix = neighborIds.Keys.SingleOrDefault(p => path.StartsWith(p, StringComparison.Ordinal));
                 Assert.True(prefix is not null, $"No neighbor record for the id route {path}: add one to this suite.");
-                var route = path.Replace("{id}", neighborIds[prefix].ToString(), StringComparison.Ordinal);
+                var route = path.Replace("{id}", neighborIds[prefix].ToString(), StringComparison.Ordinal)
+                    .Replace("{lineId}", kuzeyJob.Lines[0].Id.ToString(), StringComparison.Ordinal);
+                Assert.DoesNotContain("{", route, StringComparison.Ordinal);
                 foreach (var method in methods)
                 {
                     using var request = new HttpRequestMessage(new HttpMethod(method), route);
@@ -191,5 +195,30 @@ public sealed class NeighborTenantTests(ApiFactory api) : IClassFixture<ApiFacto
         Assert.Equal(kuzeyBefore, (await kuzey.GetStringAsync("/api/customers", TestContext.Current.CancellationToken), await kuzey.GetStringAsync($"/api/quotes/{kuzeyQuote.Id}", TestContext.Current.CancellationToken)));
         Assert.Equal(kuzeyExpense, await kuzey.ExpenseAsync(kuzeyExpense.Id));
         Assert.Equal(kuzeyJobBefore, await kuzey.GetStringAsync($"/api/jobs/{kuzeyJob.Id}", TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task Targets_StayInsideTheirTenant()
+    {
+        // Spec 0007 AC-6: both tenants keep their own target for the same month; the page, the
+        // history and the scorecard of one never show or change the other's.
+        var boreas = await api.SignedInClientAsync(Seed.BoreasOwner);
+        var kuzey = await api.SignedInClientAsync(Seed.KuzeyOwner);
+        await (await kuzey.SaveTargetsAsync(null, TargetCalls.Months((12, "777000")), TargetCalls.Quarters((4, "888000")))).ReadTargetsAsync();
+        var kuzeyBefore = await kuzey.GetStringAsync("/api/targets", TestContext.Current.CancellationToken);
+
+        var empty = await boreas.TargetsAsync();
+        Assert.Null(empty.Version);
+        Assert.All(empty.Months, m => Assert.Null(m.Amount));
+        Assert.Empty(empty.History);
+
+        var saved = await (await boreas.SaveTargetsAsync(null, TargetCalls.Months((12, "111000")))).ReadTargetsAsync();
+
+        Assert.Equal("111000.00", saved.Months[11].Amount);
+        Assert.All(saved.History, h => Assert.Equal("Selim Boreas", h.By));
+        Assert.Equal(kuzeyBefore, await kuzey.GetStringAsync("/api/targets", TestContext.Current.CancellationToken));
+        Assert.Contains("777000.00", kuzeyBefore, StringComparison.Ordinal);
+        Assert.Equal("111000.00", (await boreas.ScorecardAsync()).QuarterTarget);
+        Assert.Equal("777000.00", (await kuzey.ScorecardAsync()).QuarterTarget);
     }
 }

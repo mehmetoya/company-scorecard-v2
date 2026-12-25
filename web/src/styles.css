@@ -660,6 +660,10 @@ body {
   flex: 1 1 300px;
   min-width: 0;
 }
+/* The plan with its İşlem column (spec 0006, S-6) needs more room than a quote's chain. */
+.pipeline-side-wide {
+  flex-basis: 380px;
+}
 .pipeline-side {
   padding: 20px;
   display: flex;
@@ -1083,6 +1087,224 @@ body {
   min-height: 44px;
   color: var(--blue-dark);
   font-weight: 600;
+}
+
+/* Collections (spec 0006, design artifact version 1798230006-5feb, S-1…S-8). */
+.status-waiting {
+  background: #e2e8f0;
+  color: #334155;
+}
+.status-overdue {
+  background: #fef3c7;
+  color: #92400e;
+}
+.tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid #cbd5e1;
+}
+.tab {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  color: var(--ink-2);
+}
+.tab[aria-current='page'] {
+  color: var(--blue-dark);
+  box-shadow: inset 0 -2px 0 #2563eb;
+}
+.view-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.view-filter button {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.view-filter button[aria-pressed='true'] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #fff;
+}
+.quote-table tfoot th,
+.quote-table tfoot td {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+  background: #f8fafc;
+  border-bottom: 0;
+}
+.quote-table tfoot td.num {
+  text-align: right;
+}
+.plan-table .button-secondary {
+  padding: 0 10px;
+}
+.button-line {
+  white-space: nowrap;
+}
+.line-note {
+  overflow-wrap: anywhere;
+}
+.row-title-link {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+.input-amount {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.split-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.split-preview p {
+  margin: 0;
+}
+.split-preview-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+}
+.block {
+  display: block;
+}
+
+/* Targets (spec 0007, design artifact version 1798230006-5feb, S-1…S-7). */
+.alert-ok {
+  border: 1px solid #bbf7d0;
+  background: #f0fdf4;
+  color: #166534;
+}
+.target-form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.toolbar .target-year {
+  width: 140px;
+}
+.target-table {
+  min-width: 726px;
+  table-layout: fixed;
+}
+.target-table th,
+.target-table td {
+  padding: 12px 10px;
+}
+.target-table th {
+  white-space: normal;
+  vertical-align: bottom;
+}
+.target-table col.target-quarter {
+  width: 6%;
+}
+.target-table col.target-total-col {
+  width: 20%;
+}
+.target-table col.target-manual {
+  width: 20%;
+}
+.target-table tbody th,
+.target-table .target-total {
+  padding-top: 40px;
+  vertical-align: top;
+  font-size: 14px;
+  color: var(--ink);
+}
+.target-table .target-total,
+.target-table tfoot td {
+  font-weight: 700;
+}
+.target-table .field {
+  gap: 4px;
+}
+.target-table .field label {
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.target-table .field input {
+  width: 100%;
+  min-width: 0;
+  padding: 0 10px;
+  text-align: right;
+}
+.target-table .field-error,
+.target-table .row-flag {
+  margin: 0;
+  font-size: 12px;
+}
+.target-table tbody tr:last-child th,
+.target-table tbody tr:last-child td {
+  border-bottom: 1px solid var(--line-2);
+}
+.target-table tfoot th,
+.target-table tfoot td {
+  border-bottom: 0;
+  background: #f8fafc;
+  font-size: 14px;
+  color: var(--ink);
+}
+/* The largest accepted amount (999.999.999.999) stays readable beside a 232 px sidebar at 1024 px. */
+@media (max-width: 1239px) {
+  .target-table th,
+  .target-table td {
+    padding-inline: 4px;
+  }
+  .target-table col.target-quarter {
+    width: 7.5%;
+  }
+  .target-table col.target-total-col {
+    width: 22.5%;
+  }
+  .target-table col.target-manual {
+    width: 17.5%;
+  }
+  .target-table .target-total,
+  .target-table tfoot td {
+    font-size: 13px;
+  }
+  .target-table .field input {
+    padding: 0 4px;
+    font-size: 13px;
+  }
+  .target-table .row-flag {
+    font-size: 11px;
+  }
+}
+.target-history tbody th {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--ink);
+}
+.target-history tbody tr:last-child th {
+  border-bottom: 0;
+}
+.progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--sky);
+}
+.data-table th:not(:first-child),
+.data-table td {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Expenses and projection (spec 0008, design artifact version 1798230006-5feb, S-1…S-8). */

@@ -48,6 +48,27 @@ public sealed class SecurityEventTests : IAsyncLifetime
         });
     }
 
+    [Fact]
+    public async Task LockExpiry_ParallelLogins_RecordUnlockOnce()
+    {
+        // Spec 0011, AC-3 (B-15): requests that fill the counter right after the lock ends must not
+        // swallow the event, nor repeat it.
+        for (var round = 1; round <= 5; round++)
+        {
+            for (var i = 0; i < 5; i++)
+            {
+                await api.LoginAsync(Seed.BoreasFinance, "yanlis-parola-1");
+            }
+
+            api.Clock.Advance(TimeSpan.FromMinutes(15));
+            await Task.WhenAll(Enumerable.Range(0, 12).Select(_ => api.LoginAsync(Seed.BoreasFinance, ApiFactory.Password)));
+
+            var unlocked = api.Services.GetFakeLogCollector().GetSnapshot()
+                .Count(r => r.Id.Name == "SecurityEvent" && Field(r, "Kind") == "AccountUnlocked");
+            Assert.Equal(round, unlocked);
+        }
+    }
+
     private static string? Field(FakeLogRecord record, string name) =>
         record.StructuredState?.FirstOrDefault(p => p.Key == name).Value;
 

@@ -113,3 +113,35 @@ test('R-3: with no won quote left, the form starts without one', async () => {
   expect(fromQuote).toBeDisabled()
   expect(fromQuote).toHaveAccessibleDescription('İşi açılmamış kazanılmış teklif yok.')
 })
+
+// Review round 1, L-2: an empty list would read as "no customers".
+test('R-3: a customer list that cannot be loaded says so under the field', async () => {
+  server.use(http.get('*/api/customers', () => HttpResponse.json({ status: 500 }, { status: 500 })))
+  const { user } = await openForm()
+
+  await user.click(screen.getByRole('radio', { name: 'Teklifsiz' }))
+  const customer = screen.getByLabelText('Müşteri')
+  await waitFor(() => {
+    expect(customer).toHaveAccessibleDescription('Müşteriler yüklenemedi; sayfayı yenileyin.')
+  })
+
+  await user.click(screen.getByRole('button', { name: 'İşi kaydet' }))
+  expect(customer).toHaveAccessibleDescription(
+    'Müşteri seçin. Müşteriler yüklenemedi; sayfayı yenileyin.',
+  )
+})
+
+test('AC-3/S-3: a changed allocation drops the errors of the one before and keeps the others', async () => {
+  const { user } = await openForm()
+  await user.click(screen.getByRole('radio', { name: 'Teklifsiz' }))
+  await user.selectOptions(await screen.findByLabelText('Müşteri'), 'Doruk Gıda')
+  await user.type(screen.getByLabelText('Sözleşme tutarı (₺, KDV hariç)'), '120.000')
+  await user.click(screen.getByRole('radio', { name: 'Eşit taksit — ardışık aylar' }))
+  await user.click(screen.getByRole('button', { name: 'İşi kaydet' }))
+  expect(screen.getByRole('alert')).toHaveTextContent('İş kaydedilmedi: 2 alan düzeltilmeli.')
+
+  await user.type(screen.getByLabelText('Taksit sayısı'), '3')
+  expect(screen.getByLabelText('Taksit sayısı')).not.toHaveAttribute('aria-invalid')
+  expect(screen.getByRole('alert')).toHaveTextContent('İş kaydedilmedi: 1 alan düzeltilmeli.')
+  expect(screen.getByLabelText('Başlık')).toHaveAccessibleDescription('Başlık girin.')
+})

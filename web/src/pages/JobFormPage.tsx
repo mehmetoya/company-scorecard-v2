@@ -38,6 +38,13 @@ function check(source: Source, values: Values): Errors {
   return errors
 }
 
+/** The errors without the allocation's: those belong to the choice that was just changed. */
+function ownErrors(errors: Errors): Errors {
+  const kept: Errors = {}
+  for (const field of ownFields) if (errors[field]) kept[field] = errors[field]
+  return kept
+}
+
 function serverErrors(error: ApiError): Errors {
   const errors: Errors = allocationErrors(error.fields)
   for (const field of ownFields) {
@@ -51,6 +58,7 @@ function JobForm({ quotes, quotesFailed }: { quotes: OpenableQuote[]; quotesFail
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const customers = useQuery({ queryKey: quoteKeys.customers, queryFn: getCustomers })
+  const customersFailed = customers.isError && !customers.data
   const [source, setSource] = useState<Source>(quotes.length > 0 ? 'quote' : 'direct')
   const [values, setValues] = useState<Values>({
     quoteId: '',
@@ -187,6 +195,11 @@ function JobForm({ quotes, quotesFailed }: { quotes: OpenableQuote[]; quotesFail
                 value={values.customerId}
                 onChange={(e) => set('customerId', e.target.value)}
                 {...invalid('customerId')}
+                aria-describedby={
+                  [errors.customerId && 'customerId-error', customersFailed && 'customers-failed']
+                    .filter(Boolean)
+                    .join(' ') || undefined
+                }
               >
                 <option value="">{t.customerPlaceholder}</option>
                 {(customers.data ?? []).map((c) => (
@@ -196,6 +209,11 @@ function JobForm({ quotes, quotesFailed }: { quotes: OpenableQuote[]; quotesFail
                 ))}
               </select>
               {error('customerId')}
+              {customersFailed && (
+                <span id="customers-failed" className="field-hint">
+                  {t.customersFailed}
+                </span>
+              )}
             </div>
             <div className="field grow">
               <label htmlFor="title">{t.jobTitle}</label>
@@ -228,7 +246,10 @@ function JobForm({ quotes, quotesFailed }: { quotes: OpenableQuote[]; quotesFail
         idPrefix="plan"
         values={allocation}
         errors={errors}
-        onChange={setAllocation}
+        onChange={(next) => {
+          setAllocation(next)
+          setErrors(ownErrors(errors))
+        }}
       />
       <p className="chain-foot">{strings.allocation.rounding}</p>
       <div className="actions">

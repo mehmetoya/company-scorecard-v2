@@ -125,6 +125,37 @@ aktivite, pazarlama yok) ve muhasebe programı değildir (fatura, KDV, resmi def
   toplamı ayrı gösterilir.
 - Gider ekleme, düzenleme, silme ve kategori ekleme EventLog'a önce/sonra değerleriyle yazılır.
 
+### Tahsilat kuralları (spec 0006)
+
+- **Tahsil etme:** Sahip ve Finans, AKTİF işin BEKLİYOR satırını tahsil tarihi (kurum saat diliminde bugün ya da
+  öncesi), tutar (0'dan büyük, en çok satırın tutarı) ve isteğe bağlı notla (en çok 500) işaretler. Planlanan
+  ayından önce gelen para da işaretlenebilir.
+- **Bölünme (BR-13):** tutar satırdan küçükse satır tahsil edilen tutarı taşır; kalan, aynı ayda ona bağlı yeni bir
+  BEKLİYOR satırıdır. İşin toplamı değişmez.
+- **Gerçekleşme (BR-6):** tahsil tarihinin ayına yazılır, satırın planlandığı aya değil. İptal edilen işin tahsil
+  edilmiş parası gerçekleşmede kalır.
+- **Gecikme (BR-5):** AKTİF işin BEKLİYOR satırı, planlandığı ay kurum saat diliminde bitince GECİKTİ görünür;
+  gecikme günü, ayın son gününden bugüne geçen gündür (30 Kasım'da 0, 1 Aralık'ta 1).
+- **Geri alma (BR-14):** AKTİF işin tahsil edilmiş satırı, geçmiş ayda da olsa yeniden BEKLİYOR olur; tarih, kişi ve
+  not silinir. Bölünmüş satırlar birleştirilmez. Kapalı işte tahsilat ve geri alma yoktur.
+- **Tahsilat görünümü:** Geciken, Bu ay ve Gelecek yalnız AKTİF işlerin bekleyen satırlarıdır; Tahsil edilen bütün
+  işlerindir. Bir satır tek süzgeçte görünür. Satış okur, Görüntüleyici görmez.
+- Tahsilat ve geri alma EventLog'a tutar, tarih ve kişiyle yazılır; not yazılmaz (kayıt silinemez).
+
+### Hedef kuralları (spec 0007)
+
+- **Ay hedefi:** kuruşsuz tam sayı, 0 ya da büyük. Boş ay "hedef yok" demektir ve 0'dan farklıdır.
+  Geçmiş ay da düzeltilir (BR-14).
+- **Toplam:** çeyrek ve yıl hedefi, girilen ayların toplamıdır; hiç ay girilmediyse hedef yoktur. Çeyrekler
+  kurumun mali yıl başlangıcına göredir; mali yıl N, N takvim yılındaki başlangıç ayıyla başlar.
+- **Elle çeyrek hedefi:** isteğe bağlıdır, yalnız ayların toplamıyla karşılaştırılır; fark uyarıdır, kaydı
+  engellemez. Karne her zaman ayların toplamını kullanır.
+- **Seçilebilir yıllar:** önceki, içinde bulunulan ve sonraki mali yıl ile kaydı olan yıllar.
+- **Gerçekleşme yüzdesi:** gerçekleşme / çeyrek hedefi, tam yüzdeye yarım yukarı yuvarlanır; %100'ü aşabilir.
+  Hedef yoksa ya da 0 ise yüzde yoktur ("—").
+- **Tarihçe:** değişen her ay ve elle çeyrek için kim, ne zaman, eski ve yeni değer EventLog'a yazılır;
+  değişmeyen değer kayıt üretmez.
+
 ## Key domain invariants
 
 - Bir kiracının verisi başka bir kiracıya hiçbir yoldan (sorgu, önbellek, public uç, içe aktarım) görünmez.
