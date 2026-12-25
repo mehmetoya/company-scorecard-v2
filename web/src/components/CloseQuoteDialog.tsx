@@ -152,7 +152,10 @@ export function CloseQuoteDialog({
               idPrefix="won-plan"
               values={allocation ?? defaultAllocation()}
               errors={planErrors}
-              onChange={setAllocation}
+              onChange={(values) => {
+                setAllocation(values)
+                setPlanErrors({})
+              }}
             />
             <PlanPreview values={allocation ?? defaultAllocation()} amount={current.amount} />
           </>

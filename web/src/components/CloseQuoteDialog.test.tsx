@@ -270,3 +270,32 @@ test('spec 0005 AC-9: a quote read again while the dialog is open is not won at 
   expect(backend.calls).toContain('close {"version":1,"outcome":"Won","lossReason":null}')
   expect(quote.status).toBe('InRevision')
 })
+
+test('spec 0005 AC-3/S-4: a changed allocation drops the errors of the one before', async () => {
+  server.use(
+    http.post('*/api/quotes/:id/close', () =>
+      HttpResponse.json(
+        { status: 400, errors: { firstMonth: ['İlk ay en çok 12 ay ileride olabilir.'] } },
+        { status: 400 },
+      ),
+    ),
+  )
+  const { dialog, user } = await openDialog('q-1', 'TKF-2026-001')
+  await user.click(dialog.getByRole('radio', { name: /Kazanıldı/ }))
+  const allocation = dialog.getByLabelText('Gelir planı dağıtımı')
+  await user.selectOptions(allocation, 'Aylık süresiz')
+  await user.click(dialog.getByRole('button', { name: 'Sonuçlandır' }))
+  await waitFor(() => {
+    expect(dialog.getByLabelText('İlk ay')).toHaveAttribute('aria-invalid', 'true')
+  })
+
+  await user.selectOptions(allocation, 'Eşit taksit')
+  expect(dialog.getByLabelText('İlk ay')).not.toHaveAttribute('aria-invalid')
+  expect(dialog.queryByText('İlk ay en çok 12 ay ileride olabilir.')).not.toBeInTheDocument()
+
+  await user.click(dialog.getByRole('button', { name: 'Sonuçlandır' }))
+  const count = dialog.getByLabelText('Taksit sayısı')
+  expect(count).toHaveAttribute('aria-invalid', 'true')
+  await user.type(count, '3')
+  expect(count).not.toHaveAttribute('aria-invalid')
+})
