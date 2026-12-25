@@ -120,10 +120,27 @@ function QuoteScreen({
         : quote.state === 'Closed'
           ? t.closed
           : null
+  // An approval that was just refused: the reason is the news, so it takes the focus.
+  const refused = changed && reason !== null
+  const reasonBox = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (refused) reasonBox.current?.focus()
+  }, [refused])
   return (
     <Frame organization={quote.organization}>
       {reason && (
-        <div id="closed-reason" className="alert alert-warning">
+        <div
+          ref={reasonBox}
+          id="closed-reason"
+          role={refused ? 'alert' : undefined}
+          tabIndex={-1}
+          className="alert alert-warning public-reason"
+        >
+          {refused && (
+            <>
+              {t.notTaken} <br />
+            </>
+          )}
           <strong>{reason.title}</strong> <br />
           {reason.body}
         </div>
@@ -135,7 +152,7 @@ function QuoteScreen({
       )}
       <section className="public-card">
         <p className="public-sub">{t.numberAndRevision(quote.number, quote.revision)}</p>
-        <Title focus={focus}>{quote.title}</Title>
+        <Title focus={focus && !refused}>{quote.title}</Title>
         <div>
           <div className="public-amount">{formatMoney(quote.amount)}</div>
           <div className="public-sub">{t.vatNote}</div>

@@ -567,6 +567,7 @@ export const strings = {
     questions: 'Sorunuz varsa teklifi size gönderen kişiyle görüşün.',
     changed:
       'Teklif bu arada güncellendi ve onayınız alınmadı. Güncel hâlini inceleyip yeniden onaylayın.',
+    notTaken: 'Onayınız alınmadı.',
     updating: {
       title: 'Teklif güncelleniyor',
       body: 'Firma yeni bir revizyon hazırlıyor. Yeni revizyon gönderilince onaylayabilirsiniz.',

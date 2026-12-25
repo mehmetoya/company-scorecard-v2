@@ -160,6 +160,32 @@ test.each([
   expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
 })
 
+test.each([
+  ['Updating', 'Teklif güncelleniyor'],
+  ['Expired', 'Teklifin süresi geçti'],
+  ['Closed', 'Teklif kapandı'],
+] as const)(
+  'AC-5/S-7: an approval refused because of %s says that it was not taken, and why',
+  async (state, title) => {
+    const { user } = openLink()
+    await user.click(await approveButton())
+    backend.publicQuote = { ...samplePublicQuote(), state }
+    await user.type(screen.getByRole('textbox', { name: 'Ad soyad' }), 'Deniz Örnek{Enter}')
+
+    const reason = await screen.findByRole('alert')
+    expect(reason).toHaveTextContent(`Onayınız alınmadı. ${title}`)
+    expect(reason).toHaveFocus()
+    expect(await approveButton()).toHaveAttribute('aria-disabled', 'true')
+  },
+)
+
+test('AC-5/S-7: a customer who only opens a closed quote is not told about an approval', async () => {
+  openLink({ state: 'Closed' })
+  await approveButton()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  expect(screen.queryByText(/Onayınız alınmadı/)).not.toBeInTheDocument()
+})
+
 test('AC-4/S-5: the link shows the record on a later visit', async () => {
   openLink({
     state: 'Approved',
