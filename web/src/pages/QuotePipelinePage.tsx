@@ -11,6 +11,7 @@ import { ApprovalLinkPanel } from '../components/ApprovalLinkPanel'
 import { AssignQuoteDialog } from '../components/AssignQuoteDialog'
 import { CloseQuoteDialog } from '../components/CloseQuoteDialog'
 import { RevisionChain } from '../components/RevisionChain'
+import { StaleNotice } from '../components/StaleNotice'
 import { StatusBadge } from '../components/StatusBadge'
 import { WinRatePanel } from '../components/WinRatePanel'
 import { formatDate, formatMoney } from '../lib/format'
@@ -180,6 +181,7 @@ function ChainPanel({
       <h2 id="chain-title" className="chain-title">
         {t.chainTitle(quote.number)}
       </h2>
+      <StaleNotice query={query} what="record" />
       <p className="chain-sub">
         {t.chainMeta(
           quote.title,
@@ -436,6 +438,7 @@ export function QuotePipelinePage() {
     <AppShell title={strings.sections.teklifler}>
       <Head data={data} />
       {data && <WinRatePanel rate={data.winRate} />}
+      <StaleNotice query={query} what="list" />
       {body}
     </AppShell>
   )

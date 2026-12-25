@@ -9,6 +9,7 @@ import { useMe } from '../auth/AuthProvider'
 import { AppShell } from '../components/AppShell'
 import { JobPlanPanel, JobStatusBadge } from '../components/JobPlanPanel'
 import { JobsTabs } from '../components/JobsTabs'
+import { StaleNotice } from '../components/StaleNotice'
 import { allocationLabel, contractLabel } from '../lib/allocation'
 import { canWriteJobs } from '../sections'
 import { strings } from '../strings.tr'
@@ -202,6 +203,7 @@ export function JobsPage() {
         </h1>
         {data && !none && <p className="small muted">{t.headNote}</p>}
       </div>
+      <StaleNotice query={query} what="list" />
       {body}
     </AppShell>
   )

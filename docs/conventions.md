@@ -99,6 +99,7 @@ Kesin patch sürümleri walking skeleton'da pinlenir. UI bileşen kütüphanesi 
   dallanılmaz, veri `shownData(query)` ile alınır (`web/src/api/shownData.ts`). Formu taze veriyle açmak için
   `isFetchedAfterMount` yetmez, hatadan sonra da true olur; `isSuccess` ile birlikte bakılır. Veri kalkınca o kayıtla ilgili açık pencerenin durumu da sıfırlanır, yoksa
   sonraki başarılı okuma pencereyi kendiliğinden açar (B-40) — from spec 0005 review (round 2, L-1, L-2).
+  Böyle bir ekran `web/src/components/StaleNotice.tsx` uyarısını da gösterir: elde kalan veri eski olabilir (B-35).
 - Form, kaydederken sorgunun o anki sürümünü gönderirse iyimser kilit delinir: TanStack Query arka planda
   yeni sürümü getirir, form eski değerleri yeni sürümle yollar ve başkasının değişikliğini sessizce
   ezer — sürüm, değerlerle birlikte ilk düzenlemede taslağa alınır ve o gönderilir — from spec 0007 build.

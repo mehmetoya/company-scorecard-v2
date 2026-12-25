@@ -71,6 +71,12 @@ export const strings = {
     title: 'Sunucuya ulaşılamadı',
     body: 'İnternet bağlantınızı kontrol edip tekrar deneyin. Bağlantınız çalışıyorsa sorun bizdedir; birkaç dakika sonra yeniden deneyin.',
   },
+  // B-35: the last read failed and the page still shows the one before it.
+  stale: {
+    list: 'Liste yenilenemedi, gördükleriniz eski olabilir.',
+    record: 'Ayrıntı yenilenemedi, gördükleriniz eski olabilir.',
+    retry: 'Tekrar dene',
+  },
   scorecard: {
     headerTitle: (quarter: string) => `Karne — ${quarter}`,
     title: 'Çeyreğin durumu',

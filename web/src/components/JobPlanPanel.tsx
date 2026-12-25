@@ -16,6 +16,7 @@ import { CollectDialog } from './CollectDialog'
 import { ConfirmDialog } from './ConfirmDialog'
 import { EndJobDialog } from './EndJobDialog'
 import { LineStatus } from './LineStatus'
+import { StaleNotice } from './StaleNotice'
 
 const t = strings.jobs
 const d = strings.jobDialogs
@@ -157,6 +158,7 @@ export function JobPlanPanel({ id, canWrite }: { id: string; canWrite: boolean }
       <h2 id="plan-title" ref={title} tabIndex={-1} className="chain-title">
         {t.planTitle(job.number)}
       </h2>
+      <StaleNotice query={query} what="record" />
       <p className="chain-sub">
         {[
           job.title,

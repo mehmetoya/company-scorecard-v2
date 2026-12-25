@@ -8,6 +8,7 @@ import type { ExpenseList, ExpenseRow } from '../api/types'
 import { AppShell } from '../components/AppShell'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { MonthSelect } from '../components/MonthSelect'
+import { StaleNotice } from '../components/StaleNotice'
 import { formatDate, formatMoney } from '../lib/format'
 import { addMonths, currentPeriod, formatPeriod } from '../lib/period'
 import { strings } from '../strings.tr'
@@ -229,6 +230,7 @@ export function ExpensesPage() {
       <p role="status" className="notice small muted">
         {notice}
       </p>
+      <StaleNotice query={query} what="list" />
       {body}
       {data && deleting && (
         <ConfirmDialog

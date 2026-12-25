@@ -10,6 +10,7 @@ import { AppShell } from '../components/AppShell'
 import { CollectDialog } from '../components/CollectDialog'
 import { JobsTabs } from '../components/JobsTabs'
 import { LineStatus } from '../components/LineStatus'
+import { StaleNotice } from '../components/StaleNotice'
 import { formatMoney } from '../lib/format'
 import { formatPeriod } from '../lib/period'
 import { canCollect } from '../sections'
@@ -199,6 +200,7 @@ export function CollectionsPage() {
         ))}
       </div>
       <div role="status">{saved && <p className="alert alert-info job-opened">{saved}</p>}</div>
+      <StaleNotice query={query} what="list" />
       {body}
       {!mayCollect && <p className="small muted">{t.readOnly}</p>}
       {open && data && (

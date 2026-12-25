@@ -217,6 +217,24 @@ body {
   color: #1e3a8a;
 }
 
+.stale-region:empty {
+  position: absolute;
+}
+.stale-region:focus {
+  outline: none;
+}
+.stale-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 16px;
+}
+.stale-notice p {
+  margin: 0;
+}
+
 /* Shell */
 .shell {
   min-height: 100vh;

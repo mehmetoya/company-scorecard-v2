@@ -18,6 +18,7 @@ import { CancelInvitationDialog } from '../components/CancelInvitationDialog'
 import { ChangeRoleDialog } from '../components/ChangeRoleDialog'
 import { CloseUserDialog } from '../components/CloseUserDialog'
 import { LinkDialog } from '../components/LinkDialog'
+import { StaleNotice } from '../components/StaleNotice'
 import { UserApprovalLinks } from '../components/UserApprovalLinks'
 import { formatInstantDate } from '../lib/format'
 import { strings } from '../strings.tr'
@@ -602,6 +603,7 @@ export function UsersPage() {
       <p role="status" className="visually-hidden">
         {message}
       </p>
+      <StaleNotice query={query} what="list" />
       {body}
       {invited && (
         <LinkDialog
