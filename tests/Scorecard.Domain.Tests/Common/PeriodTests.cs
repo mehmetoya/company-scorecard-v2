@@ -51,4 +51,33 @@ public sealed class PeriodTests
         Assert.Equal(new Period(firstYear, firstMonth), quarter.FirstMonth);
         Assert.True(quarter.Contains(new Period(year, month)));
     }
+
+    [Fact]
+    public void TryParse_YearDashMonth_RoundTrips()
+    {
+        Assert.True(Period.TryParse("2026-12", out var period));
+        Assert.Equal(new Period(2026, 12), period);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("2026-13")]
+    [InlineData("2026-00")]
+    [InlineData("1999-12")]
+    [InlineData("2026-1")]
+    [InlineData("2026/12")]
+    [InlineData("+026-12")]
+    [InlineData("2026-12-01")]
+    public void TryParse_AnythingElse_IsRefused(string? text)
+    {
+        Assert.False(Period.TryParse(text, out _));
+    }
+
+    [Fact]
+    public void MonthsUntil_CrossingYear_Counts()
+    {
+        Assert.Equal(2, new Period(2026, 12).MonthsUntil(new Period(2027, 2)));
+        Assert.Equal(-1, new Period(2027, 1).MonthsUntil(new Period(2026, 12)));
+    }
 }

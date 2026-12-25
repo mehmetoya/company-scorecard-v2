@@ -25,11 +25,30 @@ public readonly record struct Period : IComparable<Period>
         return new Period(local.Year, local.Month);
     }
 
+    /// <summary>"2026-12" and nothing else: four digits, a dash, a two-digit month of the year 2000 or later.</summary>
+    public static bool TryParse(string? text, out Period period)
+    {
+        period = default;
+        if (text is not { Length: 7 } || text[4] != '-'
+            || !int.TryParse(text.AsSpan(0, 4), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var year)
+            || !int.TryParse(text.AsSpan(5, 2), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var month)
+            || year < 2000 || month is < 1 or > 12)
+        {
+            return false;
+        }
+
+        period = new Period(year, month);
+        return true;
+    }
+
     public Period AddMonths(int months)
     {
         var index = (Year * 12) + (Month - 1) + months;
         return new Period(index / 12, (index % 12) + 1);
     }
+
+    /// <summary>Whole months from this month to the other: 0 for the same month, negative when it is earlier.</summary>
+    public int MonthsUntil(Period other) => ((other.Year * 12) + other.Month) - ((Year * 12) + Month);
 
     public int CompareTo(Period other) => ((Year * 12) + Month).CompareTo((other.Year * 12) + other.Month);
 
