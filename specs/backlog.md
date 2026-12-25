@@ -29,8 +29,6 @@ fix-2 lands here with `Deferred by: auto`). Nothing lands here without that deci
   — Recommendation: v1'de BR-16 metni; pilot öncesi hukuk görüşü al — Deferred by: human, 2026-12-20, hukuk + satış kararı
 - **B-7** — Rate limit eşikleri ve token ömrünün kalibrasyonu (`docs/security.md` başlangıç değerleri) — Source: bootstrap 2026-12-20 — Severity: Info
   — Recommendation: pilotta 429 oranını izle, meşru müşteri kesiliyorsa gevşet — Deferred by: human, 2026-12-20, pilot verisi gerekli
-- **B-29** — Giderler'deki ay süzgeci bugünün 24 ay gerisini ve ilerisini sunar, API ise 2000–2099 arasını kabul eder: daha eski ya da daha ileri tarihli tek seferlik gidere yalnız adresteki `?ay=` ile ulaşılır — Source: spec 0008, review round 1, I-2 (web/src/pages/ExpensesPage.tsx) — Severity: Info
-  — Recommendation: süzgecin aralığını kurumun ilk ve son giderinin ayına göre genişlet ya da yıl seçimi ekle — Deferred by: Mehmet Oya, 2026-12-25, kalıcı talimatla; kayıt sonrası sayfa giderin kendi ayını açar, tutarlar etkilenmiyor
 - **B-37** — Bağlantıyla parola kaydedilince giriş sayfası açılır ama işlemin başarılı olduğunu söyleyen bir şey görünmez — Source: spec 0010, VERIFY round 1, I-1 (web/src/pages/SetPasswordPage.tsx, LoginPage.tsx) — Severity: Info
   — Recommendation: giriş sayfasında durum satırı göster: "Parolanız kaydedildi, giriş yapın." — Deferred by: Mehmet Oya, 2026-12-26, kalıcı talimatla; kişi yeni parolasıyla girebiliyor
 - **B-46** — TLS'i ters vekil sonlandırırsa uygulama isteği http sanır (`X-Forwarded-Proto` okunmuyor) ve `Strict-Transport-Security` başlığını yazmaz — Source: B-13 düzeltmesi, 2026-12-26 (src/Scorecard.Api/Program.cs `UseHsts`, src/Scorecard.Api/Http/ReverseProxy.cs) — Severity: Low
@@ -61,3 +59,4 @@ fix-2 lands here with `Deferred by: auto`). Nothing lands here without that deci
 - B-26 — kapandı, 2026-12-26: Karne serisinde ay adları "Temmuz" biçiminde ve normal kalınlıkta; üst çubuktaki Çıkış düğmesi her genişlikte 44 px
 - B-27 — kapandı, 2026-12-26: Karne'nin hata başlığı `h2`
 - B-41 — kapandı, 2026-12-26: 768–1100 px arasında projeksiyon tablosunun iç hücre boşluğu 8 px; 1024 px'te aylık 99.999.999 ₺ ile de bütün sütunlar kutuya sığar (Chromium ölçümü), daha geniş tutar kutuda kayar
+- B-29 — kapandı, 2026-12-26: ay süzgeci kurumun ilk ve son giderinin ayına kadar uzar; aralığı gider listesi yanıtı verir (`firstMonth`, `lastMonth`)

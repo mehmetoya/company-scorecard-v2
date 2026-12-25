@@ -347,6 +347,9 @@ export interface ExpenseList {
   /** The whole month, whatever the filter shows. */
   monthTotal: Money
   listTotal: Money
+  /** The months of the organization's first and last expense, whatever the filter shows (B-29). */
+  firstMonth: string | null
+  lastMonth: string | null
   items: ExpenseRow[]
 }
 

@@ -41,6 +41,26 @@ public sealed class ExpenseApiTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task List_TellsTheMonthsOfTheFirstAndLastExpense()
+    {
+        // The other organization's own dates must not show here, nor ours there.
+        var kuzey = await api.SignedInClientAsync(Seed.KuzeyFinance);
+        var boreas = await api.SignedInClientAsync(Seed.BoreasFinance);
+        var none = await kuzey.ExpensesAsync("2026-12");
+        Assert.Equal((null, null), (none.FirstMonth, none.LastMonth));
+
+        await kuzey.NewExpenseAsync("2019-03-31", "Kira", "100");
+        await kuzey.NewMonthlyAsync("2021-05-10", "Kira", "100");
+        var once = await kuzey.ExpensesAsync("2026-12");
+        Assert.Equal(("2019-03", "2021-05"), (once.FirstMonth, once.LastMonth));
+
+        await kuzey.NewMonthlyAsync("2020-01-10", "Kira", "100", "2031-07");
+        await boreas.NewExpenseAsync("2001-01-01", "Kira", "100");
+        var filtered = await kuzey.ExpensesAsync("2026-12", await kuzey.CategoryIdAsync("Pazarlama"));
+        Assert.Equal(("2019-03", "2031-07"), (filtered.FirstMonth, filtered.LastMonth));
+    }
+
+    [Fact]
     public async Task Create_InvalidField_IsRefusedByField()
     {
         var finance = await api.SignedInClientAsync(Seed.BoreasFinance);

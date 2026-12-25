@@ -15,7 +15,7 @@ import { strings } from '../strings.tr'
 
 const t = strings.expenses
 
-/** What the list offers around today; an address with another month still shows it. */
+/** What the month list offers around today, at least; it reaches the first and last expense too (B-29). */
 const MONTHS_BACK = 24
 const MONTHS_AHEAD = 24
 
@@ -123,6 +123,9 @@ export function ExpensesPage() {
   // total and dates would describe the wrong one).
   const shown = shownData(query)
   const data = shown?.month === month ? shown : undefined
+  const from = addMonths(now, -MONTHS_BACK)
+  const to = addMonths(now, MONTHS_AHEAD)
+  const { firstMonth, lastMonth } = shown ?? {}
   // The row went with its list; the question about it must not come back with the next one (B-40).
   if (deleting && !data) setDeleting(null)
 
@@ -176,8 +179,8 @@ export function ExpensesPage() {
             id="filter-month"
             label={t.filterMonth}
             value={month}
-            from={addMonths(now, -MONTHS_BACK)}
-            to={addMonths(now, MONTHS_AHEAD)}
+            from={firstMonth && firstMonth < from ? firstMonth : from}
+            to={lastMonth && lastMonth > to ? lastMonth : to}
             onChange={(value) => {
               setNotice('')
               setParams({ ay: value })

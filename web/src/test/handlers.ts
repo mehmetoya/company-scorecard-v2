@@ -1452,6 +1452,12 @@ export const handlers = [
       month,
       monthTotal: total(all),
       listTotal: total(items),
+      firstMonth: backend.expenses.map((e) => e.date.slice(0, 7)).sort()[0] ?? null,
+      lastMonth:
+        backend.expenses
+          .flatMap((e) => [e.date.slice(0, 7), e.lastMonth ?? ''])
+          .sort()
+          .at(-1) ?? null,
       items: items.map((e) => ({ ...e, occursOn: `${month}${e.date.slice(7)}` })),
     })
   }),
