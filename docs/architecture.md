@@ -32,7 +32,8 @@ Sahip ve Satış; iş yazan ekranlar — `/isler/yeni`, `/isler/:id/plan` — ya
 `/giderler` (Sahip, Finans),
 `/hedefler` ve `/ayarlar` (Sahip; Ayarlar bugün kullanıcı yönetimidir); `/giris`, `/davet` ve
 `/parola-sifirla` anonim (bağlantı anahtarı adresin `#` parçasında, spec 0010). Rolün göremediği bölüm "erişiminiz yok" sayfası
-gösterir, görebildiği ama henüz yapılmamış bölüm karneye yönlendirir.
+gösterir, görebildiği ama henüz yapılmamış bölüm karneye yönlendirir. Açık sayfada bir okuma 403
+alırsa `AuthProvider` `/api/me`'yi yeniden okur; rol değişmişse aynı sayfa gösterilir.
 
 ## Communication rules
 

@@ -1,6 +1,9 @@
-import { screen } from '@testing-library/react'
+import { onlineManager } from '@tanstack/react-query'
+import { act, screen } from '@testing-library/react'
+import { http, HttpResponse } from 'msw'
 import { backend } from './test/handlers'
 import { renderApp, signedInAs } from './test/renderApp'
+import { server } from './test/server'
 
 test('AC-6/S-7: a viewer on a section outside their role sees the no-access page', async () => {
   signedInAs('Viewer')
@@ -54,5 +57,33 @@ test.each(['Sales', 'Finance', 'Viewer'] as const)(
       await screen.findByRole('heading', { name: 'Bu sayfaya erişiminiz yok' }),
     ).toBeInTheDocument()
     expect(backend.calls.filter((c) => c.startsWith('targets'))).toEqual([])
+  },
+)
+
+// Spec 0010 changes roles while people work: "try again" would never help here (was B-38).
+test.each([
+  ['/isler', '*/api/jobs', 'İşler'],
+  ['/teklifler', '*/api/quotes', 'Teklifler'],
+  ['/ayarlar', '*/api/users', 'Kullanıcılar'],
+])(
+  'spec 0010 AC-4: %s, refused because the role changed, becomes the no-access page',
+  async (path, endpoint, table) => {
+    signedInAs('Owner')
+    renderApp(path)
+    await screen.findByRole('table', { name: table })
+    signedInAs('Viewer')
+    server.use(
+      http.get(endpoint, () =>
+        HttpResponse.json({ status: 403, code: 'forbidden' }, { status: 403 }),
+      ),
+    )
+
+    act(() => onlineManager.setOnline(false))
+    act(() => onlineManager.setOnline(true))
+
+    expect(
+      await screen.findByRole('heading', { name: 'Bu sayfaya erişiminiz yok' }),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('table', { name: table })).not.toBeInTheDocument()
   },
 )
