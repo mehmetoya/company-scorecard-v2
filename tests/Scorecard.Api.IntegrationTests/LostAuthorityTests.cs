@@ -1,9 +1,17 @@
 using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Tokens;
 using Scorecard.Api.IntegrationTests.Infrastructure;
 using Scorecard.Infrastructure.Identity;
+using Scorecard.Infrastructure.Persistence;
 
 namespace Scorecard.Api.IntegrationTests;
 
@@ -82,6 +90,107 @@ public sealed class LostAuthorityTests : IAsyncLifetime
             (await owner.PutRoleAsync(secondId, "Owner")).EnsureSuccessStatusCode();
             second = await api.SignedInWithAsync(Second, UserCalls.NewPassword);
         }
+    }
+
+    [Theory]
+    [InlineData("reset")]
+    [InlineData("close")]
+    [InlineData("demote")]
+    public async Task OldAccessToken_CannotManageUsers_OnceItsSessionsWereEnded(string change)
+    {
+        var (owner, secondId, stolen) = await TwoOwnersAsync();
+        var salesId = (await owner.UserAsync(Seed.BoreasSales)).Id;
+        if (change == "reset")
+        {
+            var link = await (await owner.PostUserAsync(secondId, "password-link")).ReadLinkAsync();
+            (await api.SetPasswordAsync(link.Key)).EnsureSuccessStatusCode();
+        }
+        else
+        {
+            await TakeAuthorityAsync(owner, secondId, change);
+            await GiveAuthorityBackAsync(owner, secondId, change);
+        }
+
+        // An active Owner again, and the token has not expired: only its session is over.
+        var before = await owner.GetStringAsync("/api/users", TestContext.Current.CancellationToken);
+        var refused = await ManageAsync(stolen, salesId);
+
+        Assert.All(refused, r => Assert.Equal(HttpStatusCode.Unauthorized, r.StatusCode));
+        Assert.All(await Task.WhenAll(refused.Select(r => r.CodeAsync())), code => Assert.Equal("session_expired", code));
+        Assert.Equal(before, await owner.GetStringAsync("/api/users", TestContext.Current.CancellationToken));
+
+        // The person signs in again and manages users as before.
+        var fresh = await api.SignedInWithAsync(Second, UserCalls.NewPassword);
+        Assert.All(await ManageAsync(fresh, salesId), r => Assert.True(r.IsSuccessStatusCode));
+    }
+
+    [Fact]
+    public async Task AccessTokenAfterARefresh_ManagesUsers()
+    {
+        var cookie = await api.SignInCookieAsync(Seed.BoreasOwner);
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/refresh");
+        request.Headers.Add("Cookie", cookie);
+        var refreshed = await api.CreateHttpsClient(handleCookies: false).SendAsync(request, TestContext.Current.CancellationToken);
+        var client = WithToken((await refreshed.Content.ReadFromJsonAsync<ApiFactory.TokenBody>(TestContext.Current.CancellationToken))!.AccessToken);
+
+        Assert.All(await ManageAsync(client, (await client.UserAsync(Seed.BoreasSales)).Id), r => Assert.True(r.IsSuccessStatusCode));
+    }
+
+    [Fact]
+    public async Task AccessTokenWithoutTheSessionClaim_CannotManageUsers()
+    {
+        var owner = await api.SignedInClientAsync(Seed.BoreasOwner);
+        var salesId = (await owner.UserAsync(Seed.BoreasSales)).Id;
+        var token = new JsonWebToken(owner.DefaultRequestHeaders.Authorization!.Parameter);
+        var old = WithToken(new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
+        {
+            Issuer = token.Issuer,
+            Audience = token.Audiences.Single(),
+            IssuedAt = token.IssuedAt,
+            NotBefore = token.ValidFrom,
+            Expires = token.ValidTo,
+            Subject = new ClaimsIdentity(token.Claims.Where(c => c.Type is ScorecardClaims.Subject or ScorecardClaims.Tenant or ScorecardClaims.Role)),
+            SigningCredentials = new SigningCredentials(AccessTokenIssuer.SigningKey(api.Services.GetRequiredService<IOptions<JwtOptions>>().Value), SecurityAlgorithms.HmacSha256),
+        }));
+
+        var read = await old.GetAsync("/api/users", TestContext.Current.CancellationToken);
+        var refused = await ManageAsync(old, salesId);
+
+        // The token itself is good; what it lacks is the session it belongs to.
+        Assert.Equal(HttpStatusCode.OK, read.StatusCode);
+        Assert.All(refused, r => Assert.Equal(HttpStatusCode.Unauthorized, r.StatusCode));
+    }
+
+    [Fact]
+    public async Task AccessToken_DoesNotCarryTheSecurityStamp()
+    {
+        var owner = await api.SignedInClientAsync(Seed.BoreasOwner);
+        await using var scope = api.Services.CreateAsyncScope();
+        var stamp = await scope.ServiceProvider.GetRequiredService<ScorecardDbContext>().Users
+            .Where(u => u.Email == Seed.BoreasOwner).Select(u => u.SecurityStamp).SingleAsync(TestContext.Current.CancellationToken);
+
+        var claims = new JsonWebToken(owner.DefaultRequestHeaders.Authorization!.Parameter).Claims.ToList();
+
+        Assert.False(string.IsNullOrEmpty(stamp));
+        Assert.DoesNotContain(claims, c => c.Value.Contains(stamp, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>One call of each kind of management write; the user is as before afterwards.</summary>
+    private static async Task<HttpResponseMessage[]> ManageAsync(HttpClient client, Guid userId) =>
+    [
+        await client.PostUserAsync(userId, "password-link"),
+        await client.PostInviteAsync($"{Guid.NewGuid():N}@boreas.test", "Owner"),
+        await client.PutRoleAsync(userId, "Finance"),
+        await client.PutRoleAsync(userId, "Sales"),
+        await client.PostUserAsync(userId, "close"),
+        await client.PostUserAsync(userId, "reopen"),
+    ];
+
+    private HttpClient WithToken(string token)
+    {
+        var client = api.CreateHttpsClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return client;
     }
 
     private async Task<(HttpClient Owner, Guid SecondId, HttpClient Second)> TwoOwnersAsync()

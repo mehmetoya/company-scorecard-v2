@@ -16,7 +16,7 @@ namespace Scorecard.Infrastructure.Identity;
 /// it decides on, so two Owners demoting each other run one after the other (plan 0010, R-2).
 /// The lock is an UPDATE that changes nothing: no raw SQL, no filter bypass.
 /// </summary>
-internal sealed class UserAccounts(ScorecardDbContext db, ITenantContext caller, ILookupNormalizer normalizer, TimeProvider clock) : IUserAccounts
+internal sealed class UserAccounts(ScorecardDbContext db, ITenantContext caller, ICallerSession session, ILookupNormalizer normalizer, TimeProvider clock) : IUserAccounts
 {
     public async Task<IReadOnlyList<UserAccount>> ListAsync(CancellationToken cancellationToken)
     {
@@ -31,9 +31,9 @@ internal sealed class UserAccounts(ScorecardDbContext db, ITenantContext caller,
         var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
         await using (transaction.ConfigureAwait(false))
         {
-            if (!await LockAsActiveOwnerAsync(cancellationToken).ConfigureAwait(false))
+            if (await LockAsActiveOwnerAsync(cancellationToken).ConfigureAwait(false) is { } refusal)
             {
-                return Result<UserChange>.Fail(UserRules.NotOwner);
+                return Result<UserChange>.Fail(refusal);
             }
 
             // R-2: one e-mail in the whole product, compared the way Identity looks it up (Known trap, H-2).
@@ -82,9 +82,9 @@ internal sealed class UserAccounts(ScorecardDbContext db, ITenantContext caller,
         var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
         await using (transaction.ConfigureAwait(false))
         {
-            if (!await LockAsActiveOwnerAsync(cancellationToken).ConfigureAwait(false))
+            if (await LockAsActiveOwnerAsync(cancellationToken).ConfigureAwait(false) is { } refusal)
             {
-                return Result<UserChange>.Fail(UserRules.NotOwner);
+                return Result<UserChange>.Fail(refusal);
             }
 
             var locked = await db.Users.Where(u => u.Id == id && u.TenantId == tenantId)
@@ -138,15 +138,26 @@ internal sealed class UserAccounts(ScorecardDbContext db, ITenantContext caller,
     /// <summary>
     /// Serializes user management in the organization, then asks the database whether the caller is
     /// still an active Owner: the access token of a demoted Owner lives up to 15 minutes more and
-    /// must not be enough to take the role back (plan 0010, R-3).
+    /// must not be enough to take the role back (plan 0010, R-3). Being an Owner is not enough either:
+    /// after a password reset, a stolen token would turn its last minutes into a link that opens the
+    /// account for good, so the token's session must still be the current one (R-20). The client
+    /// answers a 401 with a refresh, which only a session that still lives survives.
     /// </summary>
-    private async Task<bool> LockAsActiveOwnerAsync(CancellationToken cancellationToken)
+    private async Task<AppError?> LockAsActiveOwnerAsync(CancellationToken cancellationToken)
     {
         var tenantId = caller.TenantId;
         var callerId = caller.UserId;
         var locked = await db.Organizations.Where(o => o.Id == tenantId)
             .ExecuteUpdateAsync(s => s.SetProperty(o => o.Name, o => o.Name), cancellationToken).ConfigureAwait(false);
-        return locked == 1 && await ActiveOwners().AnyAsync(u => u.Id == callerId, cancellationToken).ConfigureAwait(false);
+        var owner = locked == 1
+            ? await ActiveOwners().Where(u => u.Id == callerId).Select(u => new { u.SecurityStamp }).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false)
+            : null;
+        if (owner is null)
+        {
+            return UserRules.NotOwner;
+        }
+
+        return session.SessionHash == AccessTokenIssuer.SessionHash(owner.SecurityStamp ?? string.Empty) ? null : RefreshCommandHandler.SessionExpired;
     }
 
     private IQueryable<AppUser> ActiveOwners()

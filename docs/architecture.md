@@ -54,8 +54,8 @@ gösterir, görebildiği ama henüz yapılmamış bölüm karneye yönlendirir.
   alır. Teklif sayaçtan sonra ayrı kaydedilir: kayıt başarısız olursa o numara boş kalır, bir daha
   verilmez.
 - **Kullanıcı yönetimi kilit sırası (spec 0010):** kullanıcıyı değiştiren her komut önce kurum satırını,
-  sonra kullanıcı satırını kilitler ve çağıranın hâlâ etkin Sahip olduğunu veritabanından doğrular
-  (değilse 403). "En az bir etkin Sahip" kuralı bu kilidin içinde sayılır. Etkin Sahip olmaktan çıkan
+  sonra kullanıcı satırını kilitler; veritabanından çağıranın hâlâ etkin Sahip olduğunu (değilse 403)
+  ve access token'ının oturumunun sürdüğünü (sürmüyorsa 401) doğrular. "En az bir etkin Sahip" kuralı bu kilidin içinde sayılır. Etkin Sahip olmaktan çıkan
   kişinin oluşturduğu bağlantıların satırları en son kilitlenir; bağlantıyı kullanan istek yalnız kendi
   kullanıcısının satırını tuttuğu için kilitlenme oluşmaz.
 - **Oturum açma ile yarış:** refresh token, kullanıcının `SecurityStamp`'i okunduğu andakiyle aynıysa ve
