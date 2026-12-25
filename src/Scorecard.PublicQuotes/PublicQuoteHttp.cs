@@ -22,12 +22,8 @@ internal static class PublicQuoteHttp
             : null;
     }
 
-    /// <summary>The client's address as the server sees it; behind a reverse proxy it is the proxy's until B-13.</summary>
-    public static string ClientIp(HttpContext http)
-    {
-        var address = http.Connection.RemoteIpAddress;
-        return (address is { IsIPv4MappedToIPv6: true } ? address.MapToIPv4() : address)?.ToString() ?? "unknown";
-    }
+    /// <summary>The client's address, for the record of a view or an approval.</summary>
+    public static string ClientIp(HttpContext http) => ClientAddress.Text(http.Connection.RemoteIpAddress);
 
     public static IResult ToHttp(Result<PublicQuoteView> result, HttpContext http)
     {

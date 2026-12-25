@@ -60,9 +60,12 @@
   - **Aynı yanıt:** eksik, biçimsiz, bilinmeyen, süresi dolmuş ve iptal edilmiş anahtar aynı 404 `link_invalid` gövdesini alır.
   - **Yanıtta** kurum adı, teklif no, başlık, son gönderilen revizyon ve tutarı, kapsam notu, geçerlilik ve onay kaydı vardır;
     müşteri kartı, sorumlu, açık revizyon ve iş bilgisi yoktur.
-  - **Production ön koşulu (B-13):** uygulama ters vekil arkasında çalışacaksa istemci IP'si çözülmeden bu yüzey açılmaz.
-    Yoksa hem IP sınırı bütün müşteriler için tek sayaç olur hem de değiştirilemeyen onay kaydına vekilin adresi yazılır.
-    Yönlendirme başlıklarına (`X-Forwarded-For`) bugün bilerek güvenilmez.
+- **Ters vekil ve istemci adresi (B-13):** `X-Forwarded-For` yalnız `ReverseProxy:TrustedProxies` listesindeki bir vekilden gelirse
+  okunur; liste IP adresi ve ağ alır (`ReverseProxy__TrustedProxies__0=10.0.0.0/24`), boşsa başlık hiç okunmaz. Zincir sağdan sola
+  yürünür ve güvenilmeyen ilk adreste durur: istemcinin kendi yazdığı adres sayılmaz. Biçimsiz değer ve bütün adresleri kapsayan ağ
+  (`/0`) uygulamayı başlatmaz. Çatının loopback varsayılanı ve `ASPNETCORE_FORWARDEDHEADERS_ENABLED` anahtarı bu listeyi genişletmez.
+  **Production ön koşulu:** uygulama ters vekil arkasında çalışacaksa vekilin adresi bu listeye yazılmadan açılmaz; yoksa IP sınırı
+  bütün istemciler için tek sayaç olur ve değiştirilemeyen onay kaydına vekilin adresi yazılır. Vekil başlığı silmez, gördüğü adresi ekler.
 - **Rate limit** (konfigürasyondan, pilotla kalibre edilir; aşımda 429 + `Retry-After`):
 
 | Uç | Limit |
@@ -72,6 +75,8 @@
 | Login | IP başına 10 istek/dk + hesap kilidi |
 | Bağlantı açma ve parola belirleme (`/api/auth/link`, `/api/auth/password`) | Login ile aynı sayaç: IP başına toplam 10 istek/dk |
 | İç API | kullanıcı başına 300 istek/dk — henüz yapılmadı (B-33) |
+
+  IP başına sınırlarda IPv6 istemci /64 ağıyla sayılır; kayıtlara (EventLog, onay) tam adres yazılır.
 
   Public uçlarda istek gövdesi en çok 16 KB'dir (sabit, yapılandırılmaz); aşımda 413 döner, fazlası okunmaz.
   Public sınırlar `PublicQuotes:` yapılandırmasındadır (B-7). Bağlantı sayaçları yalnız geçerli bir anahtardan sonra artar

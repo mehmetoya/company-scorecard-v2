@@ -42,7 +42,7 @@ public static class PublicQuotesModule
         {
             var limits = http.RequestServices.GetRequiredService<IOptions<PublicQuoteOptions>>().Value;
             var clock = http.RequestServices.GetRequiredService<TimeProvider>();
-            return RateLimitPartition.Get<string>(PublicQuoteHttp.ClientIp(http), _ => new WindowLimiter(limits.IpPermitLimit, limits.IpWindow, clock));
+            return RateLimitPartition.Get<string>(ClientAddress.Partition(http.Connection.RemoteIpAddress), _ => new WindowLimiter(limits.IpPermitLimit, limits.IpWindow, clock));
         }));
     }
 

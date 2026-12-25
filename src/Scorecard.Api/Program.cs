@@ -91,12 +91,15 @@ builder.Services.AddProblemDetails(o => o.CustomizeProblemDetails = c =>
 // Off in every environment: Development would otherwise throw and answer 500 (B-21).
 builder.Services.Configure<RouteHandlerOptions>(o => o.ThrowOnBadRequest = false);
 
+builder.Services.AddReverseProxy(builder.Configuration);
 builder.Services.AddLoginRateLimit();
 builder.Services.AddHostedService<IdentityCleanupJob>();
 builder.Services.AddPublicQuotes(builder.Configuration);
 
 var app = builder.Build();
 
+// First: everything after it sees the client's address, not the proxy's.
+app.UseForwardedHeaders();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 if (!app.Environment.IsDevelopment())
