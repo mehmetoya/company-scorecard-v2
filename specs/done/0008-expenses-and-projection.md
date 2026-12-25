@@ -1,6 +1,6 @@
 # Spec 0008 — Gider ve ileri projeksiyon
 
-- Status: In progress
+- Status: Shipped
 - Mode: lite
 - Plan: `specs/plans/0008-plan.md`
 - Self-critique: done
@@ -43,24 +43,24 @@ Kapsam dışı: fiş/fatura eki, KDV, bütçe.
 - Out of scope: gider eki, bütçe, haftalık/yıllık tekrar, kategori silme ve yeniden adlandırma.
 
 ## Acceptance criteria
-- [ ] AC-1 — Gider eklenir, düzenlenir, onayla silinir; 0, negatif, üç haneli kuruş, boş kategori ve 501
+- [x] AC-1 — Gider eklenir, düzenlenir, onayla silinir; 0, negatif, üç haneli kuruş, boş kategori ve 501
   karakter açıklama reddedilir (S-3, S-6).
-- [ ] AC-2 — Ocak'ta başlayıp Mart'ta biten aylık gider Ocak, Şubat, Mart'ta birer kez sayılır, Nisan'da
+- [x] AC-2 — Ocak'ta başlayıp Mart'ta biten aylık gider Ocak, Şubat, Mart'ta birer kez sayılır, Nisan'da
   sayılmaz; 31 Ocak başlangıçlı gider Şubat'ta da sayılır; son ayı başlangıçtan önce olan reddedilir.
-- [ ] AC-3 — " kira " varken "KİRA" eklenemez, başka kurumda eklenir (S-4).
-- [ ] AC-4 — Karnede ay gideri, gelir−gider (negatif olabilir) ve kategori dağılımı doğrudur (S-7).
-- [ ] AC-5 — Projeksiyon 12 satırdır, gelecek ayla başlar; gelir, gider, net ve birikimli net elle hesaplanan
+- [x] AC-3 — " kira " varken "KİRA" eklenemez, başka kurumda eklenir (S-4).
+- [x] AC-4 — Karnede ay gideri, gelir−gider (negatif olabilir) ve kategori dağılımı doğrudur (S-7).
+- [x] AC-5 — Projeksiyon 12 satırdır, gelecek ayla başlar; gelir, gider, net ve birikimli net elle hesaplanan
   örnekle aynıdır; iptal iş, geciken satır ve tahsil edilmiş satır girmez; 12 ay sonrası toplamı doğrudur (S-8).
-- [ ] AC-6 — Sahip ve Finans yazar; Satış ve Görüntüleyici'nin okuma ve yazma isteği yetkisizdir, karneyi görürler.
-- [ ] AC-7 — Başka kurumun gideri ve kategorisi "bulunamadı" alır, listelerine ve karnesine girmez.
-- [ ] AC-8 — Olaylar EventLog'dadır; eski sürümle değişiklik R-6 mesajını alır.
+- [x] AC-6 — Sahip ve Finans yazar; Satış ve Görüntüleyici'nin okuma ve yazma isteği yetkisizdir, karneyi görürler.
+- [x] AC-7 — Başka kurumun gideri ve kategorisi "bulunamadı" alır, listelerine ve karnesine girmez.
+- [x] AC-8 — Olaylar EventLog'dadır; eski sürümle değişiklik R-6 mesajını alır.
 
 ## Definition of Done
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
-- [ ] Docs / ADRs updated if behavior or architecture changed
-- [ ] Spec moved to `specs/done/` (it becomes immutable there)
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
+- [x] Docs / ADRs updated if behavior or architecture changed
+- [x] Spec moved to `specs/done/` (it becomes immutable there)
 
 ## Scorecard (fill at ship — honest numbers make the process improvable)
 | Metric | Value |
