@@ -38,6 +38,42 @@ public sealed class PublicApprovalTests(PublicApi api) : IClassFixture<PublicApi
         Assert.Equal([(api.Month(), "480000.00")], job.Plan());
     }
 
+    /// <summary>A job the customer opened is a job like any other: collected (0006), on the scorecard and in the projection (0008).</summary>
+    [Fact]
+    public async Task ApprovedJob_IsCollected_OnTheScorecard_AndInTheProjection()
+    {
+        await using var fresh = new PublicApi();
+        await fresh.InitializeAsync();
+        var owner = await fresh.SignedInClientAsync(Seed.BoreasOwner);
+        var quote = await owner.SentAsync(fresh, "480000");
+        await (await fresh.ApproveAsync((await owner.NewLinkAsync(quote.Id)).Key)).ReadPublicAsync();
+
+        // The default plan is one line this month: it can be collected, and the projection starts next month.
+        var waiting = Assert.Single((await owner.CollectionsAsync("thisMonth")).Items);
+        Assert.Equal((quote.Title, "2026-12", "480000.00"), (waiting.JobTitle, waiting.Period, waiting.Amount));
+        Assert.Equal("0.00", (await owner.ProjectionAsync()).TotalIncome);
+
+        var job = await owner.JobAsync(waiting.JobId);
+        job = await (await owner.PutPlanAsync(job.Id, job.Version, (job.Lines[0].Id, "2026-12", "180000"), (null, "2027-02", "300000"))).ReadJobAsync();
+        var collected = await owner.CollectedAsync(fresh, job);
+        Assert.Equal(["Collected", "Waiting"], collected.Lines.Select(l => l.Status));
+
+        var card = await owner.ScorecardAsync();
+        Assert.Equal(("180000.00", "180000.00", 0), (card.QuarterActual, card.MonthIncome, card.OverdueCount));
+        var projection = await owner.ProjectionAsync();
+        Assert.Equal(["0.00", "300000.00", "0.00"], projection.Months.Take(3).Select(m => m.Income));
+        Assert.Equal("300000.00", projection.TotalIncome);
+
+        // Nobody collects February: from 1 March it is overdue everywhere, and expected nowhere.
+        fresh.MoveTo(new DateTime(2027, 3, 1, 9, 0, 0));
+        owner = await fresh.SignedInClientAsync(Seed.BoreasOwner);
+        (card, projection) = (await owner.ScorecardAsync(), await owner.ProjectionAsync());
+        var overdue = await owner.CollectionsAsync("overdue");
+        Assert.Equal([("300000.00", 1), ("300000.00", 1), ("300000.00", 1)], [(card.Overdue, card.OverdueCount), (projection.Overdue, projection.OverdueCount), (overdue.Total, overdue.Count)]);
+        Assert.Equal((quote.Title, "2027-02"), (Assert.Single(card.OverdueItems).JobTitle, Assert.Single(overdue.Items).Period));
+        Assert.Equal("0.00", projection.TotalIncome);
+    }
+
     [Fact]
     public async Task Name_IsRequired_AtMost200()
     {
