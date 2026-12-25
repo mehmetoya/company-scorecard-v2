@@ -1,5 +1,6 @@
 // Every user-facing text lives here (docs/conventions.md, Language). Arayüz yalnız Türkçe.
 import type { LossReason, QuoteStatus, Role } from './api/types'
+import type { TargetProblem } from './lib/targets'
 
 export const strings = {
   appName: 'Şirket Karnesi',
@@ -66,6 +67,8 @@ export const strings = {
     retry: 'Tekrar dene',
     targetLabel: (q: string) => `${q} HEDEFİ → GERÇEKLEŞEN`,
     noTarget: 'Hedef henüz girilmedi',
+    percent: (percent: number) => `%${percent} gerçekleşti`,
+    noPercent: 'Gerçekleşme: —',
     pipelineLabel: 'AÇIK TEKLİF HATTI',
     noOpenQuotes: 'Açık teklif yok',
     openQuotes: (n: number) => `${n} açık teklif`,
@@ -239,6 +242,56 @@ export const strings = {
     loadFailed: 'Müşteriler yüklenemedi.',
     empty: 'Henüz müşteri yok.',
     saved: (title: string) => `${title} kaydedildi.`,
+  },
+  targets: {
+    title: 'Hedefler',
+    note: 'Ay ay tahsil edilecek gelir. Boş ay “hedef yok” demektir, 0 ise hedefin sıfır olduğunu söyler. Karne ayların toplamını kullanır.',
+    year: 'Mali yıl',
+    save: 'Kaydet',
+    saving: 'Kaydediliyor…',
+    caption: (year: number) => `${year} aylık tahsilat hedefleri (₺, KDV hariç)`,
+    colQuarter: 'Çeyrek',
+    colMonth: (n: number) => `${n}. ay`,
+    colTotal: 'Ayların toplamı',
+    colManual: 'Elle çeyrek hedefi (isteğe bağlı)',
+    quarter: (n: number) => `Q${n}`,
+    quarterField: (n: number) => `Q${n} hedefi`,
+    yearTotal: 'Yıl',
+    empty: (year: number) =>
+      `${year} için henüz hedef girilmedi. Ayları doldurdukça çeyrek ve yıl toplamları kendiliğinden hesaplanır.`,
+    more: (amount: string) => `Toplamdan ${amount} fazla`,
+    less: (amount: string) => `Toplamdan ${amount} eksik`,
+    warningMore: (n: number, amount: string) => `Q${n} hedefi ayların toplamından ${amount} fazla.`,
+    warningLess: (n: number, amount: string) => `Q${n} hedefi ayların toplamından ${amount} eksik.`,
+    warningUse: (total: string) =>
+      `Kaydedebilirsiniz; karne ayların toplamını (${total}) kullanır.`,
+    warningNoMonths:
+      'Kaydedebilirsiniz; bu çeyreğe ay hedefi girilmediği için karne hedef göstermez.',
+    invalid: (count: number) => `Hedefler kaydedilmedi: ${count} alan düzeltilmeli.`,
+    problems: {
+      notNumber: 'Hedef sayı olmalı.',
+      negative: 'Hedef 0 ya da daha büyük olmalı.',
+      cents: 'Hedef kuruşsuz, tam lira olmalı.',
+      tooLarge: 'Hedef çok büyük.',
+    } satisfies Record<TargetProblem, string>,
+    saved: 'Hedefler kaydedildi.',
+    changed: 'Hedefler bu arada değişti; sayfayı yenileyip tekrar deneyin.',
+    failed: 'Hedefler kaydedilemedi. Biraz sonra tekrar deneyin.',
+    historyCaption: 'DEĞİŞİKLİK TARİHÇESİ — EN YENİ ÜSTTE',
+    historyWhen: 'Ne zaman',
+    historyWho: 'Kim',
+    historyPeriod: 'Dönem',
+    historyBefore: 'Eski değer',
+    historyAfter: 'Yeni değer',
+    historyQuarter: (n: number, year: number) => `Q${n} ${year} (elle)`,
+    historyNote: (count: number) =>
+      `Tarihçe değiştirilemez ve silinemez. ${count} değişiklik gösteriliyor.`,
+    noTarget: 'hedef yok',
+    loading: 'Hedefler yükleniyor…',
+    errorTitle: 'Hedefler yüklenemedi',
+    errorBody: 'Bir sorun oluştu. Biraz sonra tekrar deneyin; sürerse destek koduyla bize ulaşın.',
+    supportCode: 'Destek kodu:',
+    retry: 'Tekrar dene',
   },
   forbidden: {
     title: 'Bu sayfaya erişiminiz yok',

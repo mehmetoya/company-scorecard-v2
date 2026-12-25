@@ -64,9 +64,21 @@ function Summary({ data }: { data: ScorecardSummary }) {
           emphasis
           label={t.targetLabel(q)}
           value={`${data.quarterTarget === null ? '—' : formatMoney(data.quarterTarget)} → ${formatMoney(data.quarterActual)}`}
-          detail={data.quarterTarget === null ? t.noTarget : ''}
+          detail={
+            data.quarterTarget === null
+              ? t.noTarget
+              : data.quarterPercent === null
+                ? t.noPercent
+                : t.percent(data.quarterPercent)
+          }
         >
-          <div className="progress-track" aria-hidden="true" />
+          {data.quarterTarget === null && <div className="hero-detail">{t.noPercent}</div>}
+          <div className="progress-track" aria-hidden="true">
+            <div
+              className="progress-fill"
+              style={{ width: `${Math.min(data.quarterPercent ?? 0, 100)}%` }}
+            />
+          </div>
         </HeroCard>
         <HeroCard
           label={t.pipelineLabel}

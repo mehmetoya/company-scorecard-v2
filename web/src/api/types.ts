@@ -34,6 +34,8 @@ export interface ScorecardSummary {
   month: string
   quarterTarget: Money | null
   quarterActual: Money
+  /** Whole percent of the target; null when there is no target or it is zero (spec 0007). */
+  quarterPercent: number | null
   openPipeline: Money
   openQuoteCount: number
   monthIncome: Money
@@ -133,4 +135,41 @@ export interface RevisionInput {
   amount: string
   validUntil: string
   scopeNote: string | null
+}
+
+// Spec 0007: targets of one fiscal year, amounts in fiscal order; null means "no target".
+export interface QuarterTarget {
+  quarter: number
+  monthsTotal: Money | null
+  manual: Money | null
+  /** Manual minus the sum of the months; null when equal or not typed. */
+  difference: Money | null
+}
+
+export interface TargetHistoryItem {
+  at: string
+  by: string | null
+  period: string | null
+  quarter: number | null
+  before: Money | null
+  after: Money | null
+}
+
+export interface TargetYear {
+  year: number
+  years: number[]
+  /** Null while the year has no record. */
+  version: number | null
+  months: { period: string; amount: Money | null }[]
+  quarters: QuarterTarget[]
+  total: Money | null
+  history: TargetHistoryItem[]
+}
+
+/** What the targets page sends: whole lira digits, null for an empty field. */
+export interface TargetsInput {
+  year: number
+  version: number | null
+  months: (string | null)[]
+  quarters: (string | null)[]
 }

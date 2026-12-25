@@ -75,3 +75,13 @@ export function moneyToInput(value: string): string {
   const whole = value.split('.')[0] ?? value
   return whole.replace(/\B(?=(\d{3})+(?!\d))/g, '.')
 }
+
+/** An instant with its time of day: "25.12.2026 14:32". */
+export function formatInstant(isoInstant: string): string {
+  const time = new Date(isoInstant).toLocaleTimeString('tr-TR', {
+    timeZone: 'Europe/Istanbul',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+  return `${formatInstantDate(isoInstant)} ${time}`
+}
