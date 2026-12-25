@@ -8,6 +8,9 @@ import { useEffect, useRef, type KeyboardEvent, type RefObject, type SyntheticEv
  * button that opened it: while it is modal the rest of the page is inert and the browser ignores
  * focus() there (spec 0003, VERIFY round 1, M-1). After a successful save call `leave` first when
  * the caller moves focus itself.
+ *
+ * The button that saves says `aria-disabled` while busy, never `disabled`: that would drop the keyboard
+ * focus on the page behind the dialog, and a refused save leaves the dialog open (B-25).
  */
 export function useModalDialog(initialFocus: RefObject<HTMLElement | null>, onClose: () => void) {
   const dialog = useRef<HTMLDialogElement>(null)

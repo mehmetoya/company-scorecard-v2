@@ -100,6 +100,8 @@ Kesin patch sürümleri walking skeleton'da pinlenir. UI bileşen kütüphanesi 
   `isFetchedAfterMount` yetmez, hatadan sonra da true olur; `isSuccess` ile birlikte bakılır. Veri kalkınca o kayıtla ilgili açık pencerenin durumu da sıfırlanır, yoksa
   sonraki başarılı okuma pencereyi kendiliğinden açar (B-40) — from spec 0005 review (round 2, L-1, L-2).
   Böyle bir ekran `web/src/components/StaleNotice.tsx` uyarısını da gösterir: elde kalan veri eski olabilir (B-35).
+- Kaydeden düğme istek sürerken `disabled` olursa tarayıcı klavye odağını `body`'ye düşürür (jsdom düşürmez, test
+  görmez): `aria-disabled` verilir ve gönderimin başında `if (busy) return` ile durulur — from B-25.
 - Form, kaydederken sorgunun o anki sürümünü gönderirse iyimser kilit delinir: TanStack Query arka planda
   yeni sürümü getirir, form eski değerleri yeni sürümle yollar ve başkasının değişikliğini sessizce
   ezer — sürüm, değerlerle birlikte ilk düzenlemede taslağa alınır ve o gönderilir — from spec 0007 build.

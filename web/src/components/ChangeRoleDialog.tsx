@@ -34,6 +34,7 @@ export function ChangeRoleDialog({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
+    if (busy) return
     if (role === user.role) return dismiss()
     setBusy(true)
     setFailure(null)
@@ -92,7 +93,7 @@ export function ChangeRoleDialog({
           </span>
         </div>
         <div className="actions">
-          <button type="submit" className="button-primary" disabled={busy}>
+          <button type="submit" className="button-primary" aria-disabled={busy ? true : undefined}>
             {t.roleDialog.submit}
           </button>
           <button type="button" className="button-secondary button-tall" onClick={dismiss}>

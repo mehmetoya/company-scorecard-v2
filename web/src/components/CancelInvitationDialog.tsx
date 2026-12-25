@@ -23,6 +23,7 @@ export function CancelInvitationDialog({
   const [busy, setBusy] = useState(false)
 
   const confirm = async () => {
+    if (busy) return
     setBusy(true)
     setFailure(null)
     try {
@@ -58,7 +59,7 @@ export function CancelInvitationDialog({
           <button
             type="button"
             className="button-primary button-danger"
-            disabled={busy}
+            aria-disabled={busy ? true : undefined}
             onClick={() => void confirm()}
           >
             {t.cancelDialog.submit}

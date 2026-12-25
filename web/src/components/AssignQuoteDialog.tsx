@@ -1,7 +1,7 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState, type FormEvent } from 'react'
 import { ApiError } from '../api/client'
-import { assignQuote, getAssignees, quoteKeys } from '../api/quotes'
+import { assignQuote, getAssignees, quoteKeys, rereadQuoteIfStale } from '../api/quotes'
 import type { QuoteDetail } from '../api/types'
 import { strings } from '../strings.tr'
 import { useModalDialog } from './useModalDialog'
@@ -32,22 +32,27 @@ export function AssignQuoteDialog({
   const [fieldError, setFieldError] = useState<string | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const queryClient = useQueryClient()
   const others = (assignees.data ?? []).filter((a) => a.id !== quote.responsibleUserId)
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
+    if (busy) return
     setFailure(null)
     setFieldError(userId ? null : t.required)
-    if (!userId) return
+    if (!userId) return select.current?.focus()
     setBusy(true)
     try {
       const assigned = await assignQuote(quote.id, quote.version, userId)
       leave()
       onAssigned(assigned)
     } catch (error) {
+      rereadQuoteIfStale(queryClient, error)
       const refused = error instanceof ApiError ? error.fields.userId?.[0] : undefined
-      if (refused) setFieldError(refused)
-      else
+      if (refused) {
+        setFieldError(refused)
+        select.current?.focus()
+      } else
         setFailure(
           error instanceof ApiError && error.status === 409
             ? (error.detail ?? strings.quotes.changed)
@@ -120,7 +125,7 @@ export function AssignQuoteDialog({
           </span>
         </div>
         <div className="actions">
-          <button type="submit" className="button-primary" disabled={busy}>
+          <button type="submit" className="button-primary" aria-disabled={busy ? true : undefined}>
             {t.submit}
           </button>
           <button type="button" className="button-secondary button-tall" onClick={dismiss}>

@@ -1,8 +1,15 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { ApiError } from '../api/client'
-import { getPipeline, getQuote, quoteKeys, sendQuote, type PipelineFilters } from '../api/quotes'
+import {
+  getPipeline,
+  getQuote,
+  quoteKeys,
+  rereadQuoteIfStale,
+  sendQuote,
+  type PipelineFilters,
+} from '../api/quotes'
 import { shownData } from '../api/shownData'
 import type { Pipeline, QuoteDetail, QuoteRow, StatusFilter } from '../api/types'
 import { useMe } from '../auth/AuthProvider'
@@ -108,6 +115,7 @@ function ChainPanel({
 }) {
   const queryClient = useQueryClient()
   const query = useQuery({ queryKey: quoteKeys.detail(id), queryFn: () => getQuote(id) })
+  const title = useRef<HTMLHeadingElement>(null)
   const closeButton = useRef<HTMLButtonElement>(null)
   const [closing, setClosing] = useState(false)
   const assignButton = useRef<HTMLButtonElement>(null)
@@ -143,12 +151,21 @@ function ChainPanel({
     await queryClient.invalidateQueries({ queryKey: quoteKeys.all })
   }
 
+  // The quote may have been read again meanwhile, and the button gone with its old state.
+  const giveFocusTo = (button: RefObject<HTMLButtonElement | null>) =>
+    (button.current ?? title.current)?.focus()
+
   const onSend = async () => {
+    if (busy) return
     setBusy(true)
     setFailure(null)
     try {
-      await refresh(await sendQuote(quote.id, quote.version))
+      const sent = await sendQuote(quote.id, quote.version)
+      // The button goes with the state it was for.
+      title.current?.focus()
+      await refresh(sent)
     } catch (error) {
+      rereadQuoteIfStale(queryClient, error)
       setFailure(
         error instanceof ApiError && error.status === 409
           ? (error.detail ?? t.changed)
@@ -161,7 +178,7 @@ function ChainPanel({
 
   return (
     <>
-      <h2 id="chain-title" className="chain-title">
+      <h2 id="chain-title" ref={title} tabIndex={-1} className="chain-title">
         {t.chainTitle(quote.number)}
       </h2>
       <StaleNotice query={query} what="record" />
@@ -212,7 +229,7 @@ function ChainPanel({
             <button
               type="button"
               className="button-secondary button-tall"
-              disabled={busy}
+              aria-disabled={busy ? true : undefined}
               onClick={() => void onSend()}
             >
               {t.send}
@@ -254,10 +271,12 @@ function ChainPanel({
           quote={quote}
           onClose={() => {
             setClosing(false)
-            closeButton.current?.focus()
+            giveFocusTo(closeButton)
           }}
           onClosed={(closed) => {
             setClosing(false)
+            // The buttons go with the open quote; the message about the job takes the focus itself.
+            title.current?.focus()
             setOpenedJob(closed.job?.number ?? null)
             void refresh(closed)
           }}
@@ -268,11 +287,11 @@ function ChainPanel({
           quote={quote}
           onClose={() => {
             setAssigning(false)
-            assignButton.current?.focus()
+            giveFocusTo(assignButton)
           }}
           onAssigned={(assigned) => {
             setAssigning(false)
-            assignButton.current?.focus()
+            giveFocusTo(assignButton)
             void refresh(assigned)
           }}
         />

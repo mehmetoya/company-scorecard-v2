@@ -67,6 +67,7 @@ function InviteForm({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
+    if (busy) return
     const found = check(values)
     setErrors(found)
     setFailure(null)
@@ -170,7 +171,7 @@ function InviteForm({
         )}
       </div>
       <div className="actions">
-        <button type="submit" className="button-primary" disabled={busy}>
+        <button type="submit" className="button-primary" aria-disabled={busy ? true : undefined}>
           {t.form.submit}
         </button>
         <button type="button" className="button-secondary button-tall" onClick={onCancel}>
@@ -272,7 +273,12 @@ function UserPanel({
   })
   const linkCount = shownData(approvalLinks)?.length ?? 0
 
+  // The list may have been read again meanwhile, and the button gone with the user's old state.
+  const giveFocusTo = (button: RefObject<HTMLButtonElement | null>) =>
+    (button.current ?? heading.current)?.focus()
+
   const run = async (action: () => Promise<void>) => {
+    if (busy) return
     setBusy(true)
     setFailure(null)
     try {
@@ -330,7 +336,7 @@ function UserPanel({
           <button
             type="button"
             className="button-secondary button-tall"
-            disabled={busy}
+            aria-disabled={busy ? true : undefined}
             onClick={() => void reopen()}
           >
             {t.reopen}
@@ -349,7 +355,7 @@ function UserPanel({
               ref={linkButton}
               type="button"
               className="button-secondary button-tall"
-              disabled={busy}
+              aria-disabled={busy ? true : undefined}
               onClick={() => void createLink()}
             >
               {user.status === 'Invited' ? t.renewInvitation : t.passwordLink}
@@ -384,11 +390,11 @@ function UserPanel({
           linkCount={linkCount}
           onClose={() => {
             setDialog(null)
-            roleButton.current?.focus()
+            giveFocusTo(roleButton)
           }}
           onChanged={(changed) => {
             setDialog(null)
-            roleButton.current?.focus()
+            giveFocusTo(roleButton)
             const text = t.roleChanged(changed.displayName, strings.roles[changed.role])
             void onChanged(changed, changed.role === user.role ? null : text)
           }}
@@ -399,7 +405,7 @@ function UserPanel({
           user={user}
           onClose={() => {
             setDialog(null)
-            cancelButton.current?.focus()
+            giveFocusTo(cancelButton)
           }}
           onCancelled={onCancelled}
         />
@@ -410,7 +416,7 @@ function UserPanel({
           linkCount={linkCount}
           onClose={() => {
             setDialog(null)
-            closeButton.current?.focus()
+            giveFocusTo(closeButton)
           }}
           onChanged={(changed) => {
             setDialog(null)

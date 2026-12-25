@@ -140,7 +140,9 @@ export function JobPlanPanel({ id, canWrite }: { id: string; canWrite: boolean }
 
   const close = () => {
     setDialog(null)
-    ;(dialog?.trigger.isConnected ? dialog.trigger : title.current)?.focus()
+    const trigger = dialog?.trigger
+    // The job may have been read again meanwhile: its button can be gone, or disabled.
+    ;(trigger?.isConnected && !trigger.disabled ? trigger : title.current)?.focus()
   }
   const save = async (change: Promise<JobDetail>) => {
     try {

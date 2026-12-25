@@ -1,6 +1,7 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useRef, useState, type FormEvent } from 'react'
 import { ApiError } from '../api/client'
-import { closeQuote } from '../api/quotes'
+import { closeQuote, rereadQuoteIfStale } from '../api/quotes'
 import type { LossReason, QuoteDetail, QuoteOutcome } from '../api/types'
 import {
   allocationErrors,
@@ -35,7 +36,7 @@ export function CloseQuoteDialog({
   // the quote again meanwhile, and that must end in a 409 (spec 0005, R-9).
   const [quote] = useState(opened)
   const firstChoice = useRef<HTMLInputElement>(null)
-  const { dialogProps, dismiss } = useModalDialog(firstChoice, onClose)
+  const { dialogProps, dismiss, leave } = useModalDialog(firstChoice, onClose)
   const [outcome, setOutcome] = useState<QuoteOutcome | null>(null)
   const [reason, setReason] = useState<LossReason | ''>('')
   const [errors, setErrors] = useState<{ outcome?: string; reason?: string }>({})
@@ -44,11 +45,13 @@ export function CloseQuoteDialog({
   const [planErrors, setPlanErrors] = useState<AllocationErrors>({})
   const [failure, setFailure] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const queryClient = useQueryClient()
   const sent = quote.status === 'Sent' || quote.status === 'InRevision'
   const current = quote.revisions.at(-1)
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
+    if (busy) return
     const next: { outcome?: string; reason?: string } = {}
     if (!outcome) next.outcome = t.outcomeRequired
     if (outcome === 'Lost' && !reason) next.reason = t.reasonRequired
@@ -67,8 +70,10 @@ export function CloseQuoteDialog({
         outcome === 'Lost' ? (reason as LossReason) : null,
         plan ? toPlanInput(plan) : undefined,
       )
+      leave()
       onClosed(closed)
     } catch (error) {
+      rereadQuoteIfStale(queryClient, error)
       const refused = error instanceof ApiError ? allocationErrors(error.fields) : {}
       setPlanErrors(refused)
       if (Object.keys(refused).length === 0)
@@ -185,7 +190,7 @@ export function CloseQuoteDialog({
           </div>
         )}
         <div className="actions">
-          <button type="submit" className="button-primary" disabled={busy}>
+          <button type="submit" className="button-primary" aria-disabled={busy ? true : undefined}>
             {t.submit}
           </button>
           <button type="button" className="button-secondary button-tall" onClick={dismiss}>
