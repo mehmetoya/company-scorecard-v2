@@ -63,7 +63,8 @@ gösterir, görebildiği ama henüz yapılmamış bölüm karneye yönlendirir.
   teklifin tek işi `(tenant_id, quote_id)` benzersiz indeksiyle korunur; kaybeden 409 `job_exists` alır.
 - **Süresiz planın uzaması:** arka plan işi yoktur. İşin ayrıntısı okunurken `IOpenEndedPlans.ExtendAsync` kiracının
   ufku eksik işlerini kendi DbContext'inde uzatır (`Job.PlannedThrough` son planlanan aydır) ve sürüm denetimiyle
-  kaydeder; yarışı kaybeden yeniden okur, çift satır oluşmaz. İş listesi uzatmaz. Planların toplamını okuyan her
+  kaydeder; yarışı kaybeden yeniden okur, çift satır oluşmaz. Beş deneme de kaybedilirse okuma eldeki planla
+  yanıt verir ve `OpenEndedPlansShort` uyarısı (EventId 5000; kurum kimliği, kalan iş sayısı) loglanır. İş listesi uzatmaz. Planların toplamını okuyan her
   yeni sorgu önce bunu çağırır.
 - **Karne okuması (tahsilat):** `ScorecardReadModel` tahsil edilen ve bekleyen satırları tek sorguda okur; araya giren
   tahsilat aynı satırı hem gerçekleşmiş hem gecikmiş saydırmaz. `OpenRevenueLines` AKTİF işlerin bütün aylardaki

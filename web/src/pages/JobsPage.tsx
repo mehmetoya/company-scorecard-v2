@@ -105,7 +105,7 @@ export function JobsPage() {
     placeholderData: (previous) => previous,
   })
   const filtered = filters.status !== 'all' || filters.search !== ''
-  const none = query.isSuccess && query.data.items.length === 0 && !filtered
+  const none = query.data && query.data.items.length === 0 && !filtered
 
   let body
   if (query.isPending) {
@@ -114,7 +114,8 @@ export function JobsPage() {
         {t.loading}
       </p>
     )
-  } else if (query.isError) {
+    // A failed refetch keeps the list it had, and with it the open plan and its dialog.
+  } else if (!query.data) {
     body =
       query.error instanceof SessionExpiredError ? null : (
         <Failed
@@ -195,9 +196,9 @@ export function JobsPage() {
       <JobsTabs />
       <div className="page-head">
         <h1 className="page-title">
-          {query.isSuccess && !none ? t.headSummary(query.data.summary.activeCount) : t.headTitle}
+          {query.data && !none ? t.headSummary(query.data.summary.activeCount) : t.headTitle}
         </h1>
-        {query.isSuccess && !none && <p className="small muted">{t.headNote}</p>}
+        {query.data && !none && <p className="small muted">{t.headNote}</p>}
       </div>
       {body}
     </AppShell>

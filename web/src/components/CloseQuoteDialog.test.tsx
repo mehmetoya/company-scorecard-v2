@@ -1,4 +1,5 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { onlineManager } from '@tanstack/react-query'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import { HttpResponse, http } from 'msw'
 import { backend } from '../test/handlers'
 import { renderApp, signedInAs } from '../test/renderApp'
@@ -245,4 +246,56 @@ test('spec 0005 R-4/S-4: open-ended says the amount is each month’s; the serve
     )
   })
   expect(screen.getByRole('dialog')).toBeInTheDocument()
+})
+
+test('spec 0005 AC-9: a quote read again while the dialog is open is not won at an amount nobody chose', async () => {
+  const { dialog, user } = await openDialog('q-1', 'TKF-2026-001')
+  await user.click(dialog.getByRole('radio', { name: /Kazanıldı/ }))
+  const quote = backend.quotes[0]
+  const last = quote?.revisions.at(-1)
+  if (!quote || !last) throw new Error('no quote')
+  quote.version = 2
+  quote.title = 'Değişen teklif'
+  last.amount = '1000.00'
+
+  act(() => onlineManager.setOnline(false))
+  act(() => onlineManager.setOnline(true))
+  await screen.findByText(/^Değişen teklif · /)
+  expect(previewRows(dialog)).toEqual(['Aralık 2026₺395.000,00', 'Toplam₺395.000,00'])
+  await user.click(dialog.getByRole('button', { name: 'Sonuçlandır' }))
+
+  expect(
+    await dialog.findByText('Teklif bu arada değişti; sayfayı yenileyip tekrar deneyin.'),
+  ).toBeInTheDocument()
+  expect(backend.calls).toContain('close {"version":1,"outcome":"Won","lossReason":null}')
+  expect(quote.status).toBe('InRevision')
+})
+
+test('spec 0005 AC-3/S-4: a changed allocation drops the errors of the one before', async () => {
+  server.use(
+    http.post('*/api/quotes/:id/close', () =>
+      HttpResponse.json(
+        { status: 400, errors: { firstMonth: ['İlk ay en çok 12 ay ileride olabilir.'] } },
+        { status: 400 },
+      ),
+    ),
+  )
+  const { dialog, user } = await openDialog('q-1', 'TKF-2026-001')
+  await user.click(dialog.getByRole('radio', { name: /Kazanıldı/ }))
+  const allocation = dialog.getByLabelText('Gelir planı dağıtımı')
+  await user.selectOptions(allocation, 'Aylık süresiz')
+  await user.click(dialog.getByRole('button', { name: 'Sonuçlandır' }))
+  await waitFor(() => {
+    expect(dialog.getByLabelText('İlk ay')).toHaveAttribute('aria-invalid', 'true')
+  })
+
+  await user.selectOptions(allocation, 'Eşit taksit')
+  expect(dialog.getByLabelText('İlk ay')).not.toHaveAttribute('aria-invalid')
+  expect(dialog.queryByText('İlk ay en çok 12 ay ileride olabilir.')).not.toBeInTheDocument()
+
+  await user.click(dialog.getByRole('button', { name: 'Sonuçlandır' }))
+  const count = dialog.getByLabelText('Taksit sayısı')
+  expect(count).toHaveAttribute('aria-invalid', 'true')
+  await user.type(count, '3')
+  expect(count).not.toHaveAttribute('aria-invalid')
 })

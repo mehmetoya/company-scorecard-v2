@@ -1,4 +1,5 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { onlineManager } from '@tanstack/react-query'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import { HttpResponse, http } from 'msw'
 import { TRACE_ID, backend, overdueJobs } from '../test/handlers'
 import { renderApp, signedInAs } from '../test/renderApp'
@@ -251,6 +252,73 @@ test('AC-9: a job changed meanwhile is not cancelled; the dialog says why', asyn
     await screen.findByText('İş bu arada değişti; sayfayı yenileyip tekrar deneyin.'),
   ).toBeInTheDocument()
   expect(backend.jobs[0]?.status).toBe('Active')
+})
+
+// Review round 1, M-1: what the owner confirms is the job the dialog opened with.
+test.each([
+  ['cancel', 'j-4', 'İŞ-004 — gelir planı', 'İptal et', 'İşi iptal et', '{"version":1}'],
+  ['complete', 'j-2', 'İŞ-002 — gelir planı', 'İşi tamamla', 'Tamamla', '{"version":1}'],
+  [
+    'end',
+    'j-3',
+    'İŞ-003 — gelir planı',
+    'Süresiz işi bitir',
+    'İşi bitir',
+    '{"version":1,"lastMonth":"2026-12"}',
+  ],
+])(
+  'AC-9: a job read again while the %s dialog is open is refused with the version it opened with',
+  async (call, id, panelTitle, trigger, confirm, body) => {
+    signedInAs('Owner')
+    const job = backend.jobs.find((j) => j.id === id)
+    if (!job) throw new Error('no job')
+    if (call === 'complete')
+      job.lines.forEach((line) => {
+        line.status = 'Collected'
+      })
+    const { panel, user } = await openJob(id, panelTitle)
+    await user.click(panel.getByRole('button', { name: trigger }))
+    job.version = 2
+    job.title = 'Değişen iş'
+
+    act(() => onlineManager.setOnline(false))
+    act(() => onlineManager.setOnline(true))
+    await panel.findByText(/^Değişen iş · /)
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: confirm }))
+
+    expect(
+      await screen.findByText('İş bu arada değişti; sayfayı yenileyip tekrar deneyin.'),
+    ).toBeInTheDocument()
+    expect(backend.calls.filter((c) => c.startsWith(`${call} `))).toEqual([`${call} ${body}`])
+    expect(job.status).toBe('Active')
+  },
+)
+
+test('AC-10: when the refetches after a reconnect fail, the open dialog keeps the chosen month', async () => {
+  signedInAs('Owner')
+  const { panel, user } = await openJob('j-3', 'İŞ-003 — gelir planı')
+  await user.click(panel.getByRole('button', { name: 'Süresiz işi bitir' }))
+  await user.selectOptions(screen.getByLabelText('Son ay'), 'Mart 2027')
+  const refused: string[] = []
+  const refuse = ({ request }: { request: Request }) => {
+    refused.push(new URL(request.url).pathname)
+    return HttpResponse.json({ status: 503 }, { status: 503 })
+  }
+  server.use(http.get('*/api/jobs', refuse), http.get('*/api/jobs/:id', refuse))
+
+  act(() => onlineManager.setOnline(false))
+  act(() => onlineManager.setOnline(true))
+  await waitFor(() => {
+    expect(refused.sort()).toEqual(['/api/jobs', '/api/jobs/j-3'])
+  })
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  expect(screen.getByLabelText('Son ay')).toHaveDisplayValue('Mart 2027')
+  await user.click(screen.getByRole('button', { name: 'İşi bitir' }))
+  await waitFor(() => {
+    expect(backend.calls).toContain('end {"version":1,"lastMonth":"2027-03"}')
+  })
 })
 
 // Spec 0006: collecting in the job's plan.
