@@ -1001,10 +1001,6 @@ body {
   background: #f1f5f9;
   color: #475569;
 }
-.status-waiting {
-  background: #fef3c7;
-  color: #92400e;
-}
 .button-secondary:disabled {
   background: #f1f5f9;
   color: var(--ink-3);
