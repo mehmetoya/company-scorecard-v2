@@ -293,3 +293,30 @@ test.each([
     expect(job.status).toBe('Active')
   },
 )
+
+test('AC-10: when the refetches after a reconnect fail, the open dialog keeps the chosen month', async () => {
+  signedInAs('Owner')
+  const { panel, user } = await openJob('j-3', 'İŞ-003 — gelir planı')
+  await user.click(panel.getByRole('button', { name: 'Süresiz işi bitir' }))
+  await user.selectOptions(screen.getByLabelText('Son ay'), 'Mart 2027')
+  const refused: string[] = []
+  const refuse = ({ request }: { request: Request }) => {
+    refused.push(new URL(request.url).pathname)
+    return HttpResponse.json({ status: 503 }, { status: 503 })
+  }
+  server.use(http.get('*/api/jobs', refuse), http.get('*/api/jobs/:id', refuse))
+
+  act(() => onlineManager.setOnline(false))
+  act(() => onlineManager.setOnline(true))
+  await waitFor(() => {
+    expect(refused.sort()).toEqual(['/api/jobs', '/api/jobs/j-3'])
+  })
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  expect(screen.getByLabelText('Son ay')).toHaveDisplayValue('Mart 2027')
+  await user.click(screen.getByRole('button', { name: 'İşi bitir' }))
+  await waitFor(() => {
+    expect(backend.calls).toContain('end {"version":1,"lastMonth":"2027-03"}')
+  })
+})

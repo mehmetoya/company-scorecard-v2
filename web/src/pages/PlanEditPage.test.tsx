@@ -201,3 +201,30 @@ test('AC-9: after a reconnect brought a newer job, the open form still saves wit
   expect(row(1).getByLabelText('Tutar (₺)')).toHaveValue('33.333,32')
   expect(job.lines[0]?.amount).toBe('100000.00')
 })
+
+test('AC-10: when the refetch after a reconnect fails, the open form and what was typed stay', async () => {
+  const { user } = await openPlan('j-4', 'İŞ-004 · planı düzenle')
+  await retype(user, 1, '33.333,32')
+  await retype(user, 3, '33.333,35')
+  let refused = 0
+  server.use(
+    http.get('*/api/jobs/:id', () => {
+      refused += 1
+      return HttpResponse.json({ status: 503 }, { status: 503 })
+    }),
+  )
+
+  act(() => onlineManager.setOnline(false))
+  act(() => onlineManager.setOnline(true))
+  await waitFor(() => {
+    expect(refused).toBe(1)
+  })
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  expect(row(1).getByLabelText('Tutar (₺)')).toHaveValue('33.333,32')
+  await user.click(screen.getByRole('button', { name: 'Planı kaydet' }))
+  await waitFor(() => {
+    expect(backend.jobs[0]?.lines[0]?.amount).toBe('33333.32')
+  })
+})

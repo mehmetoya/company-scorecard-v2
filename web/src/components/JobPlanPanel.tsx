@@ -82,7 +82,8 @@ export function JobPlanPanel({ id, canWrite }: { id: string; canWrite: boolean }
         {t.planLoading}
       </p>
     )
-  if (query.isError)
+  // A failed refetch keeps the plan it had: an open dialog and the month chosen in it stay.
+  if (!query.data)
     return (
       <p id="plan-title" role="alert" className="panel-text">
         {t.planFailed}
