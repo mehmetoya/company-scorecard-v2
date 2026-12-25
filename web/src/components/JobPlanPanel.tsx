@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { Link } from 'react-router'
-import { storeJob, undoCollection } from '../api/collections'
+import { rereadIfStale, storeJob, undoCollection } from '../api/collections'
 import { cancelJob, completeJob, endJob, getJob, jobKeys } from '../api/jobs'
 import type { JobDetail, JobLine, JobStatus } from '../api/types'
 import { useMe } from '../auth/AuthProvider'
@@ -131,10 +131,15 @@ export function JobPlanPanel({ id, canWrite }: { id: string; canWrite: boolean }
 
   const close = () => {
     setDialog(null)
-    dialog?.trigger.focus()
+    ;(dialog?.trigger.isConnected ? dialog.trigger : title.current)?.focus()
   }
   const save = async (change: Promise<JobDetail>) => {
-    storeJob(queryClient, await change)
+    try {
+      storeJob(queryClient, await change)
+    } catch (error) {
+      rereadIfStale(queryClient, error)
+      throw error
+    }
   }
   // The button that opened the dialog may be gone after the change, so the panel's title takes focus.
   const done = () => {
@@ -217,10 +222,10 @@ export function JobPlanPanel({ id, canWrite }: { id: string; canWrite: boolean }
       {dialog?.which === 'collect' && dialog.line && (
         <CollectDialog
           line={{
-            jobId: job.id,
-            jobNumber: job.number,
-            jobTitle: job.title,
-            jobVersion: job.version,
+            jobId: dialog.job.id,
+            jobNumber: dialog.job.number,
+            jobTitle: dialog.job.title,
+            jobVersion: dialog.job.version,
             lineId: dialog.line.id,
             period: dialog.line.period,
             amount: dialog.line.amount,
@@ -240,7 +245,10 @@ export function JobPlanPanel({ id, canWrite }: { id: string; canWrite: boolean }
           submitLabel={c.undoSubmit}
           dismissLabel={c.dismiss}
           failed={c.undoFailed}
-          onConfirm={() => save(undoCollection(job.id, dialog.line?.id ?? '', job.version))}
+          missing={c.lineMissing}
+          onConfirm={() =>
+            save(undoCollection(dialog.job.id, dialog.line?.id ?? '', dialog.job.version))
+          }
           onDone={done}
           onClose={close}
         />

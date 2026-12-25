@@ -1,4 +1,5 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { onlineManager } from '@tanstack/react-query'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { HttpResponse, http } from 'msw'
 import { backend, overdueJobs } from '../test/handlers'
 import { renderApp, signedInAs } from '../test/renderApp'
@@ -159,4 +160,37 @@ test('AC-6: a job changed meanwhile is not collected; the dialog says why', asyn
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
   expect(collectCalls().at(-1)).toContain('"version":2')
+})
+
+test('AC-6: lines read again behind the dialog do not slip a newer version in', async () => {
+  const { user } = await openDialog()
+  const job = backend.jobs.find((j) => j.id === 'j-5')
+  if (!job) throw new Error('no job')
+  job.version = 2
+  job.customerTitle = 'Değişen müşteri'
+
+  act(() => onlineManager.setOnline(false))
+  act(() => onlineManager.setOnline(true))
+  await screen.findByText('Değişen müşteri')
+  await user.click(save())
+
+  expect(
+    await screen.findByText('İş bu arada değişti; sayfayı yenileyip tekrar deneyin.'),
+  ).toBeInTheDocument()
+  expect(collectCalls()).toEqual([expect.stringContaining('"version":1')])
+})
+
+test('AC-1: collecting a line that is gone says so, not to try later', async () => {
+  const { user } = await openDialog()
+  server.use(
+    http.post('*/api/jobs/:id/lines/:lineId/collect', () =>
+      HttpResponse.json({ status: 404, code: 'not_found' }, { status: 404 }),
+    ),
+  )
+
+  await user.click(save())
+
+  expect(
+    await screen.findByText('Satır bulunamadı; bu arada silinmiş olabilir.'),
+  ).toBeInTheDocument()
 })

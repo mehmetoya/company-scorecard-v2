@@ -392,3 +392,60 @@ test('0006 AC-5, AC-7: Sales, and anyone on a closed job, cannot collect or undo
   expect(owner.panel.getByText('01.12.2026 · —')).toBeInTheDocument()
   expect(owner.panel.queryByRole('button')).not.toBeInTheDocument()
 })
+
+/** Reads everything again, as TanStack Query does when the network comes back. */
+const reconnect = () => {
+  act(() => onlineManager.setOnline(false))
+  act(() => onlineManager.setOnline(true))
+}
+
+test.each([
+  ['collect', 'Tahsil edildi: Kasım 2026, ₺10.000,00', 'Kaydet', '"version":1'],
+  ['undo', 'Geri al: Kasım 2026, ₺10.000,00', 'Tahsilatı geri al', '{"version":1}'],
+])(
+  '0006 AC-6: a job read again while the %s dialog is open is refused with the version it opened with',
+  async (call, trigger, confirm, body) => {
+    signedInAs('Finance')
+    backend.jobs = overdueJobs()
+    const job = backend.jobs.find((j) => j.id === 'j-5')
+    if (!job?.lines[0]) throw new Error('no job')
+    if (call === 'undo')
+      Object.assign(job.lines[0], { status: 'Collected', collectedOn: '2026-12-01' })
+    const before = job.lines[0].status
+    const { panel, user } = await openJob('j-5', 'İŞ-005 — gelir planı')
+    await user.click(panel.getByRole('button', { name: trigger }))
+    job.version = 2
+    job.title = 'Değişen iş'
+
+    reconnect()
+    await panel.findByText(/^Değişen iş · /)
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: confirm }))
+
+    expect(
+      await screen.findByText('İş bu arada değişti; sayfayı yenileyip tekrar deneyin.'),
+    ).toBeInTheDocument()
+    expect(backend.calls.filter((c) => c.startsWith(`${call} `))).toEqual([
+      expect.stringContaining(body),
+    ])
+    expect(job.lines[0].status).toBe(before)
+  },
+)
+
+test('0006 AC-5: undoing a line that is gone says so, not to try later', async () => {
+  signedInAs('Finance')
+  backend.jobs = overdueJobs()
+  const line = backend.jobs.find((j) => j.id === 'j-5')?.lines[0]
+  if (line) Object.assign(line, { status: 'Collected', collectedOn: '2026-12-01' })
+  server.use(
+    http.post('*/api/jobs/:id/lines/:lineId/undo-collection', () =>
+      HttpResponse.json({ status: 404, code: 'not_found', traceId: TRACE_ID }, { status: 404 }),
+    ),
+  )
+  const { panel, user } = await openJob('j-5', 'İŞ-005 — gelir planı')
+  await user.click(panel.getByRole('button', { name: 'Geri al: Kasım 2026, ₺10.000,00' }))
+  await user.click(screen.getByRole('button', { name: 'Tahsilatı geri al' }))
+
+  expect(
+    await screen.findByText('Satır bulunamadı; bu arada silinmiş olabilir.'),
+  ).toBeInTheDocument()
+})

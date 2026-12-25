@@ -572,6 +572,7 @@ export const strings = {
     dismiss: 'Vazgeç',
     summary: (count: number) => `Tahsilat kaydedilmedi: ${count} alan düzeltilmeli.`,
     failed: 'Tahsilat kaydedilemedi. Biraz sonra tekrar deneyin.',
+    lineMissing: 'Satır bulunamadı; bu arada silinmiş olabilir.',
     dateRequired: 'Tahsil tarihi girin.',
     dateInFuture: 'Tahsil tarihi bugünden sonra olamaz.',
     amountAboveLine: (amount: string) => `Tutar satırdan büyük olamaz; en çok ${amount}.`,
