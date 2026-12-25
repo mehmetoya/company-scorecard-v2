@@ -33,8 +33,6 @@ fix-2 lands here with `Deferred by: auto`). Nothing lands here without that deci
   — Recommendation: spec 0002'de her refresh'te eskiyi iptal et, yeni cookie yaz; yeniden kullanım tespitiyle birlikte — Deferred by: Mehmet Oya, 2026-12-20, 0002 olmadan production yok
 - **B-9** — Logout isteği başarısız olursa sayfa yenilenince eski oturum geri gelir — Source: spec 0001, review round 1 (web/src/api/client.ts:108) — Severity: Low
   — Recommendation: başarısız çıkışı bildir/yeniden dene ya da açılışta otomatik refresh'i atla; spec 0002 — Deferred by: Mehmet Oya, 2026-12-20, nadir yol, dev-only sürüm
-- **B-10** — Karne `DaysOverdue` sabit 0, gecikme kuralı `Period < month` geçici — Source: spec 0001, review round 1 (src/Scorecard.Application/Scorecard/GetScorecard.cs:81) — Severity: Info
-  — Recommendation: tahsilat/gelir satırı spec'i gerçek vade tarihiyle değiştirsin — Deferred by: Mehmet Oya, 2026-12-20, bu dilimde veri yok
 - **B-11** — API'ye hiç ulaşılamazsa (proxy 502, boş gövde) S-6 hata ekranında destek kodu boş kalıyor — Source: spec 0001, VERIFY round 1 (web/src/pages/ScorecardPage.tsx) — Severity: Low
   — Recommendation: traceId yoksa "kodsuz" metni göster ya da istemci korelasyon kimliği üret — Deferred by: Mehmet Oya, 2026-12-20, yalnız dev'de görülüyor
 - **B-12** — `TenantQueryFilterTests::OtherTenantEntity_IsNotFound` filtre yokken de geçiyor; DevSeed idempotency guard'ı aynı filtreden okuyor — Source: spec 0001, VERIFY round 1 (tests/Scorecard.Api.IntegrationTests/TenantQueryFilterTests.cs) — Severity: Low — **Closed:** spec 0003 (`TenantQueryFilterTests`, `ArchitectureTests::EveryTenantOwnedEntity_HasQueryFilter`; süzgeç kapatılınca 9 test kırmızı)

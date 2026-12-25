@@ -103,6 +103,23 @@ aktivite, pazarlama yok) ve muhasebe programı değildir (fatura, KDV, resmi def
 - Açılış, plan düzenleme, bitirme, tamamlama ve iptal EventLog'a önce/sonra ve kimin yaptığıyla yazılır
   (BR-10). Süresiz planın kendiliğinden uzaması olay yazmaz.
 
+### Tahsilat kuralları (spec 0006)
+
+- **Tahsil etme:** Sahip ve Finans, AKTİF işin BEKLİYOR satırını tahsil tarihi (kurum saat diliminde bugün ya da
+  öncesi), tutar (0'dan büyük, en çok satırın tutarı) ve isteğe bağlı notla (en çok 500) işaretler. Planlanan
+  ayından önce gelen para da işaretlenebilir.
+- **Bölünme (BR-13):** tutar satırdan küçükse satır tahsil edilen tutarı taşır; kalan, aynı ayda ona bağlı yeni bir
+  BEKLİYOR satırıdır. İşin toplamı değişmez.
+- **Gerçekleşme (BR-6):** tahsil tarihinin ayına yazılır, satırın planlandığı aya değil. İptal edilen işin tahsil
+  edilmiş parası gerçekleşmede kalır.
+- **Gecikme (BR-5):** AKTİF işin BEKLİYOR satırı, planlandığı ay kurum saat diliminde bitince GECİKTİ görünür;
+  gecikme günü, ayın son gününden bugüne geçen gündür (30 Kasım'da 0, 1 Aralık'ta 1).
+- **Geri alma (BR-14):** AKTİF işin tahsil edilmiş satırı, geçmiş ayda da olsa yeniden BEKLİYOR olur; tarih, kişi ve
+  not silinir. Bölünmüş satırlar birleştirilmez. Kapalı işte tahsilat ve geri alma yoktur.
+- **Tahsilat görünümü:** Geciken, Bu ay ve Gelecek yalnız AKTİF işlerin bekleyen satırlarıdır; Tahsil edilen bütün
+  işlerindir. Bir satır tek süzgeçte görünür. Satış okur, Görüntüleyici görmez.
+- Tahsilat ve geri alma EventLog'a tutar, tarih ve kişiyle yazılır; not yazılmaz (kayıt silinemez).
+
 ## Key domain invariants
 
 - Bir kiracının verisi başka bir kiracıya hiçbir yoldan (sorgu, önbellek, public uç, içe aktarım) görünmez.
