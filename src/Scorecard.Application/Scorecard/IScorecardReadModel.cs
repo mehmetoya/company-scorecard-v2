@@ -9,8 +9,8 @@ public sealed record ExpenseInPeriod(Period Period, string Category, Money Amoun
 public sealed record OpenRevenueLine(string JobTitle, Period Period, Money Amount);
 
 /// <summary>
-/// The chain's sources for one tenant and period range. Spec 0001 ships no quotes, jobs, revenue lines,
-/// expenses or targets yet, so every collection is empty; the specs that add them fill these in.
+/// The chain's sources for one tenant and period range. Targets are the month targets of spec 0007;
+/// a source whose spec has not shipped yet is empty, and the spec that adds it fills it in.
 /// </summary>
 public sealed record ScorecardSources(
     IReadOnlyList<AmountInPeriod> Targets,
