@@ -7,6 +7,7 @@ using Scorecard.Application.Common;
 using Scorecard.Application.Customers;
 using Scorecard.Application.Identity;
 using Scorecard.Application.Jobs;
+using Scorecard.Application.PublicQuotes;
 using Scorecard.Application.Quotes;
 using Scorecard.Application.Scorecard;
 using Scorecard.Infrastructure.Identity;
@@ -54,6 +55,11 @@ public static class DependencyInjection
         services.AddScoped<IJobStore, JobStore>();
         services.AddScoped<IOpenEndedPlans, OpenEndedPlans>();
         services.AddScoped<IWonQuoteJobs, WonQuoteJobs>();
+
+        // Spec 0009: customer links.
+        services.AddScoped<LinkTenant>();
+        services.AddScoped<PublicLinkLookup>();
+        services.AddScoped<IPublicQuoteStore, PublicQuoteStore>();
         return services;
     }
 }

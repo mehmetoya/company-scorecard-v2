@@ -43,8 +43,16 @@ public sealed class ScorecardDbContext(DbContextOptions<ScorecardDbContext> opti
 
     public DbSet<JobSequence> JobSequences => Set<JobSequence>();
 
+    public DbSet<QuoteApprovalLink> QuoteApprovalLinks => Set<QuoteApprovalLink>();
+
+    /// <summary>Append-only (BR-10), refused by a trigger like the event log.</summary>
+    public DbSet<QuoteApproval> QuoteApprovals => Set<QuoteApproval>();
+
     /// <summary>Append-only (BR-10): the migration's trigger refuses UPDATE, DELETE and TRUNCATE.</summary>
     public DbSet<EventLogEntry> EventLog => Set<EventLogEntry>();
+
+    /// <summary>The longest text form of an IPv6 address, with a zone index.</summary>
+    private const int IpAddressMaxLength = 64;
 
     private static readonly Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<Money, decimal> MoneyConverter =
         new(m => m.Amount, d => new Money(d));
@@ -120,6 +128,7 @@ public sealed class ScorecardDbContext(DbContextOptions<ScorecardDbContext> opti
             e.Navigation(q => q.Revisions).HasField("revisions").UsePropertyAccessMode(PropertyAccessMode.Field);
             e.Ignore(q => q.Current);
             e.Ignore(q => q.IsOpen);
+            e.Ignore(q => q.LastSent);
 
             // BR-11: a number is given once per organization; plan 0003 R-9: the pipeline's filters.
             e.HasIndex(q => new { q.TenantId, q.Number }).IsUnique();
@@ -159,6 +168,7 @@ public sealed class ScorecardDbContext(DbContextOptions<ScorecardDbContext> opti
             // Unbounded: a plan of 60 lines is logged whole (plan 0005, R-10).
             e.Property(x => x.Before);
             e.Property(x => x.After);
+            e.Property(x => x.IpAddress).HasMaxLength(IpAddressMaxLength);
             e.HasIndex(x => new { x.TenantId, x.EntityId });
         });
 
@@ -206,6 +216,30 @@ public sealed class ScorecardDbContext(DbContextOptions<ScorecardDbContext> opti
         });
 
         builder.Entity<JobSequence>(e => e.HasKey(s => s.TenantId));
+
+        // Spec 0009: customer links and approvals.
+        builder.Entity<QuoteApprovalLink>(e =>
+        {
+            e.HasKey(l => l.Id);
+            e.Property(l => l.KeyHash).HasMaxLength(64).IsRequired();
+            e.Property(l => l.Version).IsRowVersion();
+            e.HasOne<Quote>().WithMany().HasForeignKey(l => l.QuoteId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(l => l.KeyHash).IsUnique();
+
+            // R-1: a new link ends the old one, also when two are made at once.
+            e.HasIndex(l => new { l.TenantId, l.QuoteId }).IsUnique().HasFilter("revoked_at IS NULL");
+        });
+
+        builder.Entity<QuoteApproval>(e =>
+        {
+            e.HasKey(a => a.Id);
+            e.Property(a => a.Amount).HasConversion(MoneyConverter).HasPrecision(18, 2);
+            e.Property(a => a.ApproverName).HasMaxLength(QuoteApproval.NameMaxLength).IsRequired();
+            e.Property(a => a.IpAddress).HasMaxLength(IpAddressMaxLength).IsRequired();
+            e.HasOne<Quote>().WithMany().HasForeignKey(a => a.QuoteId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<QuoteApprovalLink>().WithMany().HasForeignKey(a => a.LinkId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(a => new { a.TenantId, a.QuoteId }).IsUnique().HasDatabaseName(PublicQuoteStore.OneApprovalPerQuoteIndex);
+        });
 
         foreach (var entityType in builder.Model.GetEntityTypes().Where(t => typeof(ITenantOwned).IsAssignableFrom(t.ClrType)))
         {

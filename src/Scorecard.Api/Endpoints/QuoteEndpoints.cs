@@ -68,6 +68,15 @@ internal static class QuoteEndpoints
                 (await mediator.Send(new CloseQuoteCommand(id, body.Version, body.Outcome, body.LossReason, body.Plan), ct)).ToHttp())
             .WithTenancy(Tenancy.TenantIdRoute);
 
+        // Spec 0009: the customer's approval link. The key is in this one answer only.
+        quotes.MapPost("/{id}/approval-link", async (Guid id, IMediator mediator, CancellationToken ct) =>
+                (await mediator.Send(new CreateApprovalLinkCommand(id), ct)).ToHttp(created => Results.Json(created, statusCode: StatusCodes.Status201Created)))
+            .WithTenancy(Tenancy.TenantIdRoute);
+
+        quotes.MapPost("/{id}/approval-link/revoke", async (Guid id, IMediator mediator, CancellationToken ct) =>
+                (await mediator.Send(new RevokeApprovalLinkCommand(id), ct)).ToHttp())
+            .WithTenancy(Tenancy.TenantIdRoute);
+
         quotes.MapPost("/{id}/assign", async (Guid id, AssignBody body, IMediator mediator, CancellationToken ct) =>
                 (await mediator.Send(new AssignQuoteCommand(id, body.Version, body.UserId), ct)).ToHttp())
             .WithTenancy(Tenancy.TenantIdRoute);

@@ -7,29 +7,31 @@ using Scorecard.Application.Common;
 using Scorecard.Domain.Common;
 using Scorecard.Infrastructure.Identity;
 using Scorecard.Infrastructure.Persistence;
+using Scorecard.PublicQuotes;
 using static ArchUnitNET.Fluent.ArchRuleDefinition;
 using ArchModel = ArchUnitNET.Domain.Architecture;
 using Assembly = System.Reflection.Assembly;
 
 namespace Scorecard.Architecture.Tests;
 
-/// <summary>docs/architecture.md, "Forbidden dependencies". Rule 3 arrives with the PublicQuotes project.</summary>
+/// <summary>docs/architecture.md, "Forbidden dependencies".</summary>
 public sealed class ArchitectureTests
 {
     private static readonly Assembly DomainAssembly = typeof(Money).Assembly;
     private static readonly Assembly ApplicationAssembly = typeof(ITenantContext).Assembly;
     private static readonly Assembly InfrastructureAssembly = typeof(ScorecardDbContext).Assembly;
     private static readonly Assembly ApiAssembly = typeof(Program).Assembly;
+    private static readonly Assembly PublicQuotesAssembly = typeof(PublicQuotesModule).Assembly;
 
     private static readonly ArchModel Model = new ArchLoader()
-        .LoadAssemblies(DomainAssembly, ApplicationAssembly, InfrastructureAssembly, ApiAssembly)
+        .LoadAssemblies(DomainAssembly, ApplicationAssembly, InfrastructureAssembly, ApiAssembly, PublicQuotesAssembly)
         .Build();
 
     /// <summary>
-    /// Rule 4's named allow-list for IgnoreQueryFilters / FromSqlRaw / ExecuteSqlRaw. Empty in spec 0001;
-    /// the public-token lookup (spec for public quote approval) is its only planned entry.
+    /// Rule 4's named allow-list for IgnoreQueryFilters / FromSqlRaw / ExecuteSqlRaw. Its one entry is the
+    /// public-token lookup (ADR 0002, spec 0009): the tenant is not known before the key is found.
     /// </summary>
-    private static readonly string[] QueryFilterBypassAllowList = [];
+    private static readonly string[] QueryFilterBypassAllowList = ["Scorecard.Infrastructure.Persistence.PublicLinkLookup"];
 
     private static readonly string[] BypassMethods = ["IgnoreQueryFilters", "FromSqlRaw", "FromSqlInterpolated", "FromSql", "ExecuteSqlRaw", "ExecuteSqlRawAsync", "SqlQueryRaw"];
 
@@ -39,7 +41,8 @@ public sealed class ArchitectureTests
         Types().That().ResideInAssembly(DomainAssembly)
             .Should().NotDependOnAny(Types().That().ResideInAssembly(ApplicationAssembly)
                 .Or().ResideInAssembly(InfrastructureAssembly)
-                .Or().ResideInAssembly(ApiAssembly))
+                .Or().ResideInAssembly(ApiAssembly)
+                .Or().ResideInAssembly(PublicQuotesAssembly))
             .Check(Model);
     }
 
@@ -67,6 +70,37 @@ public sealed class ArchitectureTests
         var projects = ApplicationAssembly.GetReferencedAssemblies().Select(a => a.Name!).Where(n => n.StartsWith("Scorecard.", StringComparison.Ordinal));
         Assert.Equal(["Scorecard.Domain"], projects);
         Assert.DoesNotContain(ApplicationAssembly.GetReferencedAssemblies(), a => a.Name!.StartsWith("Microsoft.EntityFrameworkCore", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void PublicQuotes_UsesOnlyItsTwoMessages_AndNoIdentityTypes()
+    {
+        // Rule 3 (spec 0009, AC-9): the internet-facing module cannot reach users, tokens, the database
+        // or any internal use case.
+        var projects = PublicQuotesAssembly.GetReferencedAssemblies().Select(a => a.Name!).Where(n => n.StartsWith("Scorecard.", StringComparison.Ordinal)).Order(StringComparer.Ordinal);
+        Assert.Equal(["Scorecard.Application", "Scorecard.Domain"], projects);
+        Assert.DoesNotContain(PublicQuotesAssembly.GetReferencedAssemblies(), a => a.Name!.StartsWith("Microsoft.AspNetCore.Authentication", StringComparison.Ordinal)
+            || a.Name!.StartsWith("Microsoft.AspNetCore.Identity", StringComparison.Ordinal)
+            || a.Name!.StartsWith("Microsoft.EntityFrameworkCore", StringComparison.Ordinal));
+
+        var used = Model.Types
+            .Where(t => t.Namespace.FullName.StartsWith("Scorecard.PublicQuotes", StringComparison.Ordinal))
+            .SelectMany(t => t.Dependencies)
+            .Select(d => d.Target.FullName)
+            .Where(n => n.StartsWith("Scorecard.Application.", StringComparison.Ordinal))
+            .Select(n => n.Split('`')[0])
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+        Assert.All(used, n => Assert.True(
+            n.StartsWith("Scorecard.Application.PublicQuotes.", StringComparison.Ordinal) || n is "Scorecard.Application.Common.Result" or "Scorecard.Application.Common.AppError" or "Scorecard.Application.Common.ErrorKind",
+            $"The public module uses {n}."));
+
+        var messages = ApplicationAssembly.GetTypes()
+            .Where(t => !t.IsAbstract && t.GetInterfaces().Any(i => i.FullName == "Mediator.IMessage"))
+            .Select(t => t.FullName!)
+            .Where(used.Contains)
+            .Order(StringComparer.Ordinal);
+        Assert.Equal(["Scorecard.Application.PublicQuotes.ApprovePublicQuoteCommand", "Scorecard.Application.PublicQuotes.OpenPublicQuoteQuery"], messages);
     }
 
     [Fact]
@@ -136,7 +170,7 @@ public sealed class ArchitectureTests
             .ToList();
 
         Assert.Superset(
-            new HashSet<string>(StringComparer.Ordinal) { "Organization", "Customer", "Quote", "QuoteRevision", "QuoteSequence", "EventLogEntry", "Job", "RevenueLine", "JobSequence" },
+            new HashSet<string>(StringComparer.Ordinal) { "Organization", "Customer", "Quote", "QuoteRevision", "QuoteSequence", "EventLogEntry", "Job", "RevenueLine", "JobSequence", "QuoteApprovalLink", "QuoteApproval" },
             owned.Select(e => e.ClrType.Name).ToHashSet(StringComparer.Ordinal));
         Assert.Empty(wrong);
     }
@@ -144,7 +178,7 @@ public sealed class ArchitectureTests
     [Fact]
     public void Features_DoNotUseEachOthersTypes()
     {
-        string[] features = ["Scorecard.Application.Identity", "Scorecard.Application.Scorecard", "Scorecard.Application.Customers", "Scorecard.Application.Quotes", "Scorecard.Application.Jobs"];
+        string[] features = ["Scorecard.Application.Identity", "Scorecard.Application.Scorecard", "Scorecard.Application.Customers", "Scorecard.Application.Quotes", "Scorecard.Application.Jobs", "Scorecard.Application.PublicQuotes"];
         foreach (var feature in features)
         {
             foreach (var other in features.Where(f => f != feature))
