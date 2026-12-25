@@ -119,6 +119,8 @@ function ExpenseForm({
     } catch (error) {
       const refused = error instanceof ApiError ? serverErrors(error) : {}
       if (Object.keys(refused).length > 0) setErrors(refused)
+      else if (expense && error instanceof ApiError && error.status === 404)
+        setFailure(strings.expenses.gone)
       else
         setFailure(
           error instanceof ApiError && error.status === 409 ? (error.detail ?? t.failed) : t.failed,

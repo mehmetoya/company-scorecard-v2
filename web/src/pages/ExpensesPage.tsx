@@ -234,7 +234,14 @@ export function ExpensesPage() {
           dismissLabel={t.dismiss}
           failed={t.deleteFailed}
           onConfirm={async () => {
-            await deleteExpense(deleting.id, deleting.version)
+            try {
+              await deleteExpense(deleting.id, deleting.version)
+            } catch (error) {
+              // The dialog shows the text of a 409 only; someone else's delete is as much a conflict.
+              throw error instanceof ApiError && error.status === 404
+                ? new ApiError(409, error.code, error.traceId, t.gone)
+                : error
+            }
           }}
           onDone={() => {
             setDeleting(null)

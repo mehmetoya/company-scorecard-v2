@@ -500,6 +500,7 @@ export const strings = {
         : `${what} · ${amount}. Gider listeden ve karnedeki toplamlardan çıkar. Bu işlem geri alınamaz.`,
     deleteFailed: 'Gider silinemedi. Biraz sonra tekrar deneyin.',
     deleted: (name: string) => `${name} silindi.`,
+    gone: 'Gider bulunamadı; bu arada silinmiş olabilir.',
     dismiss: 'Vazgeç',
   },
   expenseForm: {

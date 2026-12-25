@@ -241,3 +241,14 @@ test('AC-3: a category someone else added meanwhile is refused and then offered 
   await user.selectOptions(screen.getByLabelText('Kategori'), 'Seyahat')
   expect(screen.getByLabelText('Kategori')).toHaveValue('cat-7')
 })
+
+test('AC-8: saving an expense someone deleted meanwhile says so and keeps what was typed', async () => {
+  const { user } = await openForm('/giderler/e-2/duzenle')
+  backend.expenses = []
+  await user.click(screen.getByRole('button', { name: 'Gideri kaydet' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Gider bulunamadı; bu arada silinmiş olabilir.',
+  )
+  expect(screen.getByLabelText('Tutar (₺, KDV hariç)')).toHaveValue('12.000')
+})

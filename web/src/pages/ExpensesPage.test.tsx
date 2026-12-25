@@ -188,3 +188,16 @@ test('AC-8: an expense read again while the delete dialog is open is refused wit
   expect(backend.calls).toContain('expense-delete e-2 {"version":1}')
   expect(backend.expenses).toHaveLength(5)
 })
+
+test('AC-8/S-6: deleting an expense someone deleted meanwhile says so', async () => {
+  const { user } = await openList()
+  await user.click(screen.getByRole('button', { name: 'Fuar standı: Sil' }))
+  backend.expenses = backend.expenses.filter((e) => e.id !== 'e-2')
+
+  const dialog = within(screen.getByRole('dialog', { name: 'Gideri sil' }))
+  await user.click(dialog.getByRole('button', { name: 'Gideri sil' }))
+
+  expect(await dialog.findByRole('alert')).toHaveTextContent(
+    'Gider bulunamadı; bu arada silinmiş olabilir.',
+  )
+})
