@@ -139,6 +139,8 @@ export function ExpensesPage() {
   // total and dates would describe the wrong one).
   const shown = shownData(query)
   const data = shown?.month === month ? shown : undefined
+  // The row went with its list; the question about it must not come back with the next one (B-40).
+  if (deleting && !data) setDeleting(null)
 
   let body
   if (!data && !query.isError) {

@@ -145,7 +145,12 @@ function ChainPanel({
     )
   // A failed refetch keeps the quote it had: an open dialog and what was chosen in it stay.
   const quote = shownData(query)
-  if (!quote) return <p className="panel-text">{strings.quoteForm.notFound}</p>
+  if (!quote) {
+    // The dialogs were about a quote that is gone; the next read must not bring them back (B-40).
+    if (closing) setClosing(false)
+    if (assigning) setAssigning(false)
+    return <p className="panel-text">{strings.quoteForm.notFound}</p>
+  }
   const current = quote.revisions.at(-1)
   const open = quote.status === 'Draft' || quote.status === 'Sent' || quote.status === 'InRevision'
 

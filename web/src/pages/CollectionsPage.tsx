@@ -118,11 +118,12 @@ export function CollectionsPage() {
     line: CollectionItem
     trigger: HTMLButtonElement
   } | null>(null)
-  // The Back button changed the filter: the dialog belonged to the other list, so it is closed.
-  if (open && open.view !== view) setOpen(null)
+  const data = shownData(query)
+  // The Back button changed the filter, or the server refused the list: the dialog belonged to what
+  // is gone, and must not come back by itself with the next read (B-40).
+  if (open && (open.view !== view || !data)) setOpen(null)
   const [saved, setSaved] = useState<string | null>(null)
 
-  const data = shownData(query)
   let body
   if (query.isPending) {
     body = (

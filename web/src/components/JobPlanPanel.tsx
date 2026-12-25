@@ -121,12 +121,15 @@ export function JobPlanPanel({ id, canWrite }: { id: string; canWrite: boolean }
     )
   // A failed refetch keeps the plan it had: an open dialog and the month chosen in it stay.
   const job = shownData(query)
-  if (!job)
+  if (!job) {
+    // The dialog was about a job that is gone; the next read must not bring it back (B-40).
+    if (dialog) setDialog(null)
     return (
       <p id="plan-title" role="alert" className="panel-text">
         {query.error instanceof ApiError && query.error.status === 404 ? t.notFound : t.planFailed}
       </p>
     )
+  }
   const active = job.status === 'Active'
   const running = job.allocation === 'OpenEnded' && job.endMonth === null
   const blocked = running || job.lines.some((line) => line.status === 'Waiting')

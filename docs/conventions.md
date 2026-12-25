@@ -97,8 +97,8 @@ Kesin patch sürümleri walking skeleton'da pinlenir. UI bileşen kütüphanesi 
 - Açık sayfa yeniden okunurken alınan hata iki türdür: 5xx ve ağ hatası ekrandaki veriyi (ve açık formu) korur,
   403 ve 404 ise sunucunun cevabıdır ve veri ekrandan kalkar — `query.isError` ya da `!query.data` ile
   dallanılmaz, veri `shownData(query)` ile alınır (`web/src/api/shownData.ts`). Formu taze veriyle açmak için
-  `isFetchedAfterMount` yetmez, hatadan sonra da true olur; `isSuccess` ile birlikte bakılır — from spec 0005
-  review (round 2, L-1, L-2).
+  `isFetchedAfterMount` yetmez, hatadan sonra da true olur; `isSuccess` ile birlikte bakılır. Veri kalkınca o kayıtla ilgili açık pencerenin durumu da sıfırlanır, yoksa
+  sonraki başarılı okuma pencereyi kendiliğinden açar (B-40) — from spec 0005 review (round 2, L-1, L-2).
 - Form, kaydederken sorgunun o anki sürümünü gönderirse iyimser kilit delinir: TanStack Query arka planda
   yeni sürümü getirir, form eski değerleri yeni sürümle yollar ve başkasının değişikliğini sessizce
   ezer — sürüm, değerlerle birlikte ilk düzenlemede taslağa alınır ve o gönderilir — from spec 0007 build.
