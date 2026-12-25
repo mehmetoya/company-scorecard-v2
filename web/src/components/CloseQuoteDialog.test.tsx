@@ -39,6 +39,42 @@ test('AC-4: Vazgeç closes without closing the quote', async () => {
   expect(backend.quotes[0]?.status).toBe('InRevision')
 })
 
+// A real browser makes the page inert while the dialog is modal and ignores focus() there
+// (VERIFY round 1, M-1). jsdom has no modal state, so emulate it: showModal/close toggle `open`,
+// and the trigger only takes focus once no dialog is modal any more.
+test.each(['{Escape}', 'Vazgeç'])(
+  'AC-10: %s leaves the modal state before focus goes back',
+  async (how) => {
+    const proto = HTMLDialogElement.prototype as Partial<HTMLDialogElement>
+    const saved = { showModal: proto.showModal, close: proto.close }
+    proto.showModal = function (this: HTMLDialogElement) {
+      this.setAttribute('open', '')
+    }
+    proto.close = function (this: HTMLDialogElement) {
+      this.removeAttribute('open')
+    }
+    try {
+      const { dialog, user, trigger } = await openDialog('q-1', 'TKF-2026-001')
+      const element = screen.getByRole('dialog') as HTMLDialogElement
+      const focus = trigger.focus.bind(trigger)
+      const modalAtFocus: boolean[] = []
+      trigger.focus = (options?: FocusOptions) => {
+        modalAtFocus.push(element.open)
+        if (!element.open) focus(options)
+      }
+
+      if (how === 'Vazgeç') await user.click(dialog.getByRole('button', { name: 'Vazgeç' }))
+      else await user.keyboard(how)
+
+      expect(modalAtFocus).toEqual([false])
+      expect(trigger).toHaveFocus()
+    } finally {
+      proto.showModal = saved.showModal
+      proto.close = saved.close
+    }
+  },
+)
+
 test('AC-4: lost needs a reason; with Fiyat the quote closes as KAYBEDİLDİ', async () => {
   const { dialog, user } = await openDialog('q-1', 'TKF-2026-001')
 

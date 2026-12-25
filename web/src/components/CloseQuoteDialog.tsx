@@ -10,7 +10,9 @@ const reasons: LossReason[] = ['Price', 'Competitor', 'Timing', 'Other']
 
 /**
  * S-5. A native modal dialog (plan 0003, R-8): focus moves in when it opens, Esc and Vazgeç close
- * it, and the caller puts focus back on its Sonuçlandır button (onClose).
+ * it, and the caller puts focus back on its Sonuçlandır button (onClose). The dialog leaves the
+ * modal state before onClose runs: while it is modal the rest of the page is inert and the browser
+ * ignores focus() there (VERIFY round 1, M-1).
  */
 export function CloseQuoteDialog({
   quote,
@@ -45,6 +47,15 @@ export function CloseQuoteDialog({
       else element.removeAttribute('open')
     }
   }, [])
+
+  const dismiss = () => {
+    const element = dialog.current
+    if (element?.open) {
+      if (typeof element.close === 'function') element.close()
+      else element.removeAttribute('open')
+    }
+    onClose()
+  }
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
@@ -81,12 +92,12 @@ export function CloseQuoteDialog({
       aria-describedby="close-body"
       onCancel={(e) => {
         e.preventDefault()
-        onClose()
+        dismiss()
       }}
       onKeyDown={(e) => {
         if (e.key === 'Escape') {
           e.preventDefault()
-          onClose()
+          dismiss()
         }
       }}
     >
@@ -175,7 +186,7 @@ export function CloseQuoteDialog({
           <button type="submit" className="button-primary" disabled={busy}>
             {t.submit}
           </button>
-          <button type="button" className="button-secondary button-tall" onClick={onClose}>
+          <button type="button" className="button-secondary button-tall" onClick={dismiss}>
             {t.cancel}
           </button>
         </div>
