@@ -937,7 +937,7 @@ body {
   width: 140px;
 }
 .target-table {
-  min-width: 700px;
+  min-width: 726px;
   table-layout: fixed;
 }
 .target-table th,
@@ -949,10 +949,13 @@ body {
   vertical-align: bottom;
 }
 .target-table col.target-quarter {
-  width: 9%;
+  width: 6%;
+}
+.target-table col.target-total-col {
+  width: 20%;
 }
 .target-table col.target-manual {
-  width: 23%;
+  width: 20%;
 }
 .target-table tbody th,
 .target-table .target-total {
@@ -993,6 +996,33 @@ body {
   background: #f8fafc;
   font-size: 14px;
   color: var(--ink);
+}
+/* The largest accepted amount (999.999.999.999) stays readable beside a 232 px sidebar at 1024 px. */
+@media (max-width: 1239px) {
+  .target-table th,
+  .target-table td {
+    padding-inline: 4px;
+  }
+  .target-table col.target-quarter {
+    width: 7.5%;
+  }
+  .target-table col.target-total-col {
+    width: 22.5%;
+  }
+  .target-table col.target-manual {
+    width: 17.5%;
+  }
+  .target-table .target-total,
+  .target-table tfoot td {
+    font-size: 13px;
+  }
+  .target-table .field input {
+    padding: 0 4px;
+    font-size: 13px;
+  }
+  .target-table .row-flag {
+    font-size: 11px;
+  }
 }
 .target-history tbody th {
   font-size: 14px;

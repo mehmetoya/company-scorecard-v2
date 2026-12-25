@@ -128,7 +128,8 @@ function TargetTable({
         <caption>{t.caption(data.year)}</caption>
         <colgroup>
           <col className="target-quarter" />
-          <col span={4} />
+          <col span={3} />
+          <col className="target-total-col" />
           <col className="target-manual" />
         </colgroup>
         <thead>
