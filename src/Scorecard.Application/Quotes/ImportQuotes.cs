@@ -29,7 +29,9 @@ public sealed class ImportQuotesCommandHandler(
     : ICommandHandler<ImportQuotesCommand, Result<ImportReport>>
 {
     public async ValueTask<Result<ImportReport>> Handle(ImportQuotesCommand command, CancellationToken cancellationToken) =>
-        await run.RunAsync(new QuoteImport(quotes, numbers, caller, organization, clock), command.File, command.Save, cancellationToken).ConfigureAwait(false);
+        await run.RunAsync(
+            new QuoteImport(quotes, numbers, caller, organization, clock, caller.Role == Role.Sales ? await quotes.OwnEmailAsync(cancellationToken).ConfigureAwait(false) : null),
+            command.File, command.Save, cancellationToken).ConfigureAwait(false);
 }
 
 /// <summary>A row as it was written, without the values of its wrong cells: names and e-mails are looked up later.</summary>
@@ -58,7 +60,12 @@ internal sealed class ImportedQuoteValidator : AbstractValidator<ImportedQuote>
 }
 
 /// <summary>Spec 0012, R-8: open quotes, drafts or already sent ones.</summary>
-internal sealed class QuoteImport(IQuoteImports quotes, IQuoteNumbers numbers, ITenantContext caller, ICurrentOrganization organization, TimeProvider clock) : IImportKind<ImportedQuote>
+/// <param name="onlyFor">
+/// The normalized e-mail of a Sales caller, who imports own quotes only; null for the Owner. Their rows are
+/// told apart by this address, so an answer never says that a colleague's row was imported before (B-49).
+/// </param>
+internal sealed class QuoteImport(
+    IQuoteImports quotes, IQuoteNumbers numbers, ITenantContext caller, ICurrentOrganization organization, TimeProvider clock, string? onlyFor) : IImportKind<ImportedQuote>
 {
     private const string CustomerColumn = "Müşteri";
     private const string Title = "Teklif başlığı";
@@ -104,6 +111,12 @@ internal sealed class QuoteImport(IQuoteImports quotes, IQuoteNumbers numbers, I
         var row = new ImportedQuote(
             cells.Text(CustomerColumn), cells.Text(Title), cells.Amount(Amount), cells.Date(ValidUntil), cells.Date(SentOn), cells.Text(Responsible), cells.Text(ScopeNote));
         cells.Fail(Rules.Validate(row), ColumnOf);
+        if (onlyFor is not null && row.Responsible is { } named && quotes.NormalizeEmail(named) != onlyFor)
+        {
+            // Before the row is looked for, and one answer for every address: neither the row nor the account shows.
+            cells.Fail(Responsible, "Yalnız kendi teklifinizi aktarabilirsiniz. Hücreyi boş bırakın ya da kendi e-postanızı yazın.");
+        }
+
         return row with
         {
             Customer = cells.IsWrong(CustomerColumn) ? null : row.Customer,
@@ -117,7 +130,7 @@ internal sealed class QuoteImport(IQuoteImports quotes, IQuoteNumbers numbers, I
         row.Price.ToString(),
         Iso(row.ValidUntil),
         Iso(row.SentOn),
-        row.Responsible is null ? null : quotes.NormalizeEmail(row.Responsible),
+        row.Responsible is null ? onlyFor : quotes.NormalizeEmail(row.Responsible),
         row.ScopeNote);
 
     public Task<IReadOnlySet<string>> KnownAsync(IReadOnlyCollection<string> keys, CancellationToken cancellationToken) => quotes.KnownKeysAsync(keys, cancellationToken);
@@ -136,12 +149,9 @@ internal sealed class QuoteImport(IQuoteImports quotes, IQuoteNumbers numbers, I
             cells.Fail(CustomerColumn, "Bu unvanda müşteri yok. Önce müşteriyi ekleyin ya da unvanı düzeltin.");
         }
 
-        // Sales gets one answer for every address but its own: it does not learn who has an account.
-        if (ResponsibleOf(row) is not { } responsible || (caller.Role == Role.Sales && responsible != caller.UserId))
+        if (ResponsibleOf(row) is null)
         {
-            cells.Fail(Responsible, caller.Role == Role.Sales
-                ? "Yalnız kendi teklifinizi aktarabilirsiniz. Hücreyi boş bırakın ya da kendi e-postanızı yazın."
-                : "Bu e-postayla etkin bir Sahip ya da Satış kullanıcısı yok.");
+            cells.Fail(Responsible, "Bu e-postayla etkin bir Sahip ya da Satış kullanıcısı yok.");
         }
 
         // An unread sending date may have been any day; an unread validity breaks no rule of its own.

@@ -205,6 +205,33 @@ public sealed class ImportQuotesTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Sales_DoesNotLearnWhatOthersImported()
+    {
+        // B-49: whoever knew every value of a colleague's row was told "imported before".
+        var owner = await api.SignedInClientAsync(Seed.BoreasOwner);
+        var sales = await api.SignedInClientAsync(Seed.BoreasSales);
+        object?[] ozans = ["Vega Lojistik", "Ozan'ın", "777000", "15.01.2027", null, Seed.BoreasSales2];
+        object?[] owners = ["Vega Lojistik", "Sahip'in", "888000", "15.01.2027"];
+        object?[] aslis = ["Vega Lojistik", "Aslı'nın", "999000", "15.01.2027", null, "ASLI@boreas.test"];
+        Assert.True((await owner.ImportAsync("quotes", ImportCalls.Quotes(ozans, owners, aslis))).Saved);
+
+        var known = await sales.PreviewAsync("quotes", ImportCalls.Quotes(ozans));
+        var guessed = await sales.PreviewAsync("quotes", ImportCalls.Quotes([.. ozans[..2], "778000", .. ozans[3..]]));
+
+        Assert.Equal((0, 0, 1), known.Counts);
+        Assert.Equal(guessed.Errors.Single() with { Value = "" }, known.Errors.Single() with { Value = "" });
+        // A blank responsible is the uploader: the Owner's row is not the row of Sales, which is new and saved.
+        var own = ImportCalls.Quotes(owners);
+        Assert.Equal((1, 0, 0), (await sales.ImportAsync("quotes", own)).Counts);
+        Assert.Equal((0, 1, 0), (await sales.PreviewAsync("quotes", own)).Counts);
+        // Their own quote they may know, whoever imported it and however the row names them.
+        Assert.Equal((0, 1, 0), (await sales.PreviewAsync("quotes", ImportCalls.Quotes(aslis))).Counts);
+        Assert.Equal((0, 1, 0), (await sales.PreviewAsync("quotes", ImportCalls.Quotes(aslis[..5]))).Counts);
+        // The Owner sees all quotes, and is told.
+        Assert.Equal((0, 3, 0), (await owner.PreviewAsync("quotes", ImportCalls.Quotes(ozans, owners, aslis))).Counts);
+    }
+
+    [Fact]
     public async Task EventsAreLogged()
     {
         var owner = await api.SignedInClientAsync(Seed.BoreasOwner);

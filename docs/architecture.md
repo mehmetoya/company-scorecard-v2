@@ -133,6 +133,7 @@ Mimari testler (ArchUnitNET) bunları `scripts/check` içinde doğrular:
    Teklif devri için (spec 0004) `UserDirectory.AssignableAsync` çağıranın kiracısındaki etkin Sahip ve
    Satış kullanıcılarını, kiracı koşulu açıkça yazılarak okur; kimlik, ad ve rol döner, e-posta dönmez.
    İçe aktarım (spec 0012) dosyadaki sorumlu e-postalarını aynı kişiler içinde arar (`AssignableByEmailAsync`, kiracı koşullu); yalnız kimlik döner.
+   Satış'ın kendi e-postası kimliğiyle okunur (`OwnNormalizedEmailAsync`, B-49).
    Spec 0010 iki biçim ekler: kurumun kullanıcı listesi ve yönetimi (kiracı koşulu her sorguda açıkça
    yazılır) ve tek kullanımlık bağlantının anahtar hash'i (anonim; kiracı bulunan kullanıcıdan gelir).
    Günlük temizlik (`IdentityCleanup`, spec 0011) satırları yalnız sürelerine göre siler, içeriğini okumaz.
