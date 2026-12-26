@@ -62,5 +62,5 @@ fix-2 lands here with `Deferred by: auto`). Nothing lands here without that deci
 - B-29 — kapandı, 2026-12-26: ay süzgeci kurumun ilk ve son giderinin ayına kadar uzar; aralığı gider listesi yanıtı verir (`firstMonth`, `lastMonth`)
 - B-37 — kapandı, 2026-12-26: bağlantıyla parola kaydedilince giriş sayfası "Parolanız kaydedildi, giriş yapın." der
 - B-49 — kapandı, 2026-12-26: Satış'ın satırı kendi e-postasıyla aranır; başkasının satırı aktarılmış olsa da aynı "yalnız kendi teklifiniz" yanıtını alır, boş sorumlu her rolde yükleyenin kendisidir.
-- B-50 — kapandı, 2026-12-26: sayı biçimi ₺, TL ve TRY dışında para birimi gösteren tutar hücresi, para birimini söyleyen bir hatadır.
+- B-50 — kapandı, 2026-12-26: sayı biçimi başka bir para birimi gösteren tutar hücresi, para birimini söyleyen bir hatadır; tırnak içinde elle yazılmış, listede olmayan adlar (`"HUF"`) tanınmaz.
 - B-51 — kapandı, 2026-12-26: 4.000 karakteri aşan hücre alan kurallarından önce reddedilir, paylaşılan metin bir kez incelenir; aynı dosya 530 ms'den 80 ms'ye indi.
