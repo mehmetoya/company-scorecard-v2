@@ -2,7 +2,9 @@ import { HttpResponse, http } from 'msw'
 import {
   RateLimitedError,
   SessionExpiredError,
+  apiDownload,
   apiGet,
+  apiSendFile,
   login,
   logout,
   setSessionExpiredHandler,
@@ -133,4 +135,29 @@ test('spec 0011 AC-4: with storage blocked a new page load still counts as signe
   const reloaded = await import('./client')
 
   expect(reloaded.signedOutOnThisDevice()).toBe(true)
+})
+
+test('spec 0012: a file is sent as it is, again after a renewal, and a file is downloaded', async () => {
+  const sent: string[] = []
+  server.use(
+    http.post('*/api/import/customers', async ({ request }) => {
+      if (request.headers.get('Authorization') !== `Bearer ${backend.validToken}`)
+        return HttpResponse.json({ status: 401 }, { status: 401 })
+      sent.push(`${request.headers.get('Content-Type')} ${await request.text()}`)
+      return HttpResponse.json({ saved: true })
+    }),
+    http.get(
+      '*/api/import/customers/template',
+      () => new HttpResponse('şablon', { headers: { 'Content-Type': 'application/test' } }),
+    ),
+  )
+  await login('selim@boreas.test', PASSWORD)
+  backend.validToken = 'rotated-on-server'
+
+  const file = new TextEncoder().encode('dosya').buffer
+  expect(await apiSendFile('/api/import/customers', file, 'application/test')).toEqual({
+    saved: true,
+  })
+  expect(sent).toEqual(['application/test dosya'])
+  expect(await (await apiDownload('/api/import/customers/template')).text()).toBe('şablon')
 })

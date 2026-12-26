@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
+import { Link } from 'react-router'
 import { ApiError } from '../api/client'
 import { createCustomer, getCustomers, quoteKeys, updateCustomer } from '../api/quotes'
 import { shownData } from '../api/shownData'
@@ -8,12 +9,13 @@ import { useMe } from '../auth/AuthProvider'
 import { AppShell } from '../components/AppShell'
 import { LoadFailed } from '../components/LoadFailed'
 import { StaleNotice } from '../components/StaleNotice'
+import { hasTag, parseTags, tagKey, tagsInUse } from '../lib/tags'
 import { canWriteQuotes } from '../sections'
 import { strings } from '../strings.tr'
 
 const t = strings.customers
 
-type Field = 'title' | 'contactName' | 'email' | 'phone'
+type Field = 'title' | 'contactName' | 'email' | 'phone' | 'tags'
 
 function check(values: Record<Field, string>): Partial<Record<Field, string>> {
   const errors: Partial<Record<Field, string>> = {}
@@ -22,6 +24,8 @@ function check(values: Record<Field, string>): Partial<Record<Field, string>> {
   else if (title.length > 200) errors.title = t.titleTooLong
   if (values.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email.trim()))
     errors.email = t.emailInvalid
+  const tags = parseTags(values.tags)
+  if (tags.error) errors.tags = tags.error
   return errors
 }
 
@@ -47,6 +51,7 @@ export function CustomerForm({
     contactName: customer?.contactName ?? '',
     email: customer?.email ?? '',
     phone: customer?.phone ?? '',
+    tags: customer?.tags.join(', ') ?? '',
   })
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({})
   const [failure, setFailure] = useState<string | null>(null)
@@ -65,6 +70,9 @@ export function CustomerForm({
       email: blank(values.email),
       phone: blank(values.phone),
     }
+    // Sent only when they change: tags someone else edited meanwhile are not put back (plan 0012, R-12).
+    const { tags } = parseTags(values.tags)
+    if (tags.join() !== (customer?.tags ?? []).join()) input.tags = tags
     setBusy(true)
     try {
       const saved = customer
@@ -88,8 +96,9 @@ export function CustomerForm({
     }
   }
 
-  const input = (field: Field, label: string, type = 'text') => {
+  const input = (field: Field, label: string, type = 'text', hint?: string) => {
     const id = `${idPrefix}-${field}`
+    const described = [hint && `${id}-hint`, errors[field] && `${id}-error`].filter(Boolean)
     return (
       <div className="field">
         <label htmlFor={id}>{label}</label>
@@ -99,8 +108,13 @@ export function CustomerForm({
           value={values[field]}
           onChange={(e) => setValues({ ...values, [field]: e.target.value })}
           aria-invalid={errors[field] ? true : undefined}
-          aria-describedby={errors[field] ? `${id}-error` : undefined}
+          aria-describedby={described.length > 0 ? described.join(' ') : undefined}
         />
+        {hint && (
+          <span id={`${id}-hint`} className="field-hint">
+            {hint}
+          </span>
+        )}
         {errors[field] && (
           <span id={`${id}-error`} className="field-error">
             {errors[field]}
@@ -129,6 +143,7 @@ export function CustomerForm({
       {input('contactName', t.contactName)}
       {input('email', t.email, 'email')}
       {input('phone', t.phone, 'tel')}
+      {input('tags', t.tags, 'text', t.tagsHint)}
       <div className="actions">
         <button type="submit" className="button-primary" disabled={busy}>
           {t.save}
@@ -156,6 +171,7 @@ export function CustomersPage() {
   const query = useQuery({ queryKey: quoteKeys.customers, queryFn: getCustomers })
   const [editing, setEditing] = useState<Customer | null>(null)
   const [saved, setSaved] = useState<string | null>(null)
+  const [tag, setTag] = useState('')
 
   const onSaved = async (customer: Customer) => {
     setEditing(null)
@@ -164,6 +180,10 @@ export function CustomersPage() {
   }
 
   const data = shownData(query)
+  const tags = tagsInUse(data ?? [])
+  // The last customer with the chosen tag may lose it; the list then shows everyone again.
+  const chosen = tags.find((name) => tagKey(name) === tag)
+  const shown = chosen ? data?.filter((c) => hasTag(c, tag)) : data
   let list
   if (query.isPending) {
     list = (
@@ -171,7 +191,7 @@ export function CustomersPage() {
         {t.loading}
       </p>
     )
-  } else if (!data) {
+  } else if (!shown) {
     list = (
       <LoadFailed title={t.errorTitle} error={query.error} onRetry={() => void query.refetch()} />
     )
@@ -179,7 +199,9 @@ export function CustomersPage() {
     list = (
       <div className="table-box">
         <table className="quote-table">
-          <caption>{t.caption(data.length)}</caption>
+          <caption>
+            {chosen ? t.captionTagged(shown.length, chosen) : t.caption(shown.length)}
+          </caption>
           <thead>
             <tr>
               <th scope="col">{t.colTitle}</th>
@@ -193,9 +215,20 @@ export function CustomersPage() {
             </tr>
           </thead>
           <tbody>
-            {data.map((c) => (
+            {shown.map((c) => (
               <tr key={c.id}>
-                <td className="strong">{c.title}</td>
+                <td>
+                  <span className="strong">{c.title}</span>
+                  {c.tags.length > 0 && (
+                    <ul className="tags" aria-label={t.tagsOf(c.title)}>
+                      {c.tags.map((name) => (
+                        <li key={name} className="tag">
+                          {name}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </td>
                 <td>{contact(c)}</td>
                 <td>{c.openQuoteCount === 0 ? '—' : t.openCount(c.openQuoteCount)}</td>
                 {canWrite && (
@@ -217,7 +250,7 @@ export function CustomersPage() {
             ))}
           </tbody>
         </table>
-        {data.length === 0 && <p className="panel-text">{t.empty}</p>}
+        {shown.length === 0 && <p className="panel-text">{t.empty}</p>}
       </div>
     )
   }
@@ -231,6 +264,34 @@ export function CustomersPage() {
       <p role="status" className="visually-hidden">
         {saved ?? ''}
       </p>
+      {(canWrite || tags.length > 0) && (
+        <div className="toolbar">
+          <div className="filters">
+            {tags.length > 0 && (
+              <div className="field">
+                <label htmlFor="filter-tag">{t.filterTag}</label>
+                <select
+                  id="filter-tag"
+                  value={chosen ? tag : ''}
+                  onChange={(e) => setTag(e.target.value)}
+                >
+                  <option value="">{t.allTags}</option>
+                  {tags.map((name) => (
+                    <option key={name} value={tagKey(name)}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+          </div>
+          {canWrite && (
+            <Link to="/musteriler/ice-aktar" className="button-secondary button-tall">
+              {strings.imports.link}
+            </Link>
+          )}
+        </div>
+      )}
       <StaleNotice query={query} what="list" />
       <div className="pipeline">
         <div className="pipeline-list">{list}</div>

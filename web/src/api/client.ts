@@ -157,7 +157,11 @@ function send(path: string, init: RequestInit = {}): Promise<Response> {
  * one, or by a sign-out while the answer was on its way. A page that is gone would still write such
  * an answer into the cache the next person reads (B-43).
  */
-async function sendRenewing<T>(path: string, init?: () => RequestInit): Promise<T> {
+async function sendRenewing<T>(
+  path: string,
+  init?: () => RequestInit,
+  read: (response: Response) => Promise<T> = (response) => response.json() as Promise<T>,
+): Promise<T> {
   const asker = holder
   const stillTheirs = () => {
     if (asker !== null && holder !== asker) throw new OtherUserError()
@@ -172,7 +176,7 @@ async function sendRenewing<T>(path: string, init?: () => RequestInit): Promise<
     response = await send(path, init?.())
   }
   const error = response.ok ? null : await toApiError(response)
-  const body = error ? null : ((await response.json()) as T)
+  const body = error ? null : await read(response)
   stillTheirs()
   if (error) throw error
   return body as T
@@ -188,6 +192,14 @@ export const apiSend = <T>(method: 'POST' | 'PUT', path: string, body: unknown):
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   }))
+
+/** A file as the whole body of a POST (spec 0012); the answer is JSON. */
+export const apiSendFile = <T>(path: string, file: ArrayBuffer, type: string): Promise<T> =>
+  sendRenewing<T>(path, () => ({ method: 'POST', headers: { 'Content-Type': type }, body: file }))
+
+/** GET of a file; a link cannot do it, because the access token lives in memory only. */
+export const apiDownload = (path: string): Promise<Blob> =>
+  sendRenewing(path, undefined, (response) => response.blob())
 
 /** A POST without a session (sign-in, one-time links); they share the server's per-address limit. */
 export async function postAnonymous(path: string, body: unknown): Promise<Response> {

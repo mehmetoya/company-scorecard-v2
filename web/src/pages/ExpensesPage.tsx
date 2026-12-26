@@ -205,9 +205,14 @@ export function ExpensesPage() {
             </select>
           </div>
         </div>
-        <Link ref={newExpense} to={`/giderler/yeni?ay=${month}`} className="button-primary">
-          {t.newExpense}
-        </Link>
+        <div className="actions">
+          <Link to="/giderler/ice-aktar" className="button-secondary button-tall">
+            {strings.imports.link}
+          </Link>
+          <Link ref={newExpense} to={`/giderler/yeni?ay=${month}`} className="button-primary">
+            {t.newExpense}
+          </Link>
+        </div>
       </div>
       <p role="status" className="notice small muted">
         {notice}
