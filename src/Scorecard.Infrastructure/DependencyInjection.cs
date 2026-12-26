@@ -4,6 +4,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Scorecard.Application.Common;
+using Scorecard.Application.Common.Import;
 using Scorecard.Application.Customers;
 using Scorecard.Application.Expenses;
 using Scorecard.Application.Identity;
@@ -12,6 +13,7 @@ using Scorecard.Application.PublicQuotes;
 using Scorecard.Application.Quotes;
 using Scorecard.Application.Scorecard;
 using Scorecard.Application.Targets;
+using Scorecard.Infrastructure.Excel;
 using Scorecard.Infrastructure.Identity;
 using Scorecard.Infrastructure.Persistence;
 using Scorecard.Infrastructure.ReadModels;
@@ -73,6 +75,14 @@ public static class DependencyInjection
         services.AddScoped<LinkTenant>();
         services.AddScoped<PublicLinkLookup>();
         services.AddScoped<IPublicQuoteStore, PublicQuoteStore>();
+
+        // Spec 0012: importing from Excel.
+        services.AddSingleton<IWorkbookFiles, WorkbookFiles>();
+        services.AddScoped<IImportUnit, ImportUnit>();
+        services.AddScoped<ImportRun>();
+        services.AddScoped<ICustomerImports, CustomerImports>();
+        services.AddScoped<IQuoteImports, QuoteImports>();
+        services.AddScoped<IExpenseImports, ExpenseImports>();
         return services;
     }
 }

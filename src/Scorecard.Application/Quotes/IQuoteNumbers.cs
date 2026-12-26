@@ -7,4 +7,10 @@ namespace Scorecard.Application.Quotes;
 public interface IQuoteNumbers
 {
     Task<int> NextAsync(int year, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The first of <paramref name="count"/> numbers in a row. Inside a transaction they belong to it: a
+    /// rollback gives them back (plan 0012, R-4).
+    /// </summary>
+    Task<int> ReserveAsync(int year, int count, CancellationToken cancellationToken);
 }

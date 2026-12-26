@@ -46,5 +46,6 @@ internal sealed class CustomerStore(ScorecardDbContext db) : ICustomerStore
             c.Phone,
             db.Quotes.Count(q => q.CustomerId == c.Id
                 && (q.Status == QuoteStatus.Draft || q.Status == QuoteStatus.Sent || q.Status == QuoteStatus.InRevision)
-                && (quotesOf == null || q.ResponsibleUserId == quotesOf))));
+                && (quotesOf == null || q.ResponsibleUserId == quotesOf)),
+            c.Tags));
 }

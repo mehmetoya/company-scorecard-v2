@@ -4,7 +4,7 @@ namespace Scorecard.Domain.Customers;
 
 /// <summary>
 /// A light customer card (spec 0003, R-6): a title, unique within the organization by Turkish
-/// folding (<see cref="TitleKey"/>), and optional contact details. Customers are never deleted.
+/// folding (<see cref="TitleKey"/>), optional contact details, and tags (spec 0012). Customers are never deleted.
 /// </summary>
 public sealed class Customer : ITenantOwned
 {
@@ -17,7 +17,8 @@ public sealed class Customer : ITenantOwned
         TitleKey = string.Empty;
     }
 
-    public Customer(Guid id, Guid tenantId, string title, string? contactName, string? email, string? phone, DateTimeOffset createdAt)
+    /// <param name="tags">Already normalized (<see cref="CustomerTags.Normalize"/>).</param>
+    public Customer(Guid id, Guid tenantId, string title, string? contactName, string? email, string? phone, DateTimeOffset createdAt, IReadOnlyList<string>? tags = null)
     {
         Id = id;
         TenantId = tenantId;
@@ -25,6 +26,7 @@ public sealed class Customer : ITenantOwned
         Title = string.Empty;
         TitleKey = string.Empty;
         Apply(title, contactName, email, phone);
+        Tags = [.. tags ?? []];
     }
 
     public Guid Id { get; private set; }
@@ -42,11 +44,22 @@ public sealed class Customer : ITenantOwned
 
     public string? Phone { get; private set; }
 
+    /// <summary>In the order they were given; at most <see cref="CustomerTags.MaxCount"/>.</summary>
+    public IReadOnlyList<string> Tags { get; private set; } = [];
+
     public DateTimeOffset CreatedAt { get; private set; }
 
     public static string KeyOf(string title) => TurkishText.Fold(title);
 
-    public void Update(string title, string? contactName, string? email, string? phone) => Apply(title, contactName, email, phone);
+    /// <param name="tags">Already normalized; null leaves the tags as they are (plan 0012, R-12).</param>
+    public void Update(string title, string? contactName, string? email, string? phone, IReadOnlyList<string>? tags = null)
+    {
+        Apply(title, contactName, email, phone);
+        if (tags is not null)
+        {
+            Tags = [.. tags];
+        }
+    }
 
     private void Apply(string title, string? contactName, string? email, string? phone)
     {

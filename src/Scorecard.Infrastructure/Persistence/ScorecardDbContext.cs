@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Scorecard.Application.Common;
+using Scorecard.Application.Common.Import;
 using Scorecard.Domain.Common;
 using Scorecard.Domain.Customers;
 using Scorecard.Domain.Expenses;
@@ -130,6 +131,9 @@ public sealed class ScorecardDbContext(DbContextOptions<ScorecardDbContext> opti
             e.Property(c => c.Email).HasMaxLength(Customer.ContactMaxLength);
             e.Property(c => c.Phone).HasMaxLength(Customer.ContactMaxLength);
 
+            // Spec 0012, R-10: a text[] column.
+            e.PrimitiveCollection(c => c.Tags).ElementType(t => t.HasMaxLength(CustomerTags.MaxLength));
+
             // R-6: one title per organization, compared by its Turkish-folded key (plan 0003, R-3).
             e.HasIndex(c => new { c.TenantId, c.TitleKey }).IsUnique();
         });
@@ -158,6 +162,10 @@ public sealed class ScorecardDbContext(DbContextOptions<ScorecardDbContext> opti
             e.HasIndex(q => new { q.TenantId, q.Year, q.Sequence }).IsUnique();
             e.HasIndex(q => new { q.TenantId, q.Status });
             e.HasIndex(q => new { q.TenantId, q.ResponsibleUserId });
+
+            // Spec 0012, R-4: a row of an import becomes one quote, also when it is imported twice at once.
+            e.Property(q => q.ImportKey).HasMaxLength(ImportKeys.Length);
+            e.HasIndex(q => new { q.TenantId, q.ImportKey }).IsUnique().HasFilter("import_key IS NOT NULL");
         });
 
         builder.Entity<QuoteRevision>(e =>
@@ -271,6 +279,8 @@ public sealed class ScorecardDbContext(DbContextOptions<ScorecardDbContext> opti
             e.HasOne<ExpenseCategory>().WithMany().HasForeignKey(x => x.CategoryId).OnDelete(DeleteBehavior.Restrict);
             e.ToTable(t => t.HasCheckConstraint("ck_expenses_amount_positive", "amount > 0"));
             e.HasIndex(x => new { x.TenantId, x.Date });
+            e.Property(x => x.ImportKey).HasMaxLength(ImportKeys.Length);
+            e.HasIndex(x => new { x.TenantId, x.ImportKey }).IsUnique().HasFilter("import_key IS NOT NULL");
         });
 
         // Spec 0009: customer links and approvals.

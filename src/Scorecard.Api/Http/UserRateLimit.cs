@@ -13,12 +13,21 @@ namespace Scorecard.Api.Http;
 /// </summary>
 internal static class UserRateLimit
 {
+    public const string ImportPolicy = "import";
+
     public static IServiceCollection AddUserRateLimit(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddOptions<UserRateLimitOptions>()
             .Bind(configuration.GetSection(UserRateLimitOptions.Section))
-            .Validate(o => o.UserPermitLimit > 0 && o.UserWindow > TimeSpan.Zero, "Api limit and window must be positive.")
+            .Validate(o => o.UserPermitLimit > 0 && o.ImportPermitLimit > 0 && o.UserWindow > TimeSpan.Zero, "Api limits and window must be positive.")
             .ValidateOnStart();
+        services.Configure<RateLimiterOptions>(o => o.AddPolicy(ImportPolicy, http =>
+        {
+            var limits = http.RequestServices.GetRequiredService<IOptions<UserRateLimitOptions>>().Value;
+            return RateLimitPartition.GetFixedWindowLimiter(
+                http.User.FindFirst(ScorecardClaims.Subject)?.Value ?? string.Empty,
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = limits.ImportPermitLimit, Window = limits.UserWindow, QueueLimit = 0 });
+        }));
         return services.Configure<RateLimiterOptions>(o => o.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(http =>
         {
             var user = http.User.FindFirst(ScorecardClaims.Subject)?.Value;

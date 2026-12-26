@@ -88,6 +88,9 @@ public sealed class Quote : ITenantOwned
     /// <summary>Changes with every change of the quote, so the row is always rewritten (R-11).</summary>
     public DateTimeOffset UpdatedAt { get; private set; }
 
+    /// <summary>The import row the quote came from (spec 0012, R-4); null for a quote opened by hand.</summary>
+    public string? ImportKey { get; private set; }
+
     /// <summary>The row version the database keeps (PostgreSQL xmin); a stale one is refused (R-11).</summary>
     public uint Version { get; private set; }
 
@@ -147,6 +150,60 @@ public sealed class Quote : ITenantOwned
 
         var quote = new Quote(id, tenantId, number, customerId, title.Trim(), responsibleUserId, now);
         quote.revisions.Add(new QuoteRevision(Guid.CreateVersion7(now), tenantId, id, 0, amount, validUntil, Note(scopeNote), now));
+        return (quote, null);
+    }
+
+    /// <summary>
+    /// Spec 0012, R-8: the dates of a quote taken over from Excel. A draft follows the usual rule; one that was
+    /// sent may have expired meanwhile, but was valid on the day it was sent.
+    /// </summary>
+    public static DomainError? CheckImportedDates(DateOnly validUntil, DateOnly? sentOn, DateOnly today)
+    {
+        if (sentOn is not { } sent)
+        {
+            return validUntil < today ? new DomainError("valid_until_past", "Gönderilmemiş teklifin geçerlilik tarihi bugünden önce olamaz.", "validUntil") : null;
+        }
+
+        if (sent > today)
+        {
+            return new DomainError("sent_in_future", "Gönderim tarihi bugünden sonra olamaz.", "sentOn");
+        }
+
+        return validUntil < sent ? new DomainError("valid_until_before_sent", "Geçerlilik tarihi gönderim tarihinden önce olamaz.", "validUntil") : null;
+    }
+
+    /// <summary>
+    /// Spec 0012, R-8: an open quote from Excel, a draft or already sent. It is opened, and numbered, now;
+    /// only its sending lies in the past.
+    /// </summary>
+    /// <param name="sentAt">The moment of <paramref name="sentOn"/> in the organization's time zone, at most <paramref name="now"/>.</param>
+    public static (Quote? Quote, DomainError? Error) Import(
+        Guid id, Guid tenantId, QuoteNumber number, Guid customerId, string title, Money amount, DateOnly validUntil, string? scopeNote, Guid responsibleUserId,
+        DateOnly? sentOn, DateTimeOffset? sentAt, string importKey, DateTimeOffset now, DateOnly today)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(importKey);
+        if (sentOn is null != sentAt is null || sentAt > now)
+        {
+            throw new ArgumentException("The day and the moment of sending go together, and not into the future.", nameof(sentAt));
+        }
+
+        // The amount, title and note rules are the form's; the validity has its own above.
+        var error = CheckTerms(title, amount, today, scopeNote, today) ?? CheckImportedDates(validUntil, sentOn, today);
+        if (error is not null)
+        {
+            return (null, error);
+        }
+
+        var quote = new Quote(id, tenantId, number, customerId, title.Trim(), responsibleUserId, now) { ImportKey = importKey };
+        var first = new QuoteRevision(Guid.CreateVersion7(now), tenantId, id, 0, amount, validUntil, Note(scopeNote), now);
+        quote.revisions.Add(first);
+        if (sentAt is { } sent)
+        {
+            first.MarkSent(sent);
+            quote.FirstSentAt = sent;
+            quote.Status = QuoteStatus.Sent;
+        }
+
         return (quote, null);
     }
 

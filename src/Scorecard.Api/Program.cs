@@ -123,6 +123,7 @@ app.MapJobs();
 app.MapCollections();
 app.MapTargets();
 app.MapExpenses();
+app.MapImports();
 app.MapUsers();
 app.MapPublicQuotes().WithTenancy(Tenancy.PublicLink);
 

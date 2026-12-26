@@ -4,7 +4,7 @@ using System.Text.Json.Serialization;
 
 namespace Scorecard.Api.IntegrationTests.Infrastructure;
 
-internal sealed record CustomerDto(Guid Id, string Title, string? ContactName, string? Email, string? Phone, int OpenQuoteCount);
+internal sealed record CustomerDto(Guid Id, string Title, string? ContactName, string? Email, string? Phone, int OpenQuoteCount, IReadOnlyList<string> Tags);
 
 internal sealed record QuoteRowDto(
     Guid Id, string Number, int Revision, string Title, Guid CustomerId, string CustomerTitle, Guid ResponsibleUserId, string ResponsibleName,

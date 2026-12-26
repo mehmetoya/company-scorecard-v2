@@ -50,7 +50,7 @@ public sealed class UserRateLimitTests
         // Not in appsettings.json: the class holds the only default.
         var limits = new UserRateLimitOptions();
 
-        Assert.Equal((300, TimeSpan.FromMinutes(1)), (limits.UserPermitLimit, limits.UserWindow));
+        Assert.Equal((300, 20, TimeSpan.FromMinutes(1)), (limits.UserPermitLimit, limits.ImportPermitLimit, limits.UserWindow));
     }
 
     [Fact]
@@ -60,7 +60,7 @@ public sealed class UserRateLimitTests
 
         var error = Assert.ThrowsAny<Exception>(() => api.Services);
 
-        Assert.Contains("Api limit and window must be positive", error.ToString(), StringComparison.Ordinal);
+        Assert.Contains("Api limits and window must be positive", error.ToString(), StringComparison.Ordinal);
     }
 
     private static async Task<LimitedApi> StartAsync(LimitedApi api)

@@ -15,7 +15,7 @@ internal static class CustomerRules
     /// <summary>Sales counts only its own quotes; everyone else every quote.</summary>
     public static Guid? QuotesOf(ITenantContext caller) => caller.Role == Role.Sales ? caller.UserId : null;
 
-    public static void Card<T>(AbstractValidator<T> validator, Func<T, string?> title, Func<T, string?> contactName, Func<T, string?> email, Func<T, string?> phone)
+    public static void Card<T>(AbstractValidator<T> validator, Func<T, string?> title, Func<T, string?> contactName, Func<T, string?> email, Func<T, string?> phone, Func<T, IReadOnlyList<string?>?> tags)
     {
         validator.RuleFor(c => title(c)).Must(t => !string.IsNullOrWhiteSpace(t)).WithMessage("Unvan girin.").OverridePropertyName("title");
         validator.RuleFor(c => title(c)).Must(t => (t ?? string.Empty).Trim().Length <= Customer.TitleMaxLength).WithMessage("Unvan en çok 200 karakter olabilir.").OverridePropertyName("title");
@@ -27,5 +27,16 @@ internal static class CustomerRules
         TypedText.OneLine(validator, contactName, "contactName", "İletişim kişisi");
         TypedText.OneLine(validator, email, "email", "E-posta");
         TypedText.OneLine(validator, phone, "phone", "Telefon");
+        validator.RuleFor(c => tags(c)).Custom((given, context) =>
+        {
+            if (CustomerTags.Normalize(given).Error is { } error)
+            {
+                context.AddFailure("tags", error.Message);
+            }
+            else if (given?.Any(t => t is not null && !InputText.IsPrintable(t.Trim())) == true)
+            {
+                context.AddFailure("tags", "Etiketler geçersiz bir karakter içeriyor.");
+            }
+        });
     }
 }

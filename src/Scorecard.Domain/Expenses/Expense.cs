@@ -48,6 +48,9 @@ public sealed class Expense : ITenantOwned
 
     public DateTimeOffset UpdatedAt { get; private set; }
 
+    /// <summary>The import row the expense came from (spec 0012, R-4); null for one entered by hand.</summary>
+    public string? ImportKey { get; private set; }
+
     /// <summary>The row version the database keeps (PostgreSQL xmin); a stale one is refused (R-6).</summary>
     public uint Version { get; private set; }
 
@@ -82,9 +85,9 @@ public sealed class Expense : ITenantOwned
         return terms.LastMonth is { } last ? CheckLastMonth(terms, last) : null;
     }
 
-    public static (Expense? Expense, DomainError? Error) Create(Guid id, Guid tenantId, ExpenseTerms terms, DateTimeOffset now)
+    public static (Expense? Expense, DomainError? Error) Create(Guid id, Guid tenantId, ExpenseTerms terms, DateTimeOffset now, string? importKey = null)
     {
-        var expense = new Expense(id, tenantId, now);
+        var expense = new Expense(id, tenantId, now) { ImportKey = importKey };
         var error = expense.Edit(terms, now);
         return error is null ? (expense, null) : (null, error);
     }

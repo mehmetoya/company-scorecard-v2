@@ -9,7 +9,7 @@ using Scorecard.Infrastructure.Persistence;
 namespace Scorecard.Infrastructure.Identity;
 
 /// <summary>
-/// Users are read by id, or by role for the assignee list, and always together with the caller's
+/// Users are read by id, by role for the assignee list, or by e-mail for an import, and always together with the caller's
 /// tenant: this table has no query filter (docs/architecture.md, rule 4).
 /// </summary>
 internal sealed class UserDirectory(ScorecardDbContext db, ITenantContext caller) : IUserDirectory, IQuoteUsers, ITargetUsers
@@ -38,6 +38,14 @@ internal sealed class UserDirectory(ScorecardDbContext db, ITenantContext caller
         return await ActiveUsers(caller.TenantId).Where(u => u.Role == Role.Owner || u.Role == Role.Sales)
             .Select(u => new Assignee(u.Id, u.DisplayName, u.Role))
             .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    /// <summary>The same users by their normalized e-mail, for the rows of an import (spec 0012, R-8).</summary>
+    public async Task<IReadOnlyDictionary<string, Guid>> AssignableByEmailAsync(IReadOnlyCollection<string> emails, CancellationToken cancellationToken)
+    {
+        return await ActiveUsers(caller.TenantId).Where(u => (u.Role == Role.Owner || u.Role == Role.Sales) && emails.Contains(u.NormalizedEmail!))
+            .ToDictionaryAsync(u => u.NormalizedEmail!, u => u.Id, StringComparer.Ordinal, cancellationToken)
             .ConfigureAwait(false);
     }
 

@@ -5,15 +5,18 @@ using Scorecard.Application.Quotes;
 namespace Scorecard.Infrastructure.Persistence;
 
 /// <summary>
-/// One conditional UPDATE per number (Known trap: read-increment-save loses counts under parallel
+/// One conditional UPDATE per number, or per import (Known trap: read-increment-save loses counts under parallel
 /// requests). The row is created on first use; a parallel first use loses the unique race and
 /// simply increments the row the other created. The row stays locked by the UPDATE's transaction
 /// until the value is read back, so the value read is this caller's own.
 /// </summary>
 internal sealed class QuoteNumbers(ScorecardDbContext db, ITenantContext tenant) : IQuoteNumbers
 {
-    public async Task<int> NextAsync(int year, CancellationToken cancellationToken)
+    public Task<int> NextAsync(int year, CancellationToken cancellationToken) => ReserveAsync(year, 1, cancellationToken);
+
+    public async Task<int> ReserveAsync(int year, int count, CancellationToken cancellationToken)
     {
+        ArgumentOutOfRangeException.ThrowIfLessThan(count, 1);
         var tenantId = tenant.TenantId;
         if (tenantId == Guid.Empty)
         {
@@ -22,28 +25,15 @@ internal sealed class QuoteNumbers(ScorecardDbContext db, ITenantContext tenant)
 
         for (var attempt = 0; attempt < 3; attempt++)
         {
-            var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
-            await using (transaction.ConfigureAwait(false))
+            if (await IncrementAsync(tenantId, year, count, cancellationToken).ConfigureAwait(false) is { } last)
             {
-                var updated = await db.QuoteSequences
-                    .Where(s => s.TenantId == tenantId && s.Year == year)
-                    .ExecuteUpdateAsync(u => u.SetProperty(s => s.Last, s => s.Last + 1), cancellationToken)
-                    .ConfigureAwait(false);
-                if (updated == 1)
-                {
-                    var value = await db.QuoteSequences
-                        .Where(s => s.TenantId == tenantId && s.Year == year)
-                        .Select(s => s.Last)
-                        .SingleAsync(cancellationToken)
-                        .ConfigureAwait(false);
-                    await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
-                    return value;
-                }
+                return last - count + 1;
             }
 
-            var first = new QuoteSequence { TenantId = tenantId, Year = year, Last = 1 };
+            var first = new QuoteSequence { TenantId = tenantId, Year = year, Last = count };
             try
             {
+                // Inside an import's transaction EF sets a savepoint, so losing this race does not end it.
                 db.QuoteSequences.Add(first);
                 await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
                 return 1;
@@ -56,5 +46,30 @@ internal sealed class QuoteNumbers(ScorecardDbContext db, ITenantContext tenant)
         }
 
         throw new InvalidOperationException("No quote number could be allocated.");
+    }
+
+    /// <summary>The counter's new value, or null when the year has no row yet. Joins the caller's transaction if there is one.</summary>
+    private async Task<int?> IncrementAsync(Guid tenantId, int year, int count, CancellationToken cancellationToken)
+    {
+        if (db.Database.CurrentTransaction is not null)
+        {
+            return await UpdateAsync().ConfigureAwait(false);
+        }
+
+        var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        await using (transaction.ConfigureAwait(false))
+        {
+            var value = await UpdateAsync().ConfigureAwait(false);
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+            return value;
+        }
+
+        async Task<int?> UpdateAsync()
+        {
+            var counter = db.QuoteSequences.Where(s => s.TenantId == tenantId && s.Year == year);
+            return await counter.ExecuteUpdateAsync(u => u.SetProperty(s => s.Last, s => s.Last + count), cancellationToken).ConfigureAwait(false) == 1
+                ? await counter.Select(s => s.Last).SingleAsync(cancellationToken).ConfigureAwait(false)
+                : null;
+        }
     }
 }
