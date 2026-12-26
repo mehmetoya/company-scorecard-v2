@@ -30,7 +30,7 @@ public sealed class ImportQuotesCommandHandler(
 {
     public async ValueTask<Result<ImportReport>> Handle(ImportQuotesCommand command, CancellationToken cancellationToken) =>
         await run.RunAsync(
-            new QuoteImport(quotes, numbers, caller, organization, clock, caller.Role == Role.Sales ? await quotes.OwnEmailAsync(cancellationToken).ConfigureAwait(false) : null),
+            new QuoteImport(quotes, numbers, caller, organization, clock, await quotes.OwnEmailAsync(cancellationToken).ConfigureAwait(false)),
             command.File, command.Save, cancellationToken).ConfigureAwait(false);
 }
 
@@ -60,12 +60,12 @@ internal sealed class ImportedQuoteValidator : AbstractValidator<ImportedQuote>
 }
 
 /// <summary>Spec 0012, R-8: open quotes, drafts or already sent ones.</summary>
-/// <param name="onlyFor">
-/// The normalized e-mail of a Sales caller, who imports own quotes only; null for the Owner. Their rows are
-/// told apart by this address, so an answer never says that a colleague's row was imported before (B-49).
+/// <param name="ownEmail">
+/// The caller's normalized e-mail: a blank responsible is the caller, and the key of the row says so. So Sales,
+/// who import own quotes only, are never told that a colleague's row was imported before (B-49).
 /// </param>
 internal sealed class QuoteImport(
-    IQuoteImports quotes, IQuoteNumbers numbers, ITenantContext caller, ICurrentOrganization organization, TimeProvider clock, string? onlyFor) : IImportKind<ImportedQuote>
+    IQuoteImports quotes, IQuoteNumbers numbers, ITenantContext caller, ICurrentOrganization organization, TimeProvider clock, string ownEmail) : IImportKind<ImportedQuote>
 {
     private const string CustomerColumn = "Müşteri";
     private const string Title = "Teklif başlığı";
@@ -111,7 +111,7 @@ internal sealed class QuoteImport(
         var row = new ImportedQuote(
             cells.Text(CustomerColumn), cells.Text(Title), cells.Amount(Amount), cells.Date(ValidUntil), cells.Date(SentOn), cells.Text(Responsible), cells.Text(ScopeNote));
         cells.Fail(Rules.Validate(row), ColumnOf);
-        if (onlyFor is not null && row.Responsible is { } named && quotes.NormalizeEmail(named) != onlyFor)
+        if (caller.Role == Role.Sales && row.Responsible is { } named && quotes.NormalizeEmail(named) != ownEmail)
         {
             // Before the row is looked for, and one answer for every address: neither the row nor the account shows.
             cells.Fail(Responsible, "Yalnız kendi teklifinizi aktarabilirsiniz. Hücreyi boş bırakın ya da kendi e-postanızı yazın.");
@@ -130,7 +130,7 @@ internal sealed class QuoteImport(
         row.Price.ToString(),
         Iso(row.ValidUntil),
         Iso(row.SentOn),
-        row.Responsible is null ? onlyFor : quotes.NormalizeEmail(row.Responsible),
+        row.Responsible is null ? ownEmail : quotes.NormalizeEmail(row.Responsible),
         row.ScopeNote);
 
     public Task<IReadOnlySet<string>> KnownAsync(IReadOnlyCollection<string> keys, CancellationToken cancellationToken) => quotes.KnownKeysAsync(keys, cancellationToken);

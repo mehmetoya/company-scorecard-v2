@@ -227,8 +227,30 @@ public sealed class ImportQuotesTests : IAsyncLifetime
         // Their own quote they may know, whoever imported it and however the row names them.
         Assert.Equal((0, 1, 0), (await sales.PreviewAsync("quotes", ImportCalls.Quotes(aslis))).Counts);
         Assert.Equal((0, 1, 0), (await sales.PreviewAsync("quotes", ImportCalls.Quotes(aslis[..5]))).Counts);
+        // For the Owner too a blank responsible is the Owner: what Sales imported for themselves is another row.
+        var forSales = ImportCalls.Quotes(["Vega Lojistik", "Satış'ın kendisi", "1000", "15.01.2027"]);
+        Assert.True((await sales.ImportAsync("quotes", forSales)).Saved);
+        Assert.Equal((1, 0, 0), (await owner.PreviewAsync("quotes", forSales)).Counts);
         // The Owner sees all quotes, and is told.
         Assert.Equal((0, 3, 0), (await owner.PreviewAsync("quotes", ImportCalls.Quotes(ozans, owners, aslis))).Counts);
+    }
+
+    [Fact]
+    public async Task BlankResponsible_IsTheUploader_WhateverTheirRole()
+    {
+        var owner = await api.SignedInClientAsync(Seed.BoreasOwner);
+        await api.ActiveUserAsync(owner, "yukselen@boreas.test", "Sales");
+        var file = ImportCalls.Quotes(["Vega Lojistik", "Terfi", "100", "15.01.2027"]);
+        var named = ImportCalls.Quotes(["Vega Lojistik", "Terfi", "100", "15.01.2027", null, "Yukselen@boreas.test"]);
+        var before = await api.SignedInWithAsync("yukselen@boreas.test", UserCalls.NewPassword);
+        Assert.True((await before.ImportAsync("quotes", file)).Saved);
+
+        (await owner.PutRoleAsync((await owner.UserAsync("yukselen@boreas.test")).Id, "Owner")).EnsureSuccessStatusCode();
+        var after = await api.SignedInWithAsync("yukselen@boreas.test", UserCalls.NewPassword);
+
+        // The same person and the same row: neither the new role nor writing the address out makes a second quote.
+        Assert.Equal((0, 1, 0), (await after.PreviewAsync("quotes", file)).Counts);
+        Assert.Equal((0, 1, 0), (await after.PreviewAsync("quotes", named)).Counts);
     }
 
     [Fact]

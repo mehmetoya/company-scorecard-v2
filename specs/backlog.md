@@ -61,6 +61,6 @@ fix-2 lands here with `Deferred by: auto`). Nothing lands here without that deci
 - B-41 — kapandı, 2026-12-26: 768–1100 px arasında projeksiyon tablosunun iç hücre boşluğu 8 px; 1024 px'te aylık 99.999.999 ₺ ile de bütün sütunlar kutuya sığar (Chromium ölçümü), daha geniş tutar kutuda kayar
 - B-29 — kapandı, 2026-12-26: ay süzgeci kurumun ilk ve son giderinin ayına kadar uzar; aralığı gider listesi yanıtı verir (`firstMonth`, `lastMonth`)
 - B-37 — kapandı, 2026-12-26: bağlantıyla parola kaydedilince giriş sayfası "Parolanız kaydedildi, giriş yapın." der
-- B-49 — kapandı, 2026-12-26: Satış'ın satırı kendi e-postasıyla aranır; başkasının satırı aktarılmış olsa da aynı "yalnız kendi teklifiniz" yanıtını alır, boş sorumlu Satış'ın kendisidir.
+- B-49 — kapandı, 2026-12-26: Satış'ın satırı kendi e-postasıyla aranır; başkasının satırı aktarılmış olsa da aynı "yalnız kendi teklifiniz" yanıtını alır, boş sorumlu her rolde yükleyenin kendisidir.
 - B-50 — kapandı, 2026-12-26: sayı biçimi ₺, TL ve TRY dışında para birimi gösteren tutar hücresi, para birimini söyleyen bir hatadır.
 - B-51 — kapandı, 2026-12-26: 4.000 karakteri aşan hücre alan kurallarından önce reddedilir, paylaşılan metin bir kez incelenir; aynı dosya 530 ms'den 80 ms'ye indi.

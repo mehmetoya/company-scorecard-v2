@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Scorecard.Domain.Common;
 
 namespace Scorecard.Infrastructure.Excel;
 
@@ -10,12 +11,14 @@ internal static class CurrencyFormats
 {
     private const int ShownLength = 10;
 
-    private static readonly HashSet<string> Lira = new(StringComparer.OrdinalIgnoreCase) { "₺", "TL", "TRY" };
+    /// <summary>As <see cref="Plain"/> writes them; ₤ and YTL stand in files from before 2012.</summary>
+    private static readonly HashSet<string> Lira = new(StringComparer.Ordinal) { "₺", "₤", "tl", "ytl", "try", "lira", "türk lirasi" };
 
     /// <summary>What people write as words. Other words ("KDV hariç") say nothing about the currency.</summary>
-    private static readonly HashSet<string> OtherNames = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly HashSet<string> OtherNames = new(StringComparer.Ordinal)
     {
-        "USD", "EUR", "EURO", "AVRO", "DOLAR", "GBP", "STERLIN", "CHF", "JPY", "CNY", "RUB", "SAR", "AED", "AZN", "BGN", "RON", "SEK", "NOK", "DKK", "CAD", "AUD",
+        "usd", "eur", "euro", "avro", "dolar", "dolari", "gbp", "sterlin", "sterlini", "chf", "frank", "jpy", "cny", "rub", "ruble", "sar", "aed", "kwd", "azn", "manat",
+        "bgn", "ron", "pln", "zł", "sek", "nok", "dkk", "cad", "aud",
     };
 
     /// <summary>
@@ -39,10 +42,10 @@ internal static class CurrencyFormats
                     var inside = code.AsSpan(i + 1, closed - i - 1);
                     if (inside.StartsWith("$", StringComparison.Ordinal))
                     {
-                        // "[$€-407]": the symbol, then the language; "[$-41F]" is a language only.
-                        var dash = inside.LastIndexOf('-');
+                        // "[$€-407]" or "[$€-de-DE]": the symbol, then the language; "[$-41F]" is a language only.
+                        var dash = inside.IndexOf('-');
                         var symbol = (dash < 0 ? inside[1..] : inside[1..dash]).Trim().ToString();
-                        if (symbol.Length > 0 && !Lira.Contains(symbol))
+                        if (symbol.Any(c => char.IsLetter(c) || IsSign(c)) && !Lira.Contains(Plain(symbol)))
                         {
                             return Shown(symbol);
                         }
@@ -57,7 +60,7 @@ internal static class CurrencyFormats
                     i++; // the width of a character, or one that fills the cell
                     break;
                 default:
-                    shown.Append(char.GetUnicodeCategory(code[i]) == UnicodeCategory.CurrencySymbol ? code[i] : ' ');
+                    shown.Append(IsSign(code[i]) ? code[i] : ' ');
                     break;
             }
         }
@@ -69,15 +72,20 @@ internal static class CurrencyFormats
     {
         foreach (var c in text)
         {
-            if (char.GetUnicodeCategory(c) == UnicodeCategory.CurrencySymbol && c != '₺')
+            if (IsSign(c) && c is not ('₺' or '₤'))
             {
                 return c.ToString();
             }
         }
 
-        var word = new string([.. text.Select(c => char.IsLetter(c) ? c : ' ')]).Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault(OtherNames.Contains);
+        var word = new string([.. text.Select(c => char.IsLetter(c) ? c : ' ')]).Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault(w => OtherNames.Contains(Plain(w)));
         return word is null ? null : Shown(word);
     }
+
+    private static bool IsSign(char c) => char.GetUnicodeCategory(c) == UnicodeCategory.CurrencySymbol;
+
+    /// <summary>"STERLIN", "STERLİN" and "sterlin" are one word, and so are "TL." and "TL".</summary>
+    private static string Plain(string text) => TurkishText.Fold(text).Replace('ı', 'i').Trim('.', ' ');
 
     private static int End(string code, int from, char end)
     {
