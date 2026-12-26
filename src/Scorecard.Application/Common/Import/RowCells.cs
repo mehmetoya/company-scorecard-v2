@@ -26,6 +26,11 @@ public sealed class RowCells(SheetRow row, SheetTemplate template, Sheet sheet, 
     public string? Text(string header)
     {
         var cell = Cell(header);
+        if (IsTooLong(header, cell))
+        {
+            return null;
+        }
+
         switch (cell.Kind)
         {
             case CellKind.FormulaWithoutText:
@@ -89,6 +94,12 @@ public sealed class RowCells(SheetRow row, SheetTemplate template, Sheet sheet, 
         if (cell.Kind == CellKind.Date)
         {
             Fail(header, "Excel bu hücreyi tarihe çevirmiş; tutarı 1.234,56 biçiminde yeniden yazın.");
+            return null;
+        }
+
+        if (cell.Currency is { } currency)
+        {
+            Fail(header, $"Hücre {currency} biçiminde; yalnız TL tutar aktarılır. TL karşılığını yazıp hücrenin para birimini kaldırın.");
             return null;
         }
 
@@ -160,8 +171,24 @@ public sealed class RowCells(SheetRow row, SheetTemplate template, Sheet sheet, 
         }
     }
 
+    private bool IsTooLong(string header, SheetCell cell)
+    {
+        if (cell.Text.Length <= ImportLimits.CellTextLength)
+        {
+            return false;
+        }
+
+        Fail(header, "Hücredeki metin çok uzun.");
+        return true;
+    }
+
     private bool IsBlankOrFormula(string header, SheetCell cell)
     {
+        if (IsTooLong(header, cell))
+        {
+            return true;
+        }
+
         if (cell.Kind is CellKind.Formula or CellKind.FormulaWithoutText)
         {
             Fail(header, "Formül kabul edilmez; hücreye değeri yazın.");

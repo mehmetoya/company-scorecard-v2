@@ -1,3 +1,4 @@
+using ClosedXML.Excel;
 using Microsoft.EntityFrameworkCore;
 using Scorecard.Api.IntegrationTests.Infrastructure;
 using Scorecard.Infrastructure.Seeding;
@@ -142,6 +143,57 @@ public sealed class ImportExpensesTests : IAsyncLifetime
         Assert.Equal([2, 4], more.SkippedRows);
         Assert.Equal((1, 2, 0), back.Counts);
         Assert.Equal(3, (await finance.ExpensesAsync("2026-12")).Items.Count(e => e.Description == "Kahve"));
+    }
+
+    [Fact]
+    public async Task AmountShownInAnotherCurrency_IsAnError()
+    {
+        // B-50: "$1.000" was imported as ₺1.000, because the number itself is a bare 1000.
+        (string Format, string? Shown)[] formats =
+        [
+            ("#,##0.00", null),
+            ("General", null),
+            ("₺#,##0.00", null),
+            ("[$₺-41F]#,##0.00", null),
+            ("[$TRY] #,##0.00", null),
+            ("#,##0.00\\ \"TL\"", null),
+            ("_-* #,##0.00\\ \"₺\"_-;-* #,##0.00\\ \"₺\"_-;_-* \"-\"??\\ \"₺\"_-;_-@_-", null),
+            ("#,##0.00 \"KDV hariç\";[Red]-#,##0.00", null),
+            ("[$-409]#,##0.00", null),
+            ("$#,##0.00", "$"),
+            ("\"$\"#,##0.00", "$"),
+            ("\\$#,##0.00", "$"),
+            ("[$$-409]#,##0.00", "$"),
+            ("#,##0.00\\ [$€-1]", "€"),
+            ("_-[$£-809]* #,##0.00_-", "£"),
+            ("[$USD] #,##0.00", "USD"),
+            ("#,##0.00 \"USD\"", "USD"),
+            ("#,##0.00\" euro\"", "euro"),
+            ("#,##0.00;[Red]-$#,##0.00", "$"),
+        ];
+        using var workbook = new XLWorkbook();
+        var data = workbook.AddWorksheet("Giderler");
+        for (var i = 0; i < ImportCalls.ExpenseHeaders.Length; i++)
+        {
+            data.Cell(1, i + 1).SetValue(ImportCalls.ExpenseHeaders[i]);
+        }
+
+        for (var i = 0; i < formats.Length; i++)
+        {
+            data.Cell(i + 2, 1).SetValue("01.12.2026");
+            data.Cell(i + 2, 2).SetValue("Kira");
+            data.Cell(i + 2, 3).SetValue(1000 + i);
+            data.Cell(i + 2, 3).Style.NumberFormat.Format = formats[i].Format;
+        }
+
+        var finance = await api.SignedInClientAsync(Seed.BoreasFinance);
+        var report = await finance.ImportAsync("expenses", ImportCalls.Bytes(workbook));
+
+        Assert.Equal(
+            formats.Select((f, i) => (Row: i + 2, f.Shown)).Where(f => f.Shown is not null)
+                .Select(f => (f.Row, "C", $"Hücre {f.Shown} biçiminde; yalnız TL tutar aktarılır. TL karşılığını yazıp hücrenin para birimini kaldırın.")),
+            report.Errors.Select(e => (e.Row, e.Column, e.Message)));
+        Assert.False(report.Saved);
     }
 
     [Fact]

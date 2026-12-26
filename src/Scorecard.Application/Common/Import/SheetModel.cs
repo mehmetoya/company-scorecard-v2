@@ -32,7 +32,8 @@ public enum CellKind
 }
 
 /// <summary>A cell as the file holds it; <see cref="Text"/> is what the user sees there.</summary>
-public readonly record struct SheetCell(CellKind Kind, string Text, decimal Number = 0m, DateOnly Date = default)
+/// <param name="Currency">Set when a number is shown in another currency than the lira: "$".</param>
+public readonly record struct SheetCell(CellKind Kind, string Text, decimal Number = 0m, DateOnly Date = default, string? Currency = null)
 {
     public static readonly SheetCell Blank = new(CellKind.Blank, string.Empty);
 }

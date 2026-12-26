@@ -98,6 +98,32 @@ public sealed class ImportFileTests(ApiFactory api) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task HugeText_InEveryRow_IsOneErrorPerCell()
+    {
+        // B-51: one text of 32.767 characters, named by every cell of 5.000 rows, went through every rule of its field.
+        const string TooLong = "Hücredeki metin çok uzun.";
+        var owner = await api.SignedInClientAsync(Seed.BoreasOwner);
+        var rows = string.Concat(Enumerable.Range(2, 5000).Select(r =>
+            $"<row r=\"{r}\">" + string.Concat("ABCDEFG".Select(c => $"<c r=\"{c}{r}\" t=\"s\"><v>0</v></c>")) + "</row>"));
+
+        foreach (var text in new[] { new string('n', 32_767), "a" + new string(' ', 32_765) + "a" })
+        {
+            var report = await owner.PreviewAsync("quotes", Workbook(Cells(ImportCalls.QuoteHeaders) + rows, texts: $"<si><t xml:space=\"preserve\">{text}</t></si>"));
+
+            Assert.Equal(35_000, report.ErrorCount);
+            Assert.All(report.Errors, e => Assert.Equal(TooLong, e.Message));
+        }
+
+        // A text that is only too long for its field still hears the field's own rule; spaces alone are a blank cell.
+        var note = await owner.PreviewAsync("quotes", ImportCalls.Quotes(["Vega Lojistik", "Başlık", "1", "15.01.2027", null, null, new string('n', 2001)]));
+        Assert.Contains("2000", note.Errors.Single().Message, StringComparison.Ordinal);
+        var blank = await owner.PreviewAsync("quotes", Workbook(
+            Cells(ImportCalls.QuoteHeaders) + """<row r="2"><c r="A2" t="inlineStr"><is><t>Vega Lojistik</t></is></c><c r="G2" t="s"><v>0</v></c></row>""",
+            texts: "<si><t xml:space=\"preserve\">" + new string(' ', 32_767) + "</t></si>"));
+        Assert.DoesNotContain(blank.Errors, e => e.Column == "G");
+    }
+
+    [Fact]
     public async Task Columns_AreFoundByHeader_AMissingOneIsRefused()
     {
         var owner = await api.SignedInClientAsync(Seed.BoreasOwner);
