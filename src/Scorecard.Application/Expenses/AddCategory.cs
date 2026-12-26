@@ -1,3 +1,4 @@
+using FluentValidation;
 using Mediator;
 using Scorecard.Application.Common;
 using Scorecard.Domain.Expenses;
@@ -8,6 +9,11 @@ namespace Scorecard.Application.Expenses;
 /// <summary>R-3: Owner and Finance add a category; the name is unique by Turkish folding.</summary>
 [AllowRoles(Role.Owner, Role.Finance)]
 public sealed record AddCategoryCommand(string? Name) : ICommand<Result<CategoryView>>;
+
+public sealed class AddCategoryCommandValidator : AbstractValidator<AddCategoryCommand>
+{
+    public AddCategoryCommandValidator() => TypedText.OneLine(this, c => c.Name, "name", "Kategori adı");
+}
 
 public sealed class AddCategoryCommandHandler(IExpenseStore store, ITenantContext caller, TimeProvider clock) : ICommandHandler<AddCategoryCommand, Result<CategoryView>>
 {

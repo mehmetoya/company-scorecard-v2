@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { ApiError, SessionExpiredError } from '../api/client'
 import { getJobs, jobKeys, type JobFilters } from '../api/jobs'
 import { shownData } from '../api/shownData'
 import type { JobRow, JobStatusFilter } from '../api/types'
@@ -9,28 +8,13 @@ import { useMe } from '../auth/AuthProvider'
 import { AppShell } from '../components/AppShell'
 import { JobPlanPanel, JobStatusBadge } from '../components/JobPlanPanel'
 import { JobsTabs } from '../components/JobsTabs'
+import { LoadFailed } from '../components/LoadFailed'
+import { StaleNotice } from '../components/StaleNotice'
 import { allocationLabel, contractLabel } from '../lib/allocation'
 import { canWriteJobs } from '../sections'
 import { strings } from '../strings.tr'
 
 const t = strings.jobs
-
-function Failed({ traceId, onRetry }: { traceId: string | undefined; onRetry: () => void }) {
-  return (
-    <div role="alert" className="panel panel-center panel-error">
-      <h2 className="panel-title-sm">{t.errorTitle}</h2>
-      <p className="panel-body">{t.errorBody}</p>
-      {traceId && (
-        <p className="panel-body">
-          {t.supportCode} <code className="trace-id">{traceId}</code>
-        </p>
-      )}
-      <button type="button" className="button-primary" onClick={onRetry}>
-        {t.retry}
-      </button>
-    </div>
-  )
-}
 
 function NewJobLink() {
   return (
@@ -118,13 +102,9 @@ export function JobsPage() {
     )
     // A failed refetch keeps the list it had, and with it the open plan and its dialog.
   } else if (!data) {
-    body =
-      query.error instanceof SessionExpiredError ? null : (
-        <Failed
-          traceId={query.error instanceof ApiError ? query.error.traceId : undefined}
-          onRetry={() => void query.refetch()}
-        />
-      )
+    body = (
+      <LoadFailed title={t.errorTitle} error={query.error} onRetry={() => void query.refetch()} />
+    )
   } else if (none) {
     body = (
       <div className="panel panel-center">
@@ -202,6 +182,7 @@ export function JobsPage() {
         </h1>
         {data && !none && <p className="small muted">{t.headNote}</p>}
       </div>
+      <StaleNotice query={query} what="list" />
       {body}
     </AppShell>
   )

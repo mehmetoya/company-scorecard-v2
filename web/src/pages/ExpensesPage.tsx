@@ -1,41 +1,25 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { ApiError, SessionExpiredError } from '../api/client'
 import { deleteExpense, expenseKeys, getCategories, getExpenses } from '../api/expenses'
 import { shownData } from '../api/shownData'
 import type { ExpenseList, ExpenseRow } from '../api/types'
 import { AppShell } from '../components/AppShell'
 import { ConfirmDialog } from '../components/ConfirmDialog'
+import { LoadFailed } from '../components/LoadFailed'
 import { MonthSelect } from '../components/MonthSelect'
+import { StaleNotice } from '../components/StaleNotice'
 import { formatDate, formatMoney } from '../lib/format'
 import { addMonths, currentPeriod, formatPeriod } from '../lib/period'
 import { strings } from '../strings.tr'
 
 const t = strings.expenses
 
-/** What the list offers around today; an address with another month still shows it. */
+/** What the month list offers around today, at least; it reaches the first and last expense too (B-29). */
 const MONTHS_BACK = 24
 const MONTHS_AHEAD = 24
 
 const nameOf = (row: ExpenseRow) => row.description ?? row.categoryName
-
-function Failed({ traceId, onRetry }: { traceId: string | undefined; onRetry: () => void }) {
-  return (
-    <div role="alert" className="panel panel-center panel-error">
-      <h2 className="panel-title-sm">{t.errorTitle}</h2>
-      <p className="panel-body">{t.errorBody}</p>
-      {traceId && (
-        <p className="panel-body">
-          {t.supportCode} <code className="trace-id">{traceId}</code>
-        </p>
-      )}
-      <button type="button" className="button-primary" onClick={onRetry}>
-        {t.retry}
-      </button>
-    </div>
-  )
-}
 
 function ExpenseTable({
   data,
@@ -139,6 +123,11 @@ export function ExpensesPage() {
   // total and dates would describe the wrong one).
   const shown = shownData(query)
   const data = shown?.month === month ? shown : undefined
+  const from = addMonths(now, -MONTHS_BACK)
+  const to = addMonths(now, MONTHS_AHEAD)
+  const { firstMonth, lastMonth } = shown ?? {}
+  // The row went with its list; the question about it must not come back with the next one (B-40).
+  if (deleting && !data) setDeleting(null)
 
   let body
   if (!data && !query.isError) {
@@ -149,13 +138,9 @@ export function ExpensesPage() {
     )
     // A failed re-read keeps the list it had; a 403 is an answer and takes it away.
   } else if (!data) {
-    body =
-      query.error instanceof SessionExpiredError ? null : (
-        <Failed
-          traceId={query.error instanceof ApiError ? query.error.traceId : undefined}
-          onRetry={() => void query.refetch()}
-        />
-      )
+    body = (
+      <LoadFailed title={t.errorTitle} error={query.error} onRetry={() => void query.refetch()} />
+    )
   } else if (data.items.length === 0) {
     body = (
       <div className="panel panel-center">
@@ -194,8 +179,8 @@ export function ExpensesPage() {
             id="filter-month"
             label={t.filterMonth}
             value={month}
-            from={addMonths(now, -MONTHS_BACK)}
-            to={addMonths(now, MONTHS_AHEAD)}
+            from={firstMonth && firstMonth < from ? firstMonth : from}
+            to={lastMonth && lastMonth > to ? lastMonth : to}
             onChange={(value) => {
               setNotice('')
               setParams({ ay: value })
@@ -227,6 +212,7 @@ export function ExpensesPage() {
       <p role="status" className="notice small muted">
         {notice}
       </p>
+      <StaleNotice query={query} what="list" />
       {body}
       {data && deleting && (
         <ConfirmDialog

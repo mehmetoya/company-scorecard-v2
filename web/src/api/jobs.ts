@@ -1,4 +1,5 @@
 // Spec 0005: the job calls. Amounts travel as strings, months as "YYYY-MM".
+import { searchText } from '../lib/search'
 import { apiGet, apiSend } from './client'
 import type {
   JobDetail,
@@ -17,7 +18,8 @@ export interface JobFilters {
 export function getJobs(filters: JobFilters): Promise<JobList> {
   const params = new URLSearchParams()
   if (filters.status !== 'all') params.set('status', filters.status)
-  if (filters.search.trim()) params.set('q', filters.search.trim())
+  const search = searchText(filters.search)
+  if (search) params.set('q', search)
   const query = params.toString()
   return apiGet<JobList>(`/api/jobs${query ? `?${query}` : ''}`)
 }

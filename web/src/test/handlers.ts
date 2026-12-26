@@ -58,6 +58,12 @@ export const people: Record<string, Me> = {
     role: 'Finance',
     organizationName: 'Boreas Mühendislik A.Ş.',
   },
+  'kerem@kuzey.test': {
+    userId: 'u-9',
+    displayName: 'Kerem Kuzey',
+    role: 'Owner',
+    organizationName: 'Kuzey Enerji A.Ş.',
+  },
 }
 
 export function emailFor(role: Role): string {
@@ -634,7 +640,10 @@ const beforeToday = (date: string) => date < '2026-12-20'
 
 let tokenSeq = 0
 const issue = () => {
-  backend.validToken = `token-${++tokenSeq}`
+  // Shaped like the server's: the client reads whose it is (sub, role), nothing else.
+  const { userId: sub, role } = backend.signedIn ?? {}
+  const claims = btoa(JSON.stringify({ sub, role, jti: ++tokenSeq }))
+  backend.validToken = `header.${claims}.signature`
   return HttpResponse.json({ accessToken: backend.validToken, expiresAt: '2026-12-20T09:15:00Z' })
 }
 
@@ -742,6 +751,28 @@ const userHandlers = [
     user.role = role
     return HttpResponse.json(user)
   }),
+  // B-45: the customer links this user made that still open an open quote.
+  http.get('*/api/users/:id/approval-links', ({ request, params }) => {
+    if (!authorized(request)) return unauthorized()
+    if (backend.signedIn?.role !== 'Owner') return forbidden()
+    const user = backend.users.find((u) => u.id === params.id)
+    if (!user) return notFound()
+    return HttpResponse.json(
+      backend.quotes.flatMap((q) =>
+        q.approvalLink?.createdByName === user.displayName &&
+        (q.status === 'Sent' || q.status === 'InRevision')
+          ? {
+              linkId: `link-${q.id}`,
+              quoteId: q.id,
+              number: q.number,
+              title: q.title,
+              customerTitle: q.customerTitle,
+              expiresAt: q.approvalLink.expiresAt,
+            }
+          : [],
+      ),
+    )
+  }),
   http.post('*/api/users/:id/:action', ({ request, params }) => {
     if (!authorized(request)) return unauthorized()
     backend.calls.push(`${String(params.action)} ${String(params.id)}`)
@@ -750,6 +781,12 @@ const userHandlers = [
     if (params.action === 'close') {
       if (lastOwner(user)) return lastOwnerAnswer()
       user.status = 'Closed'
+      return HttpResponse.json(user)
+    }
+    if (params.action === 'cancel-invitation') {
+      if (user.status !== 'Invited')
+        return conflict('user_state', 'Bu işlem kullanıcının şu anki durumunda yapılamaz.')
+      backend.users = backend.users.filter((u) => u !== user)
       return HttpResponse.json(user)
     }
     if (params.action === 'reopen') {
@@ -1415,6 +1452,12 @@ export const handlers = [
       month,
       monthTotal: total(all),
       listTotal: total(items),
+      firstMonth: backend.expenses.map((e) => e.date.slice(0, 7)).sort()[0] ?? null,
+      lastMonth:
+        backend.expenses
+          .flatMap((e) => [e.date.slice(0, 7), e.lastMonth ?? ''])
+          .sort()
+          .at(-1) ?? null,
       items: items.map((e) => ({ ...e, occursOn: `${month}${e.date.slice(7)}` })),
     })
   }),

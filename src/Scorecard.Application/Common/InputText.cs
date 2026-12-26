@@ -2,7 +2,7 @@ using System.Text;
 
 namespace Scorecard.Application.Common;
 
-/// <summary>Rules for typed text: the sign-in's e-mail, the approver's name, and an invited user's name and e-mail.</summary>
+/// <summary>What typed text may hold: the sign-in's e-mail, names, and through <see cref="TypedText"/> every free-text field.</summary>
 public static class InputText
 {
     /// <summary>

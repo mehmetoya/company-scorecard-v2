@@ -60,6 +60,7 @@ public sealed class UserListTests(ApiFactory api) : IClassFixture<ApiFactory>
             await client.PostUserAsync(target.Id, "close"),
             await client.PostUserAsync(target.Id, "reopen"),
             await client.PostUserAsync(target.Id, "password-link"),
+            await client.PostUserAsync(target.Id, "cancel-invitation"),
         ];
 
         Assert.All(responses, r => Assert.Equal(HttpStatusCode.Forbidden, r.StatusCode));

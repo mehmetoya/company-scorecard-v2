@@ -347,6 +347,9 @@ export interface ExpenseList {
   /** The whole month, whatever the filter shows. */
   monthTotal: Money
   listTotal: Money
+  /** The months of the organization's first and last expense, whatever the filter shows (B-29). */
+  firstMonth: string | null
+  lastMonth: string | null
   items: ExpenseRow[]
 }
 
@@ -397,6 +400,16 @@ export interface UserAccount {
   /** Only while an invitation waits. */
   linkExpiresAt: string | null
   linkExpired: boolean
+}
+
+/** B-45: a customer link in force that this user made, and the open quote it opens. */
+export interface UserApprovalLink {
+  linkId: string
+  quoteId: string
+  number: string
+  title: string
+  customerTitle: string
+  expiresAt: string
 }
 
 /** A one-time link's key: the server returns it once and keeps only its hash. */

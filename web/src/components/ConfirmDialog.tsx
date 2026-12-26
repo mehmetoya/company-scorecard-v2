@@ -37,6 +37,7 @@ export function ConfirmDialog({
   const [busy, setBusy] = useState(false)
 
   const confirm = async () => {
+    if (busy) return
     setBusy(true)
     setFailure(null)
     try {
@@ -74,7 +75,7 @@ export function ConfirmDialog({
           <button
             type="button"
             className={danger ? 'button-primary button-danger' : 'button-primary'}
-            disabled={busy}
+            aria-disabled={busy ? true : undefined}
             onClick={() => void confirm()}
           >
             {submitLabel}

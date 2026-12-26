@@ -1,8 +1,15 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { ApiError, SessionExpiredError } from '../api/client'
-import { getPipeline, getQuote, quoteKeys, sendQuote, type PipelineFilters } from '../api/quotes'
+import { ApiError } from '../api/client'
+import {
+  getPipeline,
+  getQuote,
+  quoteKeys,
+  rereadQuoteIfStale,
+  sendQuote,
+  type PipelineFilters,
+} from '../api/quotes'
 import { shownData } from '../api/shownData'
 import type { Pipeline, QuoteDetail, QuoteRow, StatusFilter } from '../api/types'
 import { useMe } from '../auth/AuthProvider'
@@ -10,32 +17,17 @@ import { AppShell } from '../components/AppShell'
 import { ApprovalLinkPanel } from '../components/ApprovalLinkPanel'
 import { AssignQuoteDialog } from '../components/AssignQuoteDialog'
 import { CloseQuoteDialog } from '../components/CloseQuoteDialog'
+import { LoadFailed, quoteFailedText } from '../components/LoadFailed'
 import { RevisionChain } from '../components/RevisionChain'
+import { StaleNotice } from '../components/StaleNotice'
 import { StatusBadge } from '../components/StatusBadge'
+import { useKeptFocus } from '../components/useKeptFocus'
 import { WinRatePanel } from '../components/WinRatePanel'
 import { formatDate, formatMoney } from '../lib/format'
 import { canAssignQuotes, canWriteQuotes } from '../sections'
 import { strings } from '../strings.tr'
 
 const t = strings.quotes
-
-// Every error the API writes carries a traceId; without one the server was not reached (spec 0011, S-1).
-function Failed({ traceId, onRetry }: { traceId: string | undefined; onRetry: () => void }) {
-  return (
-    <div role="alert" className="panel panel-center panel-error">
-      <h2 className="panel-title-sm">{traceId ? t.errorTitle : strings.unreachable.title}</h2>
-      <p className="panel-body">{traceId ? t.errorBody : strings.unreachable.body}</p>
-      {traceId && (
-        <p className="panel-body">
-          {t.supportCode} <code className="trace-id">{traceId}</code>
-        </p>
-      )}
-      <button type="button" className="button-primary" onClick={onRetry}>
-        {t.retry}
-      </button>
-    </div>
-  )
-}
 
 function Empty({ canWrite }: { canWrite: boolean }) {
   return (
@@ -124,6 +116,8 @@ function ChainPanel({
 }) {
   const queryClient = useQueryClient()
   const query = useQuery({ queryKey: quoteKeys.detail(id), queryFn: () => getQuote(id) })
+  const title = useRef<HTMLHeadingElement>(null)
+  useKeptFocus(title)
   const closeButton = useRef<HTMLButtonElement>(null)
   const [closing, setClosing] = useState(false)
   const assignButton = useRef<HTMLButtonElement>(null)
@@ -145,7 +139,16 @@ function ChainPanel({
     )
   // A failed refetch keeps the quote it had: an open dialog and what was chosen in it stay.
   const quote = shownData(query)
-  if (!quote) return <p className="panel-text">{strings.quoteForm.notFound}</p>
+  if (!quote) {
+    // The dialogs were about a quote that is gone; the next read must not bring them back (B-40).
+    if (closing) setClosing(false)
+    if (assigning) setAssigning(false)
+    return (
+      <p id="chain-title" ref={title} role="alert" tabIndex={-1} className="panel-text">
+        {quoteFailedText(query.error)}
+      </p>
+    )
+  }
   const current = quote.revisions.at(-1)
   const open = quote.status === 'Draft' || quote.status === 'Sent' || quote.status === 'InRevision'
 
@@ -154,12 +157,21 @@ function ChainPanel({
     await queryClient.invalidateQueries({ queryKey: quoteKeys.all })
   }
 
+  // The quote may have been read again meanwhile, and the button gone with its old state.
+  const giveFocusTo = (button: RefObject<HTMLButtonElement | null>) =>
+    (button.current ?? title.current)?.focus()
+
   const onSend = async () => {
+    if (busy) return
     setBusy(true)
     setFailure(null)
     try {
-      await refresh(await sendQuote(quote.id, quote.version))
+      const sent = await sendQuote(quote.id, quote.version)
+      // The button goes with the state it was for.
+      title.current?.focus()
+      await refresh(sent)
     } catch (error) {
+      rereadQuoteIfStale(queryClient, error)
       setFailure(
         error instanceof ApiError && error.status === 409
           ? (error.detail ?? t.changed)
@@ -172,9 +184,10 @@ function ChainPanel({
 
   return (
     <>
-      <h2 id="chain-title" className="chain-title">
+      <h2 id="chain-title" ref={title} tabIndex={-1} className="chain-title">
         {t.chainTitle(quote.number)}
       </h2>
+      <StaleNotice query={query} what="record" />
       <p className="chain-sub">
         {t.chainMeta(
           quote.title,
@@ -222,7 +235,7 @@ function ChainPanel({
             <button
               type="button"
               className="button-secondary button-tall"
-              disabled={busy}
+              aria-disabled={busy ? true : undefined}
               onClick={() => void onSend()}
             >
               {t.send}
@@ -264,10 +277,12 @@ function ChainPanel({
           quote={quote}
           onClose={() => {
             setClosing(false)
-            closeButton.current?.focus()
+            giveFocusTo(closeButton)
           }}
           onClosed={(closed) => {
             setClosing(false)
+            // The buttons go with the open quote; the message about the job takes the focus itself.
+            title.current?.focus()
             setOpenedJob(closed.job?.number ?? null)
             void refresh(closed)
           }}
@@ -278,11 +293,11 @@ function ChainPanel({
           quote={quote}
           onClose={() => {
             setAssigning(false)
-            assignButton.current?.focus()
+            giveFocusTo(assignButton)
           }}
           onAssigned={(assigned) => {
             setAssigning(false)
-            assignButton.current?.focus()
+            giveFocusTo(assignButton)
             void refresh(assigned)
           }}
         />
@@ -335,13 +350,9 @@ export function QuotePipelinePage() {
     )
     // A failed refetch keeps the list it had, and with it the open chain and its dialogs.
   } else if (!data) {
-    body =
-      query.error instanceof SessionExpiredError ? null : (
-        <Failed
-          traceId={query.error instanceof ApiError ? query.error.traceId : undefined}
-          onRetry={() => void query.refetch()}
-        />
-      )
+    body = (
+      <LoadFailed title={t.errorTitle} error={query.error} onRetry={() => void query.refetch()} />
+    )
   } else if (data.items.length === 0 && !filtered) {
     body = <Empty canWrite={canWrite} />
   } else {
@@ -384,6 +395,7 @@ export function QuotePipelinePage() {
                 id="filter-search"
                 type="search"
                 placeholder={t.searchPlaceholder}
+                maxLength={200}
                 value={filters.search}
                 onChange={(e) => setFilters({ ...filters, search: e.target.value })}
               />
@@ -431,6 +443,7 @@ export function QuotePipelinePage() {
     <AppShell title={strings.sections.teklifler}>
       <Head data={data} />
       {data && <WinRatePanel rate={data.winRate} />}
+      <StaleNotice query={query} what="list" />
       {body}
     </AppShell>
   )

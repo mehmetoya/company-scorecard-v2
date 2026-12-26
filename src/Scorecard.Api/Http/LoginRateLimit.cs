@@ -2,13 +2,14 @@ using System.Globalization;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
 using Scorecard.Application.Identity;
+using Scorecard.PublicQuotes;
 
 namespace Scorecard.Api.Http;
 
 /// <summary>
 /// Sign-in attempts per client IP in a fixed window (spec 0002, R-6; docs/security.md). Answers
 /// 429 with Retry-After before the handler runs, so the answer never depends on the e-mail.
-/// Behind a reverse proxy every client shares the proxy's address until B-13.
+/// Behind a reverse proxy the address comes from <see cref="ReverseProxy"/>.
 /// </summary>
 internal static class LoginRateLimit
 {
@@ -22,7 +23,7 @@ internal static class LoginRateLimit
             {
                 var limits = http.RequestServices.GetRequiredService<LoginProtectionOptions>();
                 return RateLimitPartition.GetFixedWindowLimiter(
-                    http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                    ClientAddress.Partition(http.Connection.RemoteIpAddress),
                     _ => new FixedWindowRateLimiterOptions { PermitLimit = limits.LoginPermitLimit, Window = limits.LoginWindow, QueueLimit = 0 });
             });
             o.OnRejected = async (context, cancellationToken) =>

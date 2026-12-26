@@ -10,10 +10,13 @@ const t = strings.users
 /** S-6 (spec 0010, R-4). Focus starts on Vazgeç: Enter alone never closes an account. */
 export function CloseUserDialog({
   user,
+  linkCount,
   onClose,
   onChanged,
 }: {
   user: UserAccount
+  /** Customer links the user made that work on (B-45). */
+  linkCount: number
   onClose: () => void
   onChanged: (changed: UserAccount) => void
 }) {
@@ -23,6 +26,7 @@ export function CloseUserDialog({
   const [busy, setBusy] = useState(false)
 
   const confirm = async () => {
+    if (busy) return
     setBusy(true)
     setFailure(null)
     try {
@@ -40,7 +44,7 @@ export function CloseUserDialog({
       {...dialogProps}
       className="dialog"
       aria-labelledby="close-user-title"
-      aria-describedby="close-user-body"
+      aria-describedby={linkCount > 0 ? 'close-user-body close-user-links' : 'close-user-body'}
     >
       <div className="dialog-form">
         <h2 id="close-user-title" className="dialog-title">
@@ -50,6 +54,11 @@ export function CloseUserDialog({
           {t.closeDialog.body}
         </p>
         <p className="muted small">{t.closeDialog.kept}</p>
+        {linkCount > 0 && (
+          <p id="close-user-links" className="small">
+            {t.approvalLinks.dialogNote(linkCount)}
+          </p>
+        )}
         {failure && (
           <div role="alert" className="alert alert-error">
             {failure}
@@ -59,7 +68,7 @@ export function CloseUserDialog({
           <button
             type="button"
             className="button-primary button-danger"
-            disabled={busy}
+            aria-disabled={busy ? true : undefined}
             onClick={() => void confirm()}
           >
             {t.closeDialog.submit}

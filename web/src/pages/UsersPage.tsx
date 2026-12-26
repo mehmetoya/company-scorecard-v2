@@ -1,10 +1,11 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react'
-import { ApiError, SessionExpiredError } from '../api/client'
+import { ApiError } from '../api/client'
 import { shownData } from '../api/shownData'
 import type { Role, UserAccount, UserLink, UserStatus } from '../api/types'
 import {
   createPasswordLink,
+  getUserApprovalLinks,
   getUsers,
   inviteUser,
   renewInvitation,
@@ -13,9 +14,14 @@ import {
 } from '../api/users'
 import { useAuth, useMe } from '../auth/AuthProvider'
 import { AppShell } from '../components/AppShell'
+import { CancelInvitationDialog } from '../components/CancelInvitationDialog'
 import { ChangeRoleDialog } from '../components/ChangeRoleDialog'
 import { CloseUserDialog } from '../components/CloseUserDialog'
 import { LinkDialog } from '../components/LinkDialog'
+import { LoadFailed } from '../components/LoadFailed'
+import { StaleNotice } from '../components/StaleNotice'
+import { UserApprovalLinks } from '../components/UserApprovalLinks'
+import { useKeptFocus } from '../components/useKeptFocus'
 import { formatInstantDate } from '../lib/format'
 import { strings } from '../strings.tr'
 
@@ -62,6 +68,7 @@ function InviteForm({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
+    if (busy) return
     const found = check(values)
     setErrors(found)
     setFailure(null)
@@ -165,7 +172,7 @@ function InviteForm({
         )}
       </div>
       <div className="actions">
-        <button type="submit" className="button-primary" disabled={busy}>
+        <button type="submit" className="button-primary" aria-disabled={busy ? true : undefined}>
           {t.form.submit}
         </button>
         <button type="button" className="button-secondary button-tall" onClick={onCancel}>
@@ -244,21 +251,36 @@ function UserPanel({
   user,
   heading,
   onChanged,
+  onCancelled,
 }: {
   user: UserAccount
   heading: RefObject<HTMLHeadingElement | null>
   onChanged: (changed: UserAccount, message: string | null) => Promise<void>
+  onCancelled: (user: UserAccount) => void
 }) {
   const queryClient = useQueryClient()
   const roleButton = useRef<HTMLButtonElement>(null)
   const closeButton = useRef<HTMLButtonElement>(null)
   const linkButton = useRef<HTMLButtonElement>(null)
-  const [dialog, setDialog] = useState<'role' | 'close' | null>(null)
+  const cancelButton = useRef<HTMLButtonElement>(null)
+  const [dialog, setDialog] = useState<'role' | 'close' | 'cancel' | null>(null)
   const [link, setLink] = useState<UserLink | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const approvalLinks = useQuery({
+    queryKey: userKeys.approvalLinks(user.id),
+    queryFn: () => getUserApprovalLinks(user.id),
+    staleTime: 0,
+  })
+  useKeptFocus(heading)
+  const linkCount = shownData(approvalLinks)?.length ?? 0
+
+  // The list may have been read again meanwhile, and the button gone with the user's old state.
+  const giveFocusTo = (button: RefObject<HTMLButtonElement | null>) =>
+    (button.current ?? heading.current)?.focus()
 
   const run = async (action: () => Promise<void>) => {
+    if (busy) return
     setBusy(true)
     setFailure(null)
     try {
@@ -314,9 +336,11 @@ function UserPanel({
       <div className="actions">
         {user.status === 'Closed' ? (
           <button
+            // Without a key React turns this very button, focus included, into "Rolü değiştir".
+            key="reopen"
             type="button"
             className="button-secondary button-tall"
-            disabled={busy}
+            aria-disabled={busy ? true : undefined}
             onClick={() => void reopen()}
           >
             {t.reopen}
@@ -335,11 +359,21 @@ function UserPanel({
               ref={linkButton}
               type="button"
               className="button-secondary button-tall"
-              disabled={busy}
+              aria-disabled={busy ? true : undefined}
               onClick={() => void createLink()}
             >
               {user.status === 'Invited' ? t.renewInvitation : t.passwordLink}
             </button>
+            {user.status === 'Invited' && (
+              <button
+                ref={cancelButton}
+                type="button"
+                className="button-secondary button-tall"
+                onClick={() => setDialog('cancel')}
+              >
+                {t.cancelInvitation}
+              </button>
+            )}
             <button
               ref={closeButton}
               type="button"
@@ -352,28 +386,41 @@ function UserPanel({
           </>
         )}
       </div>
+      <UserApprovalLinks userId={user.id} query={approvalLinks} />
       <p className="chain-foot">{t.sessionNote}</p>
       {dialog === 'role' && (
         <ChangeRoleDialog
           user={user}
+          linkCount={linkCount}
           onClose={() => {
             setDialog(null)
-            roleButton.current?.focus()
+            giveFocusTo(roleButton)
           }}
           onChanged={(changed) => {
             setDialog(null)
-            roleButton.current?.focus()
+            giveFocusTo(roleButton)
             const text = t.roleChanged(changed.displayName, strings.roles[changed.role])
             void onChanged(changed, changed.role === user.role ? null : text)
           }}
         />
       )}
-      {dialog === 'close' && (
-        <CloseUserDialog
+      {dialog === 'cancel' && (
+        <CancelInvitationDialog
           user={user}
           onClose={() => {
             setDialog(null)
-            closeButton.current?.focus()
+            giveFocusTo(cancelButton)
+          }}
+          onCancelled={onCancelled}
+        />
+      )}
+      {dialog === 'close' && (
+        <CloseUserDialog
+          user={user}
+          linkCount={linkCount}
+          onClose={() => {
+            setDialog(null)
+            giveFocusTo(closeButton)
           }}
           onChanged={(changed) => {
             setDialog(null)
@@ -423,6 +470,17 @@ export function UsersPage() {
     await queryClient.invalidateQueries({ queryKey: userKeys.all })
   }
 
+  const onCancelled = (user: UserAccount) => {
+    // The user is gone, and the panel with them: the page's own button keeps the focus.
+    inviteButton.current?.focus()
+    setSelectedId(null)
+    setMessage(t.invitationCancelled(user.displayName))
+    queryClient.setQueryData<UserAccount[]>(userKeys.all, (users) =>
+      users?.filter((u) => u.id !== user.id),
+    )
+    void queryClient.invalidateQueries({ queryKey: userKeys.all })
+  }
+
   const data = shownData(query)
   let body
   if (query.isPending) {
@@ -433,19 +491,9 @@ export function UsersPage() {
     )
     // A failed refetch keeps the list and an open dialog; a refusal takes them away.
   } else if (!data) {
-    const error = query.error
-    body =
-      error instanceof SessionExpiredError ? null : (
-        <div role="alert" className="panel panel-center panel-error">
-          <p className="panel-title-sm">{t.loadFailed}</p>
-          {error instanceof ApiError && error.traceId && (
-            <p className="panel-body">{t.support(error.traceId)}</p>
-          )}
-          <button type="button" className="button-primary" onClick={() => void query.refetch()}>
-            {t.retry}
-          </button>
-        </div>
-      )
+    body = (
+      <LoadFailed title={t.loadFailed} error={query.error} onRetry={() => void query.refetch()} />
+    )
   } else {
     const text = search.trim()
     const shown = data.filter(
@@ -527,7 +575,13 @@ export function UsersPage() {
               }}
             />
           ) : selected ? (
-            <UserPanel key={selected.id} user={selected} heading={heading} onChanged={onChanged} />
+            <UserPanel
+              key={selected.id}
+              user={selected}
+              heading={heading}
+              onChanged={onChanged}
+              onCancelled={onCancelled}
+            />
           ) : (
             <section className="panel pipeline-side">
               <p className="panel-text">{t.selectHint}</p>
@@ -550,6 +604,7 @@ export function UsersPage() {
       <p role="status" className="visually-hidden">
         {message}
       </p>
+      <StaleNotice query={query} what="list" />
       {body}
       {invited && (
         <LinkDialog

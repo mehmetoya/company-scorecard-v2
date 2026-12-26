@@ -229,6 +229,41 @@ public sealed class LostAuthorityTests : IAsyncLifetime
         Assert.All(await ManageAsync(fresh, salesId), r => Assert.True(r.IsSuccessStatusCode));
     }
 
+    [Theory]
+    [InlineData("sign-out")]
+    [InlineData("reuse")]
+    public async Task OldAccessToken_CannotManageUsers_OnceItsOwnSessionEnded(string ending)
+    {
+        // B-39: one session's end does not change the user's stamp, so the token's own session is asked for too.
+        var signIn = await api.LoginAsync(Seed.BoreasOwner, ApiFactory.Password);
+        var cookie = signIn.Headers.GetValues("Set-Cookie").First(c => c.StartsWith("sk_refresh=", StringComparison.Ordinal)).Split(';')[0];
+        var ended = WithToken((await signIn.Content.ReadFromJsonAsync<ApiFactory.TokenBody>(TestContext.Current.CancellationToken))!.AccessToken);
+        var other = await api.SignedInClientAsync(Seed.BoreasOwner);
+        var salesId = (await other.UserAsync(Seed.BoreasSales)).Id;
+        Assert.All(await ManageAsync(ended, salesId), r => Assert.True(r.IsSuccessStatusCode));
+
+        if (ending == "sign-out")
+        {
+            using var logout = new HttpRequestMessage(HttpMethod.Post, "/api/auth/logout");
+            logout.Headers.Add("Cookie", cookie);
+            (await api.CreateHttpsClient(handleCookies: false).SendAsync(logout, TestContext.Current.CancellationToken)).EnsureSuccessStatusCode();
+        }
+        else
+        {
+            Assert.Equal(HttpStatusCode.OK, (await api.RefreshAsync(cookie)).Status);
+            api.Clock.Advance(TimeSpan.FromMinutes(1));
+            Assert.Equal(HttpStatusCode.Unauthorized, (await api.RefreshAsync(cookie)).Status);
+        }
+
+        var before = await other.GetStringAsync("/api/users", TestContext.Current.CancellationToken);
+        var refused = await ManageAsync(ended, salesId);
+
+        Assert.All(refused, r => Assert.Equal(HttpStatusCode.Unauthorized, r.StatusCode));
+        Assert.All(await Task.WhenAll(refused.Select(r => r.CodeAsync())), code => Assert.Equal("session_expired", code));
+        Assert.Equal(before, await other.GetStringAsync("/api/users", TestContext.Current.CancellationToken));
+        Assert.All(await ManageAsync(other, salesId), r => Assert.True(r.IsSuccessStatusCode));
+    }
+
     [Fact]
     public async Task AccessTokenAfterARefresh_ManagesUsers()
     {
@@ -241,8 +276,10 @@ public sealed class LostAuthorityTests : IAsyncLifetime
         Assert.All(await ManageAsync(client, (await client.UserAsync(Seed.BoreasSales)).Id), r => Assert.True(r.IsSuccessStatusCode));
     }
 
-    [Fact]
-    public async Task AccessTokenWithoutTheSessionClaim_CannotManageUsers()
+    [Theory]
+    [InlineData("ses")]
+    [InlineData("fam")]
+    public async Task AccessTokenWithoutTheSessionClaim_CannotManageUsers(string missing)
     {
         var owner = await api.SignedInClientAsync(Seed.BoreasOwner);
         var salesId = (await owner.UserAsync(Seed.BoreasSales)).Id;
@@ -254,7 +291,7 @@ public sealed class LostAuthorityTests : IAsyncLifetime
             IssuedAt = token.IssuedAt,
             NotBefore = token.ValidFrom,
             Expires = token.ValidTo,
-            Subject = new ClaimsIdentity(token.Claims.Where(c => c.Type is ScorecardClaims.Subject or ScorecardClaims.Tenant or ScorecardClaims.Role)),
+            Subject = new ClaimsIdentity(token.Claims.Where(c => c.Type is ScorecardClaims.Subject or ScorecardClaims.Tenant or ScorecardClaims.Role || (c.Type is "ses" or "fam" && c.Type != missing))),
             SigningCredentials = new SigningCredentials(AccessTokenIssuer.SigningKey(api.Services.GetRequiredService<IOptions<JwtOptions>>().Value), SecurityAlgorithms.HmacSha256),
         }));
 

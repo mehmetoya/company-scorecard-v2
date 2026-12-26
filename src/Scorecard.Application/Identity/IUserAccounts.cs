@@ -25,6 +25,9 @@ public sealed record UserDecision(AppError? Refusal, string? EventType)
     /// <summary>Revoke every refresh token of the user (R-6).</summary>
     public bool EndSessions { get; init; }
 
+    /// <summary>Delete the user, so the e-mail is free again. Only for an invitation nobody used (B-33).</summary>
+    public bool Remove { get; init; }
+
     public static UserDecision Refuse(AppError error) => new(error, null);
 }
 

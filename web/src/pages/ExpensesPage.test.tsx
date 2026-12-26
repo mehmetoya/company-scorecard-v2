@@ -264,3 +264,22 @@ test('AC-6: once the role is gone, so are the expenses and their total', async (
   expect(screen.queryByRole('table')).not.toBeInTheDocument()
   expect(screen.getByRole('heading', { level: 1, name: 'Giderler' })).toBeInTheDocument()
 })
+
+test('B-29: the month filter reaches the first and the last expense', async () => {
+  const [fair] = backend.expenses.filter((e) => e.id === 'e-2')
+  if (!fair) throw new Error('no expense')
+  backend.expenses.push(
+    { ...fair, id: 'e-old', date: '2019-03-05', description: 'Eski sunucu' },
+    { ...fair, id: 'e-late', date: '2031-07-05', description: 'Kira depozitosu' },
+  )
+  signedInAs('Owner')
+  const { user } = renderApp('/giderler')
+  await screen.findByRole('option', { name: 'Mart 2019' })
+  const months = within(screen.getByLabelText('Ay')).getAllByRole('option')
+  expect(months[0]).toHaveTextContent('Mart 2019')
+  expect(months.at(-1)).toHaveTextContent('Temmuz 2031')
+
+  await user.selectOptions(screen.getByLabelText('Ay'), 'Mart 2019')
+  expect(await screen.findByText('Eski sunucu')).toBeInTheDocument()
+  expect(screen.getByRole('option', { name: 'Temmuz 2031' })).toBeInTheDocument()
+})

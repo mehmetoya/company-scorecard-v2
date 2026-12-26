@@ -129,6 +129,11 @@ export function LoginPage() {
               {t.unexpected}
             </div>
           )}
+          {failure === null && redirect.passwordSaved && (
+            <div role="status" className="alert alert-ok">
+              {t.passwordSaved}
+            </div>
+          )}
           {expired && (
             <div role="alert" className="alert alert-info">
               {t.sessionExpired}

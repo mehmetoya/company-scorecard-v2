@@ -1,5 +1,7 @@
 // Spec 0003: the customer and quote calls. Amounts travel as strings, never as numbers.
-import { apiGet, apiSend } from './client'
+import type { QueryClient } from '@tanstack/react-query'
+import { searchText } from '../lib/search'
+import { ApiError, apiGet, apiSend } from './client'
 import type {
   Assignee,
   CreatedApprovalLink,
@@ -25,7 +27,8 @@ export function getPipeline(filters: PipelineFilters): Promise<Pipeline> {
   const params = new URLSearchParams()
   if (filters.status !== 'all') params.set('status', filters.status)
   if (filters.responsible) params.set('responsible', filters.responsible)
-  if (filters.search.trim()) params.set('q', filters.search.trim())
+  const search = searchText(filters.search)
+  if (search) params.set('q', search)
   const query = params.toString()
   return apiGet<Pipeline>(`/api/quotes${query ? `?${query}` : ''}`)
 }
@@ -64,8 +67,15 @@ export const assignQuote = (id: string, version: number, userId: string) =>
 export const createApprovalLink = (id: string) =>
   apiSend<CreatedApprovalLink>('POST', `/api/quotes/${id}/approval-link`, {})
 
-export const revokeApprovalLink = (id: string) =>
-  apiSend<QuoteDetail>('POST', `/api/quotes/${id}/approval-link/revoke`, {})
+/** Someone else changed or closed the quote: what is on the screen is old, so read it again (B-25). */
+export function rereadQuoteIfStale(queryClient: QueryClient, error: unknown) {
+  if (error instanceof ApiError && (error.status === 409 || error.status === 404))
+    void queryClient.invalidateQueries({ queryKey: quoteKeys.all })
+}
+
+/** With `linkId` only that link ends; one that replaced it meanwhile stays (B-45). */
+export const revokeApprovalLink = (id: string, linkId?: string) =>
+  apiSend<QuoteDetail>('POST', `/api/quotes/${id}/approval-link/revoke`, { linkId })
 
 export const getCustomers = () => apiGet<Customer[]>('/api/customers')
 

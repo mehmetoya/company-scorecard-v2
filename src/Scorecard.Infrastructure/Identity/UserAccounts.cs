@@ -109,6 +109,17 @@ internal sealed class UserAccounts(ScorecardDbContext db, ITenantContext caller,
             }
 
             var before = Describe(user);
+            if (decision.Remove)
+            {
+                // A user without a password never acted, so no record names them but the log's id.
+                var removed = View(user, now);
+                db.Users.Remove(user);
+                db.EventLog.Add(new EventLogEntry(Guid.CreateVersion7(now), tenantId, "User", id, decision.EventType, before, null, caller.UserId, now));
+                await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+                await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+                return Result<UserChange>.Ok(new UserChange(removed, null, null));
+            }
+
             var wasActiveOwner = IsActiveOwner(user);
             var key = Apply(user, decision, now);
             Log(user, decision.EventType, before, now);
@@ -141,9 +152,9 @@ internal sealed class UserAccounts(ScorecardDbContext db, ITenantContext caller,
     /// must not be enough to take the role back (plan 0010, R-3). Being an Owner is not enough either:
     /// after a password reset, a stolen token would turn its last minutes into a link that opens the
     /// account for good, so the stamp in the token must still be the user's current one (R-20). The
-    /// stamp changes when all sessions of the user end together (role change, closing, new password),
-    /// not when a single session does: after a sign-out or a detected refresh reuse the token still
-    /// passes here until it expires (B-39). The client answers a 401 with a refresh, which only a
+    /// stamp changes when all sessions of the user end together (role change, closing, new password);
+    /// a sign-out or a detected refresh reuse ends one session only, so the token's own family must
+    /// still live too (B-39). The client answers a 401 with a refresh, which only a
     /// session that still lives survives.
     /// </summary>
     private async Task<AppError?> LockAsActiveOwnerAsync(CancellationToken cancellationToken)
@@ -159,7 +170,11 @@ internal sealed class UserAccounts(ScorecardDbContext db, ITenantContext caller,
             return UserRules.NotOwner;
         }
 
-        return session.SessionHash == AccessTokenIssuer.SessionHash(owner.SecurityStamp ?? string.Empty) ? null : RefreshCommandHandler.SessionExpired;
+        return session.SessionHash == AccessTokenIssuer.SessionHash(owner.SecurityStamp ?? string.Empty)
+            && session.FamilyId is { } family
+            && await RefreshTokenStore.IsAliveAsync(db, family, callerId, clock.GetUtcNow(), cancellationToken).ConfigureAwait(false)
+            ? null
+            : RefreshCommandHandler.SessionExpired;
     }
 
     private IQueryable<AppUser> ActiveOwners()

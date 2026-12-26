@@ -132,9 +132,9 @@ public sealed class LoginCommandHandlerTests : IDisposable
 
     private sealed class NoTokens : IAccessTokenIssuer, IRefreshTokenStore
     {
-        public IssuedToken Issue(AuthenticatedUser user) => throw new NotSupportedException();
+        public IssuedToken Issue(AuthenticatedUser user, Guid familyId) => throw new NotSupportedException();
 
-        public Task<IssuedToken?> CreateAsync(AuthenticatedUser user, CancellationToken cancellationToken)
+        public Task<RefreshGrant?> CreateAsync(AuthenticatedUser user, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
             throw new NotSupportedException();

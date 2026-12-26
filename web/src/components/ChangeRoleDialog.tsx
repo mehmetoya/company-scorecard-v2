@@ -15,10 +15,13 @@ const roles = Object.keys(strings.roles) as Role[]
  */
 export function ChangeRoleDialog({
   user: current,
+  linkCount,
   onClose,
   onChanged,
 }: {
   user: UserAccount
+  /** Customer links the user made that work on (B-45). */
+  linkCount: number
   onClose: () => void
   onChanged: (changed: UserAccount) => void
 }) {
@@ -31,6 +34,7 @@ export function ChangeRoleDialog({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
+    if (busy) return
     if (role === user.role) return dismiss()
     setBusy(true)
     setFailure(null)
@@ -49,7 +53,7 @@ export function ChangeRoleDialog({
       {...dialogProps}
       className="dialog"
       aria-labelledby="role-title"
-      aria-describedby="role-body"
+      aria-describedby={linkCount > 0 ? 'role-body role-links' : 'role-body'}
     >
       <form noValidate onSubmit={(e) => void submit(e)} className="dialog-form">
         <h2 id="role-title" className="dialog-title">
@@ -58,6 +62,11 @@ export function ChangeRoleDialog({
         <p id="role-body" className="muted small">
           {t.roleDialog.body(user.displayName, strings.roles[user.role])}
         </p>
+        {linkCount > 0 && (
+          <p id="role-links" className="small">
+            {t.approvalLinks.dialogNote(linkCount)}
+          </p>
+        )}
         {failure && (
           <div role="alert" id="role-failure" className="alert alert-error">
             {failure}
@@ -84,7 +93,7 @@ export function ChangeRoleDialog({
           </span>
         </div>
         <div className="actions">
-          <button type="submit" className="button-primary" disabled={busy}>
+          <button type="submit" className="button-primary" aria-disabled={busy ? true : undefined}>
             {t.roleDialog.submit}
           </button>
           <button type="button" className="button-secondary button-tall" onClick={dismiss}>

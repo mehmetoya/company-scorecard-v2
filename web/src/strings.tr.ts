@@ -30,6 +30,7 @@ export const strings = {
     noAccount: 'Hesabınız yoksa kurum yöneticinize başvurun.',
     invalidCredentials: 'E-posta veya parola hatalı. Tekrar deneyin.',
     passwordKept: 'Parola alanı temizlenmedi; düzeltip tekrar gönderebilirsiniz.',
+    passwordSaved: 'Parolanız kaydedildi, giriş yapın.',
     sessionExpired: 'Oturumunuzun süresi doldu, tekrar giriş yapın.',
     unexpected: 'Giriş şu an yapılamadı. Biraz sonra tekrar deneyin.',
     locked: 'Çok fazla hatalı deneme. 15 dakika sonra tekrar deneyin.',
@@ -70,6 +71,17 @@ export const strings = {
   unreachable: {
     title: 'Sunucuya ulaşılamadı',
     body: 'İnternet bağlantınızı kontrol edip tekrar deneyin. Bağlantınız çalışıyorsa sorun bizdedir; birkaç dakika sonra yeniden deneyin.',
+  },
+  loadFailed: {
+    body: 'Bir sorun oluştu. Biraz sonra tekrar deneyin; sürerse destek koduyla bize ulaşın.',
+    supportCode: 'Destek kodu:',
+    retry: 'Tekrar dene',
+  },
+  // B-35: the last read failed and the page still shows the one before it.
+  stale: {
+    list: 'Liste yenilenemedi, gördükleriniz eski olabilir.',
+    record: 'Ayrıntı yenilenemedi, gördükleriniz eski olabilir.',
+    retry: 'Tekrar dene',
   },
   scorecard: {
     headerTitle: (quarter: string) => `Karne — ${quarter}`,
@@ -132,9 +144,6 @@ export const strings = {
       'İlk teklifinizi açtığınızda burada durumu ve yaşıyla görünür. Müşteriyi teklif formundan da ekleyebilirsiniz.',
     noMatch: 'Seçili süzgeçlere ve aramaya uyan teklif yok.',
     errorTitle: 'Teklifler yüklenemedi',
-    errorBody: 'Bir sorun oluştu. Biraz sonra tekrar deneyin; sürerse destek koduyla bize ulaşın.',
-    supportCode: 'Destek kodu:',
-    retry: 'Tekrar dene',
     chainTitle: (number: string) => `${number} — revizyon zinciri`,
     chainMeta: (title: string, customer: string, responsible: string, validUntil: string) =>
       `${title} · ${customer} · sorumlu ${responsible} · geçerlilik ${validUntil}`,
@@ -173,10 +182,12 @@ export const strings = {
     newNote:
       'Kaydedince teklif TASLAK olarak açılır ve numarasını alır. Gönderene kadar değiştirebilirsiniz.',
     editTitle: (number: string) => `${number} · taslağı düzenle`,
+    editLoading: 'Taslağı düzenle',
     editNote: 'Taslak müşteriye gitmediği için R0 yerinde değişir; yeni sürüm açılmaz.',
     summary: (count: number) => `Teklif kaydedilmedi: ${count} alan düzeltilmeli.`,
     customer: 'Müşteri',
     customerPlaceholder: 'Müşteri seçin',
+    customersFailed: 'Müşteriler yüklenemedi; sayfayı yenileyin.',
     addCustomer: 'Yeni müşteri ekle',
     title: 'Başlık',
     amount: 'Tutar (₺, KDV hariç)',
@@ -189,6 +200,7 @@ export const strings = {
     cancel: 'Vazgeç',
     loading: 'Teklif yükleniyor…',
     notFound: 'Teklif bulunamadı.',
+    loadFailed: 'Teklif yüklenemedi.',
     failed: 'Teklif kaydedilemedi. Biraz sonra tekrar deneyin.',
     customerRequired: 'Müşteri seçin.',
     titleRequired: 'Başlık girin.',
@@ -236,7 +248,10 @@ export const strings = {
     loading: 'Yükleniyor…',
     option: (name: string, role: string) => `${name} (${role})`,
     hint: 'Yalnız kurumunuzun Sahip ve Satış kullanıcıları listelenir. Eski sorumlu Satış ise bu teklifi artık görmez.',
+    linkNote: (by: string) =>
+      `${by} kullanıcısının oluşturduğu müşteri bağlantısı devirden sonra da çalışır. Durdurmak için teklifin panelinden iptal edin.`,
     required: 'Yeni sorumluyu seçin.',
+    nobody: 'Devredilebilecek başka kullanıcı yok.',
     submit: 'Kaydet',
     cancel: 'Vazgeç',
     loadFailed: 'Kullanıcı listesi yüklenemedi.',
@@ -283,7 +298,7 @@ export const strings = {
     duplicate: 'Bu unvanla bir müşteri zaten var.',
     failed: 'Müşteri kaydedilemedi. Biraz sonra tekrar deneyin.',
     loading: 'Müşteriler yükleniyor…',
-    loadFailed: 'Müşteriler yüklenemedi.',
+    errorTitle: 'Müşteriler yüklenemedi',
     empty: 'Henüz müşteri yok.',
     saved: (title: string) => `${title} kaydedildi.`,
   },
@@ -361,9 +376,6 @@ export const strings = {
     emptyBodyReader: 'Teklif kazanıldığında iş ve gelir planı kendiliğinden açılır.',
     noMatch: 'Seçili süzgece ve aramaya uyan iş yok.',
     errorTitle: 'İşler yüklenemedi',
-    errorBody: 'Bir sorun oluştu. Biraz sonra tekrar deneyin; sürerse destek koduyla bize ulaşın.',
-    supportCode: 'Destek kodu:',
-    retry: 'Tekrar dene',
     selectHint: 'Gelir planını görmek için listeden bir iş seçin.',
     planTitle: (number: string) => `${number} — gelir planı`,
     planCaption: 'Gelir planı satırları',
@@ -500,9 +512,6 @@ export const strings = {
     emptyFilterTitle: 'Bu kategoride gider yok',
     emptyFilterBody: 'Başka bir kategori ya da ay seçin.',
     errorTitle: 'Giderler yüklenemedi',
-    errorBody: 'Bir sorun oluştu. Biraz sonra tekrar deneyin; sürerse destek koduyla bize ulaşın.',
-    supportCode: 'Destek kodu:',
-    retry: 'Tekrar dene',
     deleteTitle: 'Gideri sil',
     deleteBody: (what: string, amount: string, series: boolean) =>
       series
@@ -629,9 +638,6 @@ export const strings = {
     noTarget: 'hedef yok',
     loading: 'Hedefler yükleniyor…',
     errorTitle: 'Hedefler yüklenemedi',
-    errorBody: 'Bir sorun oluştu. Biraz sonra tekrar deneyin; sürerse destek koduyla bize ulaşın.',
-    supportCode: 'Destek kodu:',
-    retry: 'Tekrar dene',
   },
   users: {
     title: 'Kullanıcılar',
@@ -657,13 +663,14 @@ export const strings = {
     noLink: 'Geçerli bağlantı yok',
     loading: 'Kullanıcılar yükleniyor…',
     loadFailed: 'Kullanıcılar yüklenemedi.',
-    support: (id: string) => `Destek kodu: ${id}`,
     retry: 'Tekrar dene',
     noMatch: 'Seçili duruma ve aramaya uyan kullanıcı yok.',
     selectHint: 'Rolünü ya da durumunu değiştirmek için listeden bir kullanıcı seçin.',
     changeRole: 'Rolü değiştir',
     passwordLink: 'Parola sıfırlama bağlantısı',
     renewInvitation: 'Yeniden davet et',
+    cancelInvitation: 'Daveti iptal et',
+    invitationCancelled: (name: string) => `${name} için davet iptal edildi.`,
     close: 'Kapat',
     closeLabel: (name: string) => `${name} kullanıcısını kapat`,
     reopen: 'Yeniden aç',
@@ -708,11 +715,30 @@ export const strings = {
       copyFailed: 'Kopyalanamadı; seçili bağlantıyı kendiniz kopyalayın.',
       done: 'Kapat',
     },
+    // B-45: customer links the user made.
+    approvalLinks: {
+      title: 'Etkin müşteri bağlantıları',
+      note: 'Bu kullanıcının oluşturduğu, bu yüzden bildiği bağlantılar. Rolü değişse ya da hesabı kapansa da süresi dolana kadar çalışır. İptal ederseniz müşteri de açamaz; teklif sayfasından yenisini oluşturup iletin.',
+      meta: (customer: string, until: string) => `${customer} · ${until} tarihine kadar`,
+      revoke: 'İptal et',
+      revokeLabel: (number: string) => `${number} müşteri bağlantısını iptal et`,
+      revoked: (number: string) => `${number} müşteri bağlantısı iptal edildi.`,
+      revokeFailed: 'Bağlantı iptal edilemedi. Tekrar deneyin.',
+      loadFailed: 'Müşteri bağlantıları yüklenemedi.',
+      dialogNote: (count: number) =>
+        `Bu kullanıcının bildiği ${count} müşteri bağlantısı çalışmaya devam eder. İptal etmek için kullanıcının panelindeki listeyi kullanın.`,
+    },
     roleDialog: {
       title: 'Rolü değiştir',
       body: (name: string, role: string) => `${name} · şu anki rol ${role}`,
       newRole: 'Yeni rol',
       submit: 'Kaydet',
+    },
+    cancelDialog: {
+      title: (name: string) => `${name} için davet iptal edilsin mi?`,
+      body: (email: string) =>
+        `Davet bağlantısı artık açılmaz ve kişi listeden silinir. ${email} yeniden davet edilebilir.`,
+      submit: 'Daveti iptal et',
     },
     closeDialog: {
       title: (name: string) => `${name} kapatılsın mı?`,

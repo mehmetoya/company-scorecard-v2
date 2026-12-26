@@ -1,7 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { ApiError, SessionExpiredError } from '../api/client'
 import { collectionKey, getCollections, storeJob } from '../api/collections'
 import { shownData } from '../api/shownData'
 import type { CollectionItem, CollectionList, CollectionView } from '../api/types'
@@ -10,6 +9,8 @@ import { AppShell } from '../components/AppShell'
 import { CollectDialog } from '../components/CollectDialog'
 import { JobsTabs } from '../components/JobsTabs'
 import { LineStatus } from '../components/LineStatus'
+import { LoadFailed } from '../components/LoadFailed'
+import { StaleNotice } from '../components/StaleNotice'
 import { formatMoney } from '../lib/format'
 import { formatPeriod } from '../lib/period'
 import { canCollect } from '../sections'
@@ -118,11 +119,12 @@ export function CollectionsPage() {
     line: CollectionItem
     trigger: HTMLButtonElement
   } | null>(null)
-  // The Back button changed the filter: the dialog belonged to the other list, so it is closed.
-  if (open && open.view !== view) setOpen(null)
+  const data = shownData(query)
+  // The Back button changed the filter, or the server refused the list: the dialog belonged to what
+  // is gone, and must not come back by itself with the next read (B-40).
+  if (open && (open.view !== view || !data)) setOpen(null)
   const [saved, setSaved] = useState<string | null>(null)
 
-  const data = shownData(query)
   let body
   if (query.isPending) {
     body = (
@@ -131,22 +133,9 @@ export function CollectionsPage() {
       </p>
     )
   } else if (!data) {
-    const traceId = query.error instanceof ApiError ? query.error.traceId : undefined
-    body =
-      query.error instanceof SessionExpiredError ? null : (
-        <div role="alert" className="panel panel-center panel-error">
-          <h2 className="panel-title-sm">{t.errorTitle}</h2>
-          <p className="panel-body">{strings.jobs.errorBody}</p>
-          {traceId && (
-            <p className="panel-body">
-              {strings.jobs.supportCode} <code className="trace-id">{traceId}</code>
-            </p>
-          )}
-          <button type="button" className="button-primary" onClick={() => void query.refetch()}>
-            {strings.jobs.retry}
-          </button>
-        </div>
-      )
+    body = (
+      <LoadFailed title={t.errorTitle} error={query.error} onRetry={() => void query.refetch()} />
+    )
   } else if (data.items.length === 0) {
     body = (
       <div className="panel panel-center">
@@ -198,6 +187,7 @@ export function CollectionsPage() {
         ))}
       </div>
       <div role="status">{saved && <p className="alert alert-info job-opened">{saved}</p>}</div>
+      <StaleNotice query={query} what="list" />
       {body}
       {!mayCollect && <p className="small muted">{t.readOnly}</p>}
       {open && data && (

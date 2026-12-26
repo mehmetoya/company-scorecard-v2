@@ -10,7 +10,7 @@ internal sealed record ExpenseDto(
 internal sealed record ExpenseRowDto(
     Guid Id, DateOnly OccursOn, DateOnly Date, Guid CategoryId, string CategoryName, string Amount, string? Description, string Recurrence, string? LastMonth, uint Version);
 
-internal sealed record ExpenseListDto(string Month, string MonthTotal, string ListTotal, IReadOnlyList<ExpenseRowDto> Items);
+internal sealed record ExpenseListDto(string Month, string MonthTotal, string ListTotal, IReadOnlyList<ExpenseRowDto> Items, string? FirstMonth, string? LastMonth);
 
 internal sealed record ExpenseShareDto(string Category, string Amount);
 

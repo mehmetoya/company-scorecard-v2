@@ -16,6 +16,9 @@ import { CollectDialog } from './CollectDialog'
 import { ConfirmDialog } from './ConfirmDialog'
 import { EndJobDialog } from './EndJobDialog'
 import { LineStatus } from './LineStatus'
+import { loadFailedText } from './LoadFailed'
+import { StaleNotice } from './StaleNotice'
+import { useKeptFocus } from './useKeptFocus'
 
 const t = strings.jobs
 const d = strings.jobDialogs
@@ -111,6 +114,7 @@ export function JobPlanPanel({ id, canWrite }: { id: string; canWrite: boolean }
   const mayCollect = canCollect(useMe().role)
   const query = useQuery({ queryKey: jobKeys.detail(id), queryFn: () => getJob(id), staleTime: 0 })
   const title = useRef<HTMLHeadingElement>(null)
+  useKeptFocus(title)
   const [dialog, setDialog] = useState<OpenDialog | null>(null)
 
   if (query.isPending)
@@ -121,19 +125,26 @@ export function JobPlanPanel({ id, canWrite }: { id: string; canWrite: boolean }
     )
   // A failed refetch keeps the plan it had: an open dialog and the month chosen in it stay.
   const job = shownData(query)
-  if (!job)
+  if (!job) {
+    // The dialog was about a job that is gone; the next read must not bring it back (B-40).
+    if (dialog) setDialog(null)
     return (
-      <p id="plan-title" role="alert" className="panel-text">
-        {query.error instanceof ApiError && query.error.status === 404 ? t.notFound : t.planFailed}
+      <p id="plan-title" ref={title} role="alert" tabIndex={-1} className="panel-text">
+        {query.error instanceof ApiError && query.error.status === 404
+          ? t.notFound
+          : loadFailedText(t.planFailed, query.error)}
       </p>
     )
+  }
   const active = job.status === 'Active'
   const running = job.allocation === 'OpenEnded' && job.endMonth === null
   const blocked = running || job.lines.some((line) => line.status === 'Waiting')
 
   const close = () => {
     setDialog(null)
-    ;(dialog?.trigger.isConnected ? dialog.trigger : title.current)?.focus()
+    const trigger = dialog?.trigger
+    // The job may have been read again meanwhile: its button can be gone, or disabled.
+    ;(trigger?.isConnected && !trigger.disabled ? trigger : title.current)?.focus()
   }
   const save = async (change: Promise<JobDetail>) => {
     try {
@@ -154,6 +165,7 @@ export function JobPlanPanel({ id, canWrite }: { id: string; canWrite: boolean }
       <h2 id="plan-title" ref={title} tabIndex={-1} className="chain-title">
         {t.planTitle(job.number)}
       </h2>
+      <StaleNotice query={query} what="record" />
       <p className="chain-sub">
         {[
           job.title,

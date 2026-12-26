@@ -45,16 +45,52 @@ export class SessionExpiredError extends Error {
   }
 }
 
+/**
+ * The session in this browser became another person's (a sign-in in a second tab, B-43). The request
+ * was the first person's, so it is not sent again in the second one's name.
+ */
+export class OtherUserError extends Error {
+  constructor() {
+    super('the session belongs to another user')
+    this.name = 'OtherUserError'
+  }
+}
+
 let accessToken: string | null = null
+/** Whose access token it is, and in which role; stays readable for the comparison after a renewal. */
+let holder: string | null = null
 let refreshing: Promise<boolean> | null = null
 let onSessionExpired: () => void = () => {}
+let onOtherUser: () => void = () => {}
 
 export function setSessionExpiredHandler(handler: () => void): void {
   onSessionExpired = handler
 }
 
+/** Called when a renewal hands this tab the token of another person, or of the same one in another role. */
+export function setOtherUserHandler(handler: () => void): void {
+  onOtherUser = handler
+}
+
+/** Who the server's token (JWT) speaks for: the user and the role; null when it cannot be read. */
+function identityOf(token: string): string | null {
+  try {
+    const claims = (token.split('.')[1] ?? '').replace(/-/g, '+').replace(/_/g, '/')
+    const { sub, role } = JSON.parse(atob(claims)) as { sub?: unknown; role?: unknown }
+    return typeof sub === 'string' ? `${sub} ${String(role)}` : null
+  } catch {
+    return null
+  }
+}
+
+function hold(token: string): void {
+  accessToken = token
+  holder = identityOf(token)
+}
+
 export function clearSession(): void {
   accessToken = null
+  holder = null
 }
 
 export function hasAccessToken(): boolean {
@@ -82,7 +118,7 @@ export function refreshSession(): Promise<boolean> {
   refreshing ??= (async () => {
     // Another tab signed out on this device (review round 1, M-1): no renewal, retry the sign-out.
     if (signedOutOnThisDevice()) {
-      accessToken = null
+      clearSession()
       void postLogout()
       return false
     }
@@ -92,13 +128,15 @@ export function refreshSession(): Promise<boolean> {
         credentials: 'same-origin',
       })
       if (!response.ok) {
-        accessToken = null
+        clearSession()
         return false
       }
-      accessToken = ((await response.json()) as { accessToken: string }).accessToken
+      const before = holder
+      hold(((await response.json()) as { accessToken: string }).accessToken)
+      if (before !== null && holder !== before) onOtherUser()
       return true
     } catch {
-      accessToken = null
+      clearSession()
       return false
     }
   })().finally(() => {
@@ -113,38 +151,43 @@ function send(path: string, init: RequestInit = {}): Promise<Response> {
   return fetch(url(path), { ...init, headers, credentials: 'same-origin' })
 }
 
-/** GET with silent renewal: a 401 refreshes once and retries; a failed refresh ends the session. */
-export async function apiGet<T>(path: string): Promise<T> {
-  let response = await send(path)
+/**
+ * A 401 refreshes once and retries; a failed refresh ends the session. The retry and the answer are
+ * only for the person who asked: whose session it is may have changed at this renewal, at an earlier
+ * one, or by a sign-out while the answer was on its way. A page that is gone would still write such
+ * an answer into the cache the next person reads (B-43).
+ */
+async function sendRenewing<T>(path: string, init?: () => RequestInit): Promise<T> {
+  const asker = holder
+  const stillTheirs = () => {
+    if (asker !== null && holder !== asker) throw new OtherUserError()
+  }
+  let response = await send(path, init?.())
   if (response.status === 401) {
     if (!(await refreshSession())) {
       onSessionExpired()
       throw new SessionExpiredError()
     }
-    response = await send(path)
+    stillTheirs()
+    response = await send(path, init?.())
   }
-  if (!response.ok) throw await toApiError(response)
-  return (await response.json()) as T
+  const error = response.ok ? null : await toApiError(response)
+  const body = error ? null : ((await response.json()) as T)
+  stillTheirs()
+  if (error) throw error
+  return body as T
 }
 
+/** GET with silent renewal. */
+export const apiGet = <T>(path: string): Promise<T> => sendRenewing<T>(path)
+
 /** POST/PUT with the same silent renewal as GET; the error keeps the server's field errors (400). */
-export async function apiSend<T>(method: 'POST' | 'PUT', path: string, body: unknown): Promise<T> {
-  const init = () => ({
+export const apiSend = <T>(method: 'POST' | 'PUT', path: string, body: unknown): Promise<T> =>
+  sendRenewing<T>(path, () => ({
     method,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
-  })
-  let response = await send(path, init())
-  if (response.status === 401) {
-    if (!(await refreshSession())) {
-      onSessionExpired()
-      throw new SessionExpiredError()
-    }
-    response = await send(path, init())
-  }
-  if (!response.ok) throw await toApiError(response)
-  return (await response.json()) as T
-}
+  }))
 
 /** A POST without a session (sign-in, one-time links); they share the server's per-address limit. */
 export async function postAnonymous(path: string, body: unknown): Promise<Response> {
@@ -164,7 +207,7 @@ export async function postAnonymous(path: string, body: unknown): Promise<Respon
 
 export async function login(email: string, password: string): Promise<void> {
   const response = await postAnonymous('/api/auth/login', { email, password })
-  accessToken = ((await response.json()) as { accessToken: string }).accessToken
+  hold(((await response.json()) as { accessToken: string }).accessToken)
   markSignedOut(false)
 }
 
@@ -210,7 +253,7 @@ async function postLogout(): Promise<boolean> {
 
 /** Ends the session on this device whatever happens; true when the server ended it too. */
 export function logout(): Promise<boolean> {
-  accessToken = null
+  clearSession()
   markSignedOut(true)
   return postLogout()
 }

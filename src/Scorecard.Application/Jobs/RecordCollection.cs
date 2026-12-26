@@ -25,6 +25,7 @@ public sealed class RecordCollectionCommandValidator : AbstractValidator<RecordC
             }
         });
         RuleFor(c => c.Note).Must(n => n is null || n.Trim().Length <= Job.CollectionNoteMaxLength).WithMessage("Not en çok 500 karakter olabilir.").OverridePropertyName("note");
+        TypedText.Lines(this, c => c.Note, "note", "Not");
     }
 }
 

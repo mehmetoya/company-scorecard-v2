@@ -12,8 +12,11 @@ public sealed record ExpenseListItem(
     Guid Id, DateOnly OccursOn, DateOnly Date, Guid CategoryId, string CategoryName, Money Amount, string? Description,
     ExpenseRecurrence Recurrence, string? LastMonth, uint Version);
 
-/// <summary>A month's expenses: its whole total, and the total of the rows the filter left.</summary>
-public sealed record ExpenseList(string Month, Money MonthTotal, Money ListTotal, IReadOnlyList<ExpenseListItem> Items);
+/// <summary>
+/// A month's expenses: its whole total, and the total of the rows the filter left; with the months of the
+/// organization's first and last expense, so that the page can offer every month that has one (B-29).
+/// </summary>
+public sealed record ExpenseList(string Month, Money MonthTotal, Money ListTotal, IReadOnlyList<ExpenseListItem> Items, string? FirstMonth, string? LastMonth);
 
 /// <summary>R-1/R-2: the expenses that count in a month; without a month, the organization's current one.</summary>
 [AllowRoles(Role.Owner, Role.Finance)]
@@ -46,7 +49,10 @@ public sealed class ListExpensesQueryHandler(IExpenseStore store, ICurrentOrgani
             .ThenByDescending(i => i.Amount)
             .ThenBy(i => i.Id)
             .ToList();
-        return Result<ExpenseList>.Ok(new ExpenseList(month.ToString(), Money.Sum(all.Select(e => e.Expense.Amount)), Money.Sum(items.Select(i => i.Amount)), items));
+        var span = await store.SpanAsync(cancellationToken).ConfigureAwait(false);
+        return Result<ExpenseList>.Ok(new ExpenseList(
+            month.ToString(), Money.Sum(all.Select(e => e.Expense.Amount)), Money.Sum(items.Select(i => i.Amount)), items,
+            span?.First.ToString(), span?.Last.ToString()));
     }
 
     private static ExpenseListItem Item(Expense e, string category, Period month) => new(

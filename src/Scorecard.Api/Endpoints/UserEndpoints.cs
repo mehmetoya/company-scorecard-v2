@@ -1,6 +1,7 @@
 using Mediator;
 using Scorecard.Api.Http;
 using Scorecard.Application.Identity;
+using Scorecard.Application.Quotes;
 using Scorecard.Domain.Organizations;
 
 namespace Scorecard.Api.Endpoints;
@@ -28,6 +29,10 @@ internal static class UserEndpoints
                 (await mediator.Send(new RenewInvitationCommand(id), ct)).ToHttp())
             .WithTenancy(Tenancy.TenantIdRoute);
 
+        users.MapPost("/{id}/cancel-invitation", async (Guid id, IMediator mediator, CancellationToken ct) =>
+                (await mediator.Send(new CancelInvitationCommand(id), ct)).ToHttp())
+            .WithTenancy(Tenancy.TenantIdRoute);
+
         users.MapPut("/{id}/role", async (Guid id, RoleBody body, IMediator mediator, CancellationToken ct) =>
                 (await mediator.Send(new ChangeUserRoleCommand(id, body.Role), ct)).ToHttp())
             .WithTenancy(Tenancy.TenantIdRoute);
@@ -38,6 +43,10 @@ internal static class UserEndpoints
 
         users.MapPost("/{id}/reopen", async (Guid id, IMediator mediator, CancellationToken ct) =>
                 (await mediator.Send(new ReopenUserCommand(id), ct)).ToHttp())
+            .WithTenancy(Tenancy.TenantIdRoute);
+
+        users.MapGet("/{id}/approval-links", async (Guid id, IMediator mediator, CancellationToken ct) =>
+                (await mediator.Send(new ListUserApprovalLinksQuery(id), ct)).ToHttp())
             .WithTenancy(Tenancy.TenantIdRoute);
 
         users.MapPost("/{id}/password-link", async (Guid id, IMediator mediator, CancellationToken ct) =>

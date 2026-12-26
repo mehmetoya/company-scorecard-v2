@@ -168,6 +168,11 @@ aktivite, pazarlama yok) ve muhasebe programı değildir (fatura, KDV, resmi def
 - **Sonuç:** teklif KAZANILDI olur ve işi varsayılan planla (tek seferlik, içinde bulunulan ay) aynı kayıtta açılır; biri
   kaydolmazsa hiçbiri kaydolmaz. Sahip planı sonra düzenler. Bir teklifin en çok bir onayı olur.
 - **Sonrası:** bağlantı süresi dolana ya da iptal edilene kadar onay kaydını gösterir, bir daha onay almaz.
+- **Bağlantıyı bilen kişi ayrılınca** (B-45): bağlantıyı oluşturanın hesabı kapanınca, rolü değişince ya da teklif
+  devredilince bağlantı kendiliğinden bitmez, çünkü müşterinin elindeki de aynı bağlantıdır. Sahip, kullanıcının panelinde
+  onun oluşturduğu ve açık teklifi açan etkin bağlantıları görür, durması gerekeni tek tek iptal eder (o arada yerine
+  oluşturulan yeni bağlantı etkilenmez); kapatma, rol ve
+  devir pencereleri de bunu söyler.
 - Oluşturma, iptal, her görüntüleme ve onay EventLog'a yazılır; görüntüleme ve onayda IP adresi de bulunur (BR-10).
 
 ### Kullanıcı kuralları (spec 0010)
@@ -176,6 +181,8 @@ aktivite, pazarlama yok) ve muhasebe programı değildir (fatura, KDV, resmi def
   Kullanılan e-posta davet edilince hangi kurumda olduğu söylenmez: "Bu e-posta kullanılamıyor."
 - **Durum:** davet edilen kullanıcı parolasını belirleyene kadar DAVET BEKLİYOR'dur ve giremez; sonra
   ETKİN olur. KAPALI kullanıcı giremez, kayıtları ve teklifleri kalır, Sahip yeniden açabilir.
+- **Daveti iptal etme** (B-33): Sahip, bekleyen daveti iptal edebilir. Parolasını hiç belirlememiş kullanıcının kaydı
+  silinir, bağlantısı biter ve e-postası her kurumda yeniden kullanılabilir. Bir kez giriş açmış kullanıcı silinmez, kapatılır.
 - **Son Sahip:** kurumda her an en az bir etkin Sahip kalır; son etkin Sahip'in rolü değişmez, hesabı
   kapanmaz. Davet bekleyen Sahip sayılmaz.
 - **Bağlantı:** davet 7 gün, parola sıfırlama 24 saat geçerlidir; tek kullanımlıktır ve yenisi eskisini

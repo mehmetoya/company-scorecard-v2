@@ -23,6 +23,9 @@ public static class PublicQuotesModule
     /// <summary>An approval is a number and a name. Anyone can post here, so the server's 30 MB default is refused.</summary>
     private const int MaxRequestBytes = 16 * 1024;
 
+    /// <summary>Marks the module's own endpoints.</summary>
+    private sealed record PublicQuoteEndpoint;
+
     private sealed record ApprovalBody(int? Revision, string? Name);
 
     public static IServiceCollection AddPublicQuotes(this IServiceCollection services, IConfiguration configuration)
@@ -36,20 +39,32 @@ public static class PublicQuotesModule
                 "PublicQuotes limits and windows must be positive.")
             .ValidateOnStart();
         services.AddSingleton<IPublicQuoteLimits, PublicQuoteLimits>();
+        services.AddSingleton<PublicQuoteAnomalies>();
 
         // The app's rate limiter answers the 429; this only adds the policy, which runs before any key is looked at.
         return services.Configure<RateLimiterOptions>(o => o.AddPolicy(PerIp, http =>
         {
             var limits = http.RequestServices.GetRequiredService<IOptions<PublicQuoteOptions>>().Value;
             var clock = http.RequestServices.GetRequiredService<TimeProvider>();
-            return RateLimitPartition.Get<string>(PublicQuoteHttp.ClientIp(http), _ => new WindowLimiter(limits.IpPermitLimit, limits.IpWindow, clock));
+            return RateLimitPartition.Get<string>(ClientAddress.Partition(http.Connection.RemoteIpAddress), _ => new WindowLimiter(limits.IpPermitLimit, limits.IpWindow, clock));
         }));
     }
+
+    /// <summary>Goes before the rate limiter, whose refusal never reaches the endpoint.</summary>
+    public static IApplicationBuilder UsePublicQuoteAnomalies(this IApplicationBuilder app) =>
+        app.Use(async (http, next) =>
+        {
+            await next(http).ConfigureAwait(false);
+            if (http.GetEndpoint()?.Metadata.GetMetadata<PublicQuoteEndpoint>() is not null)
+            {
+                http.RequestServices.GetRequiredService<PublicQuoteAnomalies>().Observe(http);
+            }
+        });
 
     public static IEndpointConventionBuilder MapPublicQuotes(this IEndpointRouteBuilder app)
     {
         var quote = app.MapGroup("/public/quote").AllowAnonymous().RequireRateLimiting(PerIp)
-            .WithMetadata(new RequestSizeLimitAttribute(MaxRequestBytes));
+            .WithMetadata(new RequestSizeLimitAttribute(MaxRequestBytes), new PublicQuoteEndpoint());
 
         quote.MapGet("", async (HttpContext http, IMediator mediator, CancellationToken ct) =>
             PublicQuoteHttp.ToHttp(await mediator.Send(new OpenPublicQuoteQuery(PublicQuoteHttp.Key(http), PublicQuoteHttp.ClientIp(http)), ct).ConfigureAwait(false), http));

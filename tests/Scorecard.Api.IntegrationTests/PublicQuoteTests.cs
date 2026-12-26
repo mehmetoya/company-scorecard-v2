@@ -149,6 +149,7 @@ public sealed class PublicQuoteTests(PublicApi api) : IClassFixture<PublicApi>
             {
                 "GET /api/quotes", "GET /api/users", "POST /api/users", "PUT /api/users/{id}/role", "POST /api/users/{id}/close",
                 "POST /api/users/{id}/reopen", "POST /api/users/{id}/invitation", "POST /api/users/{id}/password-link",
+                "POST /api/users/{id}/cancel-invitation",
             },
             tried.Select(t => t.TrimEnd('/')).ToHashSet(StringComparer.Ordinal));
         Assert.Equal(usersBefore, await owner.GetStringAsync("/api/users", Ct));

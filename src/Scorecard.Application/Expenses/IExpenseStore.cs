@@ -30,6 +30,12 @@ public interface IExpenseStore
     /// <summary>The expenses that count in the month, each with its category's name.</summary>
     Task<IReadOnlyList<(Expense Expense, string CategoryName)>> InMonthAsync(Period month, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// The first and the last month an expense names: its own, or the last month of a series. One without
+    /// an end does not reach further than its start. Null without expenses.
+    /// </summary>
+    Task<(Period First, Period Last)?> SpanAsync(CancellationToken cancellationToken);
+
     /// <summary>Tracked, for a change.</summary>
     Task<Expense?> FindAsync(Guid id, CancellationToken cancellationToken);
 

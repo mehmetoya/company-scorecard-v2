@@ -4,7 +4,9 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { ApiError } from '../api/client'
 import { addRevision, getQuote, quoteKeys, updateRevision } from '../api/quotes'
 import type { QuoteDetail } from '../api/types'
+import { useFormSource } from '../api/useFormSource'
 import { AppShell } from '../components/AppShell'
+import { quoteFailedText } from '../components/LoadFailed'
 import { RevisionChain } from '../components/RevisionChain'
 import { StatusBadge } from '../components/StatusBadge'
 import { moneyToInput, parseWholeLira } from '../lib/format'
@@ -24,7 +26,10 @@ const amountMessages = {
   notPositive: f.amountPositive,
 } as const
 
-function RevisionForm({ quote }: { quote: QuoteDetail }) {
+function RevisionForm({ quote: opened }: { quote: QuoteDetail }) {
+  // The fields are a copy, so the version saved with them comes from the same copy: a newer one read
+  // meanwhile must end in a 409, not in these fields replacing someone else's change (B-28).
+  const [quote] = useState(opened)
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const current = quote.revisions.at(-1)
@@ -154,8 +159,12 @@ function RevisionForm({ quote }: { quote: QuoteDetail }) {
 /** S-4 (spec 0003, R-3): add a revision to a sent quote, or edit the open one. */
 export function RevisionPage() {
   const { id = '' } = useParams()
-  const query = useQuery({ queryKey: quoteKeys.detail(id), queryFn: () => getQuote(id) })
-  const quote = query.data
+  const query = useQuery({
+    queryKey: quoteKeys.detail(id),
+    queryFn: () => getQuote(id),
+    staleTime: 0,
+  })
+  const quote = useFormSource(id, query)
   const allowed = quote && (quote.status === 'Sent' || quote.status === 'InRevision')
 
   return (
@@ -170,16 +179,16 @@ export function RevisionPage() {
           </p>
         )}
       </div>
-      {query.isPending ? (
+      {query.isPending || !query.isFetchedAfterMount ? (
         <p role="status" className="small muted">
           {f.loading}
         </p>
-      ) : query.isError ? (
+      ) : !quote ? (
         <div role="alert" className="alert alert-error">
-          {f.notFound}
+          {quoteFailedText(query.error)}
         </div>
       ) : allowed ? (
-        <RevisionForm quote={query.data} />
+        <RevisionForm key={quote.id} quote={quote} />
       ) : (
         <div role="alert" className="alert alert-error">
           {t.notAllowed}

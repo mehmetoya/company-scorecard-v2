@@ -23,5 +23,9 @@ internal static class CustomerRules
         validator.RuleFor(c => email(c)).MaximumLength(Customer.ContactMaxLength).WithMessage("E-posta en çok 200 karakter olabilir.").OverridePropertyName("email");
         validator.RuleFor(c => email(c)).EmailAddress().When(c => !string.IsNullOrWhiteSpace(email(c))).WithMessage("Geçerli bir e-posta girin.").OverridePropertyName("email");
         validator.RuleFor(c => phone(c)).MaximumLength(Customer.ContactMaxLength).WithMessage("Telefon en çok 200 karakter olabilir.").OverridePropertyName("phone");
+        TypedText.OneLine(validator, title, "title", "Unvan");
+        TypedText.OneLine(validator, contactName, "contactName", "İletişim kişisi");
+        TypedText.OneLine(validator, email, "email", "E-posta");
+        TypedText.OneLine(validator, phone, "phone", "Telefon");
     }
 }

@@ -5,6 +5,7 @@ import { AppShell } from '../components/AppShell'
 import { HeroCard } from '../components/HeroCard'
 import { ProjectionPanel } from '../components/ProjectionPanel'
 import { formatMoney, isZero, monthName, quarterShort } from '../lib/format'
+import { monthTitle } from '../lib/targets'
 import { formatPeriod } from '../lib/period'
 import { strings } from '../strings.tr'
 
@@ -46,7 +47,7 @@ function Failed({ traceId, onRetry }: { traceId: string | undefined; onRetry: ()
         <path d="M20 12v10" />
         <path d="M20 27v1" />
       </svg>
-      <div className="panel-title-sm">{traceId ? t.errorTitle : strings.unreachable.title}</div>
+      <h2 className="panel-title-sm">{traceId ? t.errorTitle : strings.unreachable.title}</h2>
       <p className="panel-body">
         {traceId ? (
           <>
@@ -122,7 +123,7 @@ function Summary({ data }: { data: ScorecardSummary }) {
               <tbody>
                 {data.lastSixMonths.map((m) => (
                   <tr key={m.period}>
-                    <th scope="row">{monthName(m.period)}</th>
+                    <th scope="row">{monthTitle(m.period)}</th>
                     <td>{m.target === null ? '—' : formatMoney(m.target)}</td>
                     <td>{formatMoney(m.actual)}</td>
                   </tr>

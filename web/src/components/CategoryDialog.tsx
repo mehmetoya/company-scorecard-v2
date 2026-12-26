@@ -28,6 +28,7 @@ export function CategoryDialog({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
+    if (busy) return
     setFailure(null)
     if (!name.trim()) {
       setError(t.required)
@@ -86,7 +87,7 @@ export function CategoryDialog({
         </div>
         <p className="muted small">{t.existing(existing.map((c) => c.name).join(', '))}</p>
         <div className="actions">
-          <button type="submit" className="button-primary" disabled={busy}>
+          <button type="submit" className="button-primary" aria-disabled={busy ? true : undefined}>
             {t.submit}
           </button>
           <button type="button" className="button-secondary button-tall" onClick={dismiss}>

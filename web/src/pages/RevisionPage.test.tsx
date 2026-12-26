@@ -1,6 +1,14 @@
-import { fireEvent, screen, within } from '@testing-library/react'
+import { onlineManager } from '@tanstack/react-query'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { HttpResponse, http } from 'msw'
 import { backend } from '../test/handlers'
 import { renderApp, signedInAs } from '../test/renderApp'
+import { server } from '../test/server'
+
+function reconnect() {
+  act(() => onlineManager.setOnline(false))
+  act(() => onlineManager.setOnline(true))
+}
 
 test('AC-3/S-4: a sent quote opens R1 next to its unchanged R0', async () => {
   signedInAs('Owner')
@@ -147,4 +155,73 @@ test.each(['120.000', '120000'])('spec 0011 AC-7: "%s" is sent as 120000', async
 
   await screen.findByRole('region', { name: 'TKF-2026-002 — revizyon zinciri' })
   expect(backend.calls.find((c) => c.startsWith('revision'))).toContain('"amount":"120000"')
+})
+
+// B-28: TanStack Query reads the quote again when the network comes back. The fields stay as they were
+// copied, so the save must carry the version (and the kind of save) they were copied with.
+test('B-28: a revision someone else opened meanwhile is not overwritten after a reconnect', async () => {
+  signedInAs('Owner')
+  const { user } = renderApp('/teklifler/q-2/revizyon')
+  const form = await screen.findByRole('form', { name: 'Yeni revizyon: R1' })
+  fireEvent.change(within(form).getByLabelText('Geçerlilik tarihi'), {
+    target: { value: '2027-02-01' },
+  })
+  const quote = backend.quotes.find((q) => q.id === 'q-2')
+  const first = quote?.revisions[0]
+  if (!quote || !first) throw new Error('no quote')
+  quote.revisions.push({ ...first, number: 1, amount: '99000.00', sentAt: null })
+  quote.status = 'InRevision'
+  quote.title = 'Başka Başlık'
+  quote.version = 2
+
+  reconnect()
+  await screen.findByRole('heading', { level: 1, name: /Başka Başlık/ })
+  await user.click(screen.getByRole('button', { name: 'Revizyonu kaydet' }))
+
+  expect(
+    await screen.findByText('Teklif bu arada değişti; sayfayı yenileyip tekrar deneyin.'),
+  ).toBeInTheDocument()
+  expect(backend.calls.filter((c) => c.startsWith('revision'))).toEqual([
+    expect.stringMatching(/^revision \{.*"version":1\}$/),
+  ])
+  expect(quote.revisions[1]?.amount).toBe('99000.00')
+  expect(screen.getByLabelText('Geçerlilik tarihi')).toHaveValue('2027-02-01')
+})
+
+test('B-28: a read that fails after a reconnect keeps the open form and what was typed', async () => {
+  signedInAs('Owner')
+  renderApp('/teklifler/q-2/revizyon')
+  await screen.findByRole('form', { name: 'Yeni revizyon: R1' })
+  fireEvent.change(screen.getByLabelText('Geçerlilik tarihi'), { target: { value: '2027-02-01' } })
+  let refused = 0
+  server.use(
+    http.get('*/api/quotes/:id', () => {
+      refused += 1
+      return HttpResponse.json({ status: 503 }, { status: 503 })
+    }),
+  )
+
+  reconnect()
+  await waitFor(() => expect(refused).toBe(1))
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  expect(screen.getByLabelText('Geçerlilik tarihi')).toHaveValue('2027-02-01')
+})
+
+test('B-28: the form opens with a fresh read, not with the copy the pipeline left in the cache', async () => {
+  signedInAs('Owner')
+  const { user } = renderApp('/teklifler?teklif=q-2')
+  const link = await screen.findByRole('link', { name: 'Revizyon ekle' })
+  const quote = backend.quotes.find((q) => q.id === 'q-2')
+  if (!quote?.revisions[0]) throw new Error('no quote')
+  quote.revisions[0].amount = '77000.00'
+  quote.version = 5
+
+  await user.click(link)
+
+  expect(await screen.findByLabelText('Tutar (₺, KDV hariç)')).toHaveValue('77.000')
+  fireEvent.change(screen.getByLabelText('Geçerlilik tarihi'), { target: { value: '2027-02-01' } })
+  await user.click(screen.getByRole('button', { name: 'Revizyonu kaydet' }))
+  await waitFor(() => expect(quote.revisions).toHaveLength(2))
 })

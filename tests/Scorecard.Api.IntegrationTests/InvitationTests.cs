@@ -1,7 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
 using Scorecard.Api.IntegrationTests.Infrastructure;
+using Scorecard.Infrastructure.Seeding;
 
 namespace Scorecard.Api.IntegrationTests;
 
@@ -51,6 +53,69 @@ public sealed class InvitationTests : IAsyncLifetime
         // The password that counts is the one of the request that won.
         var winner = Array.FindIndex(parallel, r => r.StatusCode == HttpStatusCode.NoContent);
         Assert.Equal(HttpStatusCode.OK, (await api.LoginAsync("tek@boreas.test", $"parola-deneme-{winner}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task CancelledInvitation_EndsTheLink_AndFreesTheEmail()
+    {
+        // B-33: an unused invitation held its e-mail for good, for every organization.
+        const string email = "yanlis@boreas.test";
+        var owner = await api.SignedInClientAsync(Seed.BoreasOwner);
+        var ownerId = await owner.UserIdAsync();
+        var neighbor = await api.SignedInClientAsync(Seed.KuzeyOwner);
+        var invitation = await owner.InviteAsync(email, "Sales");
+        Assert.Equal(HttpStatusCode.Conflict, (await neighbor.PostInviteAsync(email)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await neighbor.PostUserAsync(invitation.User.Id, "cancel-invitation")).StatusCode);
+
+        var cancelled = await owner.PostUserAsync(invitation.User.Id, "cancel-invitation");
+
+        Assert.Equal(HttpStatusCode.OK, cancelled.StatusCode);
+        Assert.DoesNotContain(await owner.UsersAsync(), u => u.Id == invitation.User.Id);
+        Assert.Equal(HttpStatusCode.NotFound, (await api.SetPasswordAsync(invitation.Key)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await owner.PostUserAsync(invitation.User.Id, "cancel-invitation")).StatusCode);
+        await using var db = api.DbOf(DevSeed.BoreasId);
+        // The clock stands still, so the two events of this user have no order; one of each is the claim.
+        var events = await db.EventLog.Where(e => e.EntityId == invitation.User.Id).ToListAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(["user.invitation_cancelled", "user.invited"], events.Select(e => e.EventType).Order(StringComparer.Ordinal));
+        var last = events.Single(e => e.EventType == "user.invitation_cancelled");
+        Assert.Equal(("Invited Sales", null, ownerId), (last.Before, last.After, last.ActorUserId));
+
+        Assert.Equal(HttpStatusCode.Created, (await neighbor.PostInviteAsync(email)).StatusCode);
+    }
+
+    [Fact]
+    public async Task OnlyAWaitingInvitation_CanBeCancelled()
+    {
+        var owner = await api.SignedInClientAsync(Seed.BoreasOwner);
+        var active = await api.ActiveUserAsync(owner, "etkin@boreas.test", "Sales");
+        var before = await owner.UsersAsync();
+
+        var refusedActive = await owner.PostUserAsync(active.Id, "cancel-invitation");
+        (await owner.PostUserAsync(active.Id, "close")).EnsureSuccessStatusCode();
+        var refusedClosed = await owner.PostUserAsync(active.Id, "cancel-invitation");
+
+        Assert.Equal((HttpStatusCode.Conflict, "user_state"), (refusedActive.StatusCode, await refusedActive.CodeAsync()));
+        Assert.Equal((HttpStatusCode.Conflict, "user_state"), (refusedClosed.StatusCode, await refusedClosed.CodeAsync()));
+        Assert.Equal(before.Count, (await owner.UsersAsync()).Count);
+    }
+
+    [Fact]
+    public async Task CancelAndUse_InParallel_EitherTheUserOrNothingIsLeft()
+    {
+        var owner = await api.SignedInClientAsync(Seed.BoreasOwner);
+        for (var round = 0; round < 8; round++)
+        {
+            var email = $"yaris-{round}@boreas.test";
+            var invitation = await owner.InviteAsync(email);
+
+            var cancel = owner.PostUserAsync(invitation.User.Id, "cancel-invitation");
+            var use = api.SetPasswordAsync(invitation.Key);
+            await Task.WhenAll(cancel, use);
+
+            var used = (await use).StatusCode == HttpStatusCode.NoContent;
+            Assert.Equal(used ? HttpStatusCode.Conflict : HttpStatusCode.OK, (await cancel).StatusCode);
+            Assert.Equal(used ? HttpStatusCode.OK : HttpStatusCode.Unauthorized, (await api.LoginAsync(email, UserCalls.NewPassword)).StatusCode);
+        }
     }
 
     [Fact]

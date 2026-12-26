@@ -1,6 +1,9 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { onlineManager } from '@tanstack/react-query'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { HttpResponse, http } from 'msw'
 import { backend } from '../test/handlers'
 import { renderApp, signedInAs } from '../test/renderApp'
+import { server } from '../test/server'
 
 async function openForm(path = '/teklifler/yeni') {
   signedInAs('Sales')
@@ -189,4 +192,42 @@ test('AC-7: finance may not open the quote form', async () => {
   expect(
     await screen.findByRole('heading', { name: 'Bu sayfaya erişiminiz yok' }),
   ).toBeInTheDocument()
+})
+
+test('B-28: a draft someone else changed is not overwritten after a reconnect', async () => {
+  const { user } = await openForm('/teklifler/q-4/duzenle')
+  const title = await screen.findByLabelText('Başlık')
+  await user.clear(title)
+  await user.type(title, 'Benim Başlığım')
+  const quote = backend.quotes.find((q) => q.id === 'q-4')
+  if (!quote) throw new Error('no quote')
+  quote.title = 'Başkasının Başlığı'
+  quote.number = 'TKF-2026-904'
+  quote.version = 2
+
+  act(() => onlineManager.setOnline(false))
+  act(() => onlineManager.setOnline(true))
+  await screen.findByRole('heading', { level: 1, name: /^TKF-2026-904/ })
+  await user.click(screen.getByRole('button', { name: 'Taslağı kaydet' }))
+
+  expect(
+    await screen.findByText('Teklif bu arada değişti; sayfayı yenileyip tekrar deneyin.'),
+  ).toBeInTheDocument()
+  expect(quote.title).toBe('Başkasının Başlığı')
+  expect(screen.getByLabelText('Başlık')).toHaveValue('Benim Başlığım')
+})
+
+test('B-28: a customer list that cannot be loaded says so under the field', async () => {
+  server.use(http.get('*/api/customers', () => HttpResponse.json({ status: 500 }, { status: 500 })))
+  signedInAs('Sales')
+  const { user } = renderApp('/teklifler/yeni')
+
+  const customer = await screen.findByLabelText('Müşteri')
+  await waitFor(() =>
+    expect(customer).toHaveAccessibleDescription('Müşteriler yüklenemedi; sayfayı yenileyin.'),
+  )
+  await user.click(screen.getByRole('button', { name: 'Taslak olarak kaydet' }))
+  expect(customer).toHaveAccessibleDescription(
+    'Müşteri seçin. Müşteriler yüklenemedi; sayfayı yenileyin.',
+  )
 })

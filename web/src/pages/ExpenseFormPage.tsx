@@ -13,6 +13,7 @@ import { shownData } from '../api/shownData'
 import type { ExpenseCategory, ExpenseDetail, ExpenseRecurrence } from '../api/types'
 import { AppShell } from '../components/AppShell'
 import { CategoryDialog } from '../components/CategoryDialog'
+import { loadFailedText } from '../components/LoadFailed'
 import { MonthSelect } from '../components/MonthSelect'
 import { formatMoney } from '../lib/format'
 import { parseKurus } from '../lib/money'
@@ -311,7 +312,9 @@ export function ExpenseFormPage() {
     body =
       failed instanceof SessionExpiredError ? null : (
         <div role="alert" className="panel panel-center panel-error">
-          <h2 className="panel-title-sm">{missing ? t.notFound : t.loadFailed}</h2>
+          <h2 className="panel-title-sm">
+            {missing ? t.notFound : loadFailedText(t.loadFailed, failed)}
+          </h2>
           <Link to="/giderler" className="button-secondary button-tall">
             {t.back}
           </Link>

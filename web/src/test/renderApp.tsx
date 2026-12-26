@@ -10,8 +10,9 @@ import { backend, emailFor, people } from './handlers'
 export function renderApp(path = '/') {
   const router = createMemoryRouter(routes, { initialEntries: [path] })
   const user = userEvent.setup()
-  const view = render(<App router={router} queryClient={createQueryClient()} />)
-  return { ...view, router, user }
+  const queryClient = createQueryClient()
+  const view = render(<App router={router} queryClient={queryClient} />)
+  return { ...view, router, user, queryClient }
 }
 
 /** As if the browser still held a refresh cookie for `role` from an earlier visit. */

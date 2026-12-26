@@ -21,13 +21,17 @@
 - **Varsayılan: reddet.** Her uç kimlik doğrulama ister; istisnalar yalnız `Scorecard.PublicQuotes` (`/public/*`, bağlantı anahtarı ile) ve `/api/auth/*` (giriş, yenileme, çıkış; tek kullanımlık bağlantıyı açma ve parola belirleme).
 - **Tenant çözümleme:** iç API'de yalnız JWT claim'i; `/public/*` uçlarında yalnız bağlantı anahtarı (istekte bir oturum olsa da oturumun kiracısı kullanılmaz). Kiracı bağlamı olmadan sorgu çalışmaz (EF global filtre).
 - **Parola:** Identity varsayılan hash'i (PBKDF2-SHA512); en az 10 karakter, karakter türü zorunluluğu yok (NIST 800-63B).
-- **Access token:** JWT, 15 dk, istemcide bellekte. `ses` alanı `SecurityStamp`'in kısa özetidir (damganın kendisi token'a yazılmaz).
+- **Access token:** JWT, 15 dk, istemcide bellekte. `ses` alanı `SecurityStamp`'in kısa özetidir (damganın kendisi token'a yazılmaz); `fam` alanı oturum zincirinin kimliğidir, anahtar değildir (B-39).
 - **Refresh token:** `HttpOnly; Secure; SameSite=Strict` cookie; DB'de yalnız SHA-256 hash. Her giriş bir zincir (aile) açar; zincirin ömrü girişten 14 gün, yenileme uzatmaz. Her yenilemede rotasyon. Kullanılmış token 30 sn içinde yeniden gelirse (aynı tarayıcıda iki sekme) zincire kardeş token verilir; sonra gelirse yeniden kullanımdır: zincirin bütün token'ları iptal, güvenlik olayı. Çıkış zinciri iptal eder (spec 0002). Yenileme çerez ister: tarayıcı site verisini tümden engelliyorsa çerez de saklanmaz ve oturum access token'ın süresiyle biter.
 - **Çıkış başarısız olursa:** istemci bu cihazda oturumu kapatır ve "bu cihazda çıkıldı" bayrağını saklar (anahtar değil); açılışta yenileme yapılmaz, çıkış yeniden denenir.
+- **Aynı tarayıcıda kullanıcı değişirse (B-43):** yenileme çerezi tarayıcınındır, ikinci sekmede giren kişinin oturumu ilk sekmeye de gelir.
+  İstemci her yenilemede access token'ın `sub` ve `role` alanlarını karşılaştırır: kişi ya da rolü değiştiyse önbellek silinir, ekran boşalır, `/api/me` yeniden
+  okunur; önceki kişinin bekleyen isteği yeni kişinin adıyla gönderilmez. Oturum el değiştirdikten sonra
+  gelen eski yanıt önbelleğe girmez; giriş boş önbellekle başlar.
 - **Hesap kilidi:** 5 başarısız girişte 15 dk; sayaç e-posta hash'ine göre tutulur, var olmayan e-posta için de aynı işler (hesabın varlığı sızmaz); kilit sırasındaki denemeler süreyi uzatmaz; başarılı giriş sayacı sıfırlar. Hatalar ve henüz sonuçlanmamış denemeler ayrı sayılır, toplamları 5'i aşamaz: kilidi yalnız gerçek hatalar oluşturur, paralel istekler de fazladan parola deneyemez. Yer yalnız süren denemelerle doluysa istek en çok 5 sn bekler, sonra 409 `login_busy` alır (kilit değildir; her e-posta için aynı). Kapanmamış deneme (çöken süreç) yerini, o e-postadaki son kayıtlı hareketten 15 dk sonrasına kadar tutar; yer alan ya da kapanan her deneme süreyi yeniden başlatır, `login_busy` ile reddedilen başlatmaz (spec 0011). Eşikler `Auth:` yapılandırmasından (B-7).
 - **Kimlik deposu temizliği:** açılışta ve sonra günde bir (`Auth:CleanupInterval`) süresi dolmuş yenileme anahtarları ile 15 dakikadan eski giriş sayaçları silinir. Süren zincirin kullanılmış anahtarları kalır, yeniden kullanım tespiti bozulmaz. Biten kilit 15 dk daha tutulur; sayacı silindikten sonra gelen girişte açılma olayı yazılmaz, çünkü satırda yalnız e-posta özeti vardır (spec 0011).
 - **Kullanıcı bağlantıları (spec 0010):** davet (7 gün) ve parola sıfırlama (24 saat); 256-bit rastgele anahtar, DB'de yalnız SHA-256 hash'i; kullanıcı başına tek bağlantı, tek koşullu `UPDATE` ile tek kullanım. Anahtar yalnız oluşturan isteğin yanıtında döner, adresin `#` parçasında taşınır (tarayıcı sunucuya göndermez) ve sunucuya istek gövdesinde gider; log'a, EventLog'a, önbelleğe yazılmaz. Bağlantı, onu oluşturan Sahip'in yetkisiyle yaşar: kişi etkin Sahip olmaktan çıkınca ya da parolası bağlantıyla yeniden belirlenince oluşturduğu bütün açık bağlantılar aynı transaction'da silinir. Böylece çalınmış oturumla üretilen bağlantı parola sıfırlamadan sonra yaşamaz; kişinin gerçek bekleyen davetleri de biter, bu kabul edildi: Sahip onları yeniden oluşturur. O anda kullanılan bağlantı ya değişiklikten önce biter ya da 404 alır. Bilinmeyen, dolmuş, kullanılmış ve silinmiş bağlantı aynı 404 yanıtını alır. Bağlantıyla parola belirlemek hesap kilidini kaldırır: hatalar ve kilit sıfırlanır, süren denemeler sayılı kalır, satır silinmez.
-- **Oturumların iptali (spec 0010):** rol değişikliği, kapatma ve parola belirleme kullanıcının bütün refresh token'larını iptal eder; eldeki access token en geç 15 dk'da düşer. Kullanıcı yönetimi bunu beklemez: her yazmada çağıranın hâlâ etkin Sahip olduğu (değilse 403) ve token'ın `ses` özetinin güncel damgaya uyduğu (uymuyorsa ya da alan yoksa 401 `session_expired`) veritabanından doğrulanır. Böylece çalınmış bir access token, parola sıfırlandıktan sonra bağlantı üretemez. Damga kişinin bütün oturumları birlikte bitince değişir; tek oturumun çıkışı ya da yakalanan yenileme tekrarı onu değiştirmez, o oturumun access token'ı 15 dk'sı dolana kadar geçer (B-39). Süren oturum 401'den sonra sessizce yenilenir. Kapalı ya da davet bekleyen hesap doğru parolayla da yanlış parola yanıtını alır, hash maliyeti aynıdır.
+- **Oturumların iptali (spec 0010):** rol değişikliği, kapatma ve parola belirleme kullanıcının bütün refresh token'larını iptal eder; eldeki access token en geç 15 dk'da düşer. Kullanıcı yönetimi bunu beklemez: her yazmada çağıranın hâlâ etkin Sahip olduğu (değilse 403) ve token'ın `ses` özetinin güncel damgaya uyduğu (uymuyorsa ya da alan yoksa 401 `session_expired`) veritabanından doğrulanır. Böylece çalınmış bir access token, parola sıfırlandıktan sonra bağlantı üretemez. Damga kişinin bütün oturumları birlikte bitince değişir; tek oturumun çıkışı ya da yakalanan yenileme tekrarı onu değiştirmez. Bu yüzden token'ın `fam` alanındaki oturum zincirinin sürdüğü de aynı anda doğrulanır; biten oturumun access token'ı kullanıcı yönetemez, kişinin diğer oturumları etkilenmez (B-39). Süren oturum 401'den sonra sessizce yenilenir. Kapalı ya da davet bekleyen hesap doğru parolayla da yanlış parola yanıtını alır, hash maliyeti aynıdır.
 - **Güvenlik olayları:** hesap kilidi, kilidin açılması, token yeniden kullanımı — `SecurityEvent` (EventId 4000) log kaydı: zaman, kurum, kullanıcı, tür; parola, token, e-posta yok.
 - **RBAC** pipeline'da zorunlu; matris (v1):
 
@@ -60,9 +64,12 @@
   - **Aynı yanıt:** eksik, biçimsiz, bilinmeyen, süresi dolmuş ve iptal edilmiş anahtar aynı 404 `link_invalid` gövdesini alır.
   - **Yanıtta** kurum adı, teklif no, başlık, son gönderilen revizyon ve tutarı, kapsam notu, geçerlilik ve onay kaydı vardır;
     müşteri kartı, sorumlu, açık revizyon ve iş bilgisi yoktur.
-  - **Production ön koşulu (B-13):** uygulama ters vekil arkasında çalışacaksa istemci IP'si çözülmeden bu yüzey açılmaz.
-    Yoksa hem IP sınırı bütün müşteriler için tek sayaç olur hem de değiştirilemeyen onay kaydına vekilin adresi yazılır.
-    Yönlendirme başlıklarına (`X-Forwarded-For`) bugün bilerek güvenilmez.
+- **Ters vekil ve istemci adresi (B-13):** `X-Forwarded-For` yalnız `ReverseProxy:TrustedProxies` listesindeki bir vekilden gelirse
+  okunur; liste IP adresi ve ağ alır (`ReverseProxy__TrustedProxies__0=10.0.0.0/24`), boşsa başlık hiç okunmaz. Zincir sağdan sola
+  yürünür ve güvenilmeyen ilk adreste durur: istemcinin kendi yazdığı adres sayılmaz. Biçimsiz değer, sıra numarası verilmeden
+  yazılan liste ve bütün adresleri kapsayan ağ (`/0`, `::ffff:0:0/96`) uygulamayı başlatmaz. Çatının loopback varsayılanı ve `ASPNETCORE_FORWARDEDHEADERS_ENABLED` anahtarı bu listeyi genişletmez.
+  **Production ön koşulu:** uygulama ters vekil arkasında çalışacaksa vekilin adresi bu listeye yazılmadan açılmaz; yoksa IP sınırı
+  bütün istemciler için tek sayaç olur ve değiştirilemeyen onay kaydına vekilin adresi yazılır. Vekil başlığı silmez, gördüğü adresi ekler.
 - **Rate limit** (konfigürasyondan, pilotla kalibre edilir; aşımda 429 + `Retry-After`):
 
 | Uç | Limit |
@@ -71,7 +78,10 @@
 | Public onay POST'u | bağlantı başına 5 istek/saat |
 | Login | IP başına 10 istek/dk + hesap kilidi |
 | Bağlantı açma ve parola belirleme (`/api/auth/link`, `/api/auth/password`) | Login ile aynı sayaç: IP başına toplam 10 istek/dk |
-| İç API | kullanıcı başına 300 istek/dk — henüz yapılmadı (B-33) |
+| İç API | kullanıcı başına 300 istek/dk (`Api:UserPermitLimit`, `Api:UserWindow`); bütün uçlar ve oturumlar birlikte |
+
+  Oturum istemeyen uçlar (yenileme ve çıkış dahil) ve `/api/me` kullanıcı sayacına girmez: yoğun bir sayfa oturumu bitirmez.
+  IP başına sınırlarda IPv6 istemci /64 ağıyla sayılır; kayıtlara (EventLog, onay) tam adres yazılır.
 
   Public uçlarda istek gövdesi en çok 16 KB'dir (sabit, yapılandırılmaz); aşımda 413 döner, fazlası okunmaz.
   Public sınırlar `PublicQuotes:` yapılandırmasındadır (B-7). Bağlantı sayaçları yalnız geçerli bir anahtardan sonra artar
@@ -79,8 +89,11 @@
   process belleğindedir; pencere ilk istekle başlar, `Retry-After` kalan süredir. Yeniden başlatınca sıfırlanır, birden çok
   örnek çalışırsa her örnek ayrı sayar.
 
-- **Güvenlik olayları** EventLog'a: başarısız girişler, yetki ihlali denemeleri, public uç anomalileri (A09). Public uç kısmı henüz yapılmadı (B-34):
-  geçersiz bağlantı (404 `link_invalid`) ve sınır aşımı (429) olay yazmaz.
+- **Güvenlik olayları** EventLog'a: başarısız girişler, yetki ihlali denemeleri (A09).
+- **Public uç anomalileri (B-34):** geçersiz bağlantı (404, `InvalidLink`) ve sınır aşımı (429, `LimitReached`) `SecurityEvent`
+  (EventId 4000) log kaydıdır; bağlantı bilinmediği için kurumu yoktur, bu yüzden EventLog'a yazılmaz. İstek başına değil, tür ve
+  adres (IPv6'da /64) başına yazılır: penceredeki (`PublicQuotes:IpWindow`) ilki hemen, sonrakilerin sayısı pencere kapanınca tek satırda.
+  Bir pencerede en çok 1.000 tür ve adres çifti izlenir, fazlası `other` satırında toplanır: istekler log'u ve belleği dolduramaz. Anahtar ve özeti yazılmaz.
 
 ## Dependencies
 - Yeni paket plan'da gerekçesiyle yazılır; plan onayı paketin onayıdır.

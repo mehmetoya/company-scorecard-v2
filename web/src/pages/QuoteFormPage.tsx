@@ -4,7 +4,9 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { ApiError } from '../api/client'
 import { createQuote, getCustomers, getQuote, quoteKeys, updateDraft } from '../api/quotes'
 import type { QuoteDetail } from '../api/types'
+import { useFormSource } from '../api/useFormSource'
 import { AppShell } from '../components/AppShell'
+import { quoteFailedText } from '../components/LoadFailed'
 import { moneyToInput, parseWholeLira } from '../lib/format'
 import { strings } from '../strings.tr'
 import { CustomerForm } from './CustomersPage'
@@ -47,10 +49,15 @@ export function serverFieldErrors(error: ApiError): Errors {
   return errors
 }
 
-function QuoteForm({ quote }: { quote?: QuoteDetail }) {
+function QuoteForm({ quote: opened }: { quote?: QuoteDetail }) {
+  // The fields are a copy, so the version saved with them comes from the same copy: a newer one read
+  // meanwhile must end in a 409, not in these fields replacing someone else's change (B-28).
+  const [quote] = useState(opened)
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const customers = useQuery({ queryKey: quoteKeys.customers, queryFn: getCustomers })
+  // An empty list alone would read as "no customers".
+  const customersFailed = customers.isError && !customers.data
   const r0 = quote?.revisions[0]
   const [values, setValues] = useState<Values>({
     customerId: quote?.customerId ?? '',
@@ -130,7 +137,11 @@ function QuoteForm({ quote }: { quote?: QuoteDetail }) {
               value={values.customerId}
               onChange={(e) => set('customerId', e.target.value)}
               aria-invalid={errors.customerId ? true : undefined}
-              aria-describedby={describe('customerId')}
+              aria-describedby={
+                [describe('customerId'), customersFailed && 'customers-failed']
+                  .filter(Boolean)
+                  .join(' ') || undefined
+              }
             >
               <option value="">{t.customerPlaceholder}</option>
               {(customers.data ?? []).map((c) => (
@@ -140,6 +151,11 @@ function QuoteForm({ quote }: { quote?: QuoteDetail }) {
               ))}
             </select>
             {error('customerId')}
+            {customersFailed && (
+              <span id="customers-failed" className="field-hint">
+                {t.customersFailed}
+              </span>
+            )}
           </div>
           <button
             type="button"
@@ -243,29 +259,31 @@ export function QuoteFormPage() {
     queryKey: quoteKeys.detail(id ?? ''),
     queryFn: () => getQuote(id ?? ''),
     enabled: id !== undefined,
+    staleTime: 0,
   })
+  const quote = useFormSource(id ?? '', query)
 
   let body
-  if (id === undefined) body = <QuoteForm />
-  else if (query.isPending)
+  if (id === undefined) body = <QuoteForm key="new" />
+  else if (query.isPending || !query.isFetchedAfterMount)
     body = (
       <p role="status" className="small muted">
         {t.loading}
       </p>
     )
-  else if (query.isError || query.data.status !== 'Draft')
+  else if (quote?.status !== 'Draft')
     body = (
       <div role="alert" className="alert alert-error">
-        {t.notFound}
+        {quote ? t.notFound : quoteFailedText(query.error)}
       </div>
     )
-  else body = <QuoteForm quote={query.data} />
+  else body = <QuoteForm key={quote.id} quote={quote} />
 
   return (
     <AppShell title={strings.sections.teklifler}>
       <div className="page-head">
         <h1 className="page-title">
-          {id !== undefined && query.data ? t.editTitle(query.data.number) : t.newTitle}
+          {quote ? t.editTitle(quote.number) : id === undefined ? t.newTitle : t.editLoading}
         </h1>
         <p className="small muted">{id === undefined ? t.newNote : t.editNote}</p>
       </div>

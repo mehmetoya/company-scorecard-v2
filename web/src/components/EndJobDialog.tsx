@@ -31,6 +31,7 @@ export function EndJobDialog({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
+    if (busy) return
     setBusy(true)
     setError(undefined)
     setFailure(null)
@@ -41,8 +42,10 @@ export function EndJobDialog({
     } catch (caught) {
       const refused = caught instanceof ApiError ? caught : null
       const field = refused?.fields.lastMonth?.[0]
-      if (field) setError(field)
-      else setFailure(refused?.status === 409 ? (refused.detail ?? t.endFailed) : t.endFailed)
+      if (field) {
+        setError(field)
+        month.current?.focus()
+      } else setFailure(refused?.status === 409 ? (refused.detail ?? t.endFailed) : t.endFailed)
       setBusy(false)
     }
   }
@@ -77,7 +80,7 @@ export function EndJobDialog({
           onChange={setLastMonth}
         />
         <div className="actions">
-          <button type="submit" className="button-primary" disabled={busy}>
+          <button type="submit" className="button-primary" aria-disabled={busy ? true : undefined}>
             {t.endSubmit}
           </button>
           <button type="button" className="button-secondary button-tall" onClick={dismiss}>

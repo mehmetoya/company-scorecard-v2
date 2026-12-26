@@ -18,6 +18,8 @@ internal static class QuoteEndpoints
 
     public sealed record AssignBody(uint? Version, Guid? UserId);
 
+    public sealed record RevokeLinkBody(Guid? LinkId);
+
     public static void MapQuotes(this IEndpointRouteBuilder app)
     {
         var quotes = app.MapGroup("/api/quotes").RequireAuthorization();
@@ -80,8 +82,8 @@ internal static class QuoteEndpoints
                 (await mediator.Send(new CreateApprovalLinkCommand(id), ct)).ToHttp(created => Results.Json(created, statusCode: StatusCodes.Status201Created)))
             .WithTenancy(Tenancy.TenantIdRoute);
 
-        quotes.MapPost("/{id}/approval-link/revoke", async (Guid id, IMediator mediator, CancellationToken ct) =>
-                (await mediator.Send(new RevokeApprovalLinkCommand(id), ct)).ToHttp())
+        quotes.MapPost("/{id}/approval-link/revoke", async (Guid id, RevokeLinkBody? body, IMediator mediator, CancellationToken ct) =>
+                (await mediator.Send(new RevokeApprovalLinkCommand(id, body?.LinkId), ct)).ToHttp())
             .WithTenancy(Tenancy.TenantIdRoute);
 
         quotes.MapPost("/{id}/assign", async (Guid id, AssignBody body, IMediator mediator, CancellationToken ct) =>

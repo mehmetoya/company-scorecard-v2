@@ -1,15 +1,24 @@
 import { apiGet, apiSend, postAnonymous } from './client'
-import type { LinkView, Role, UserAccount, UserLink } from './types'
+import type { LinkView, Role, UserAccount, UserApprovalLink, UserLink } from './types'
 
-export const userKeys = { all: ['users'] as const }
+export const userKeys = {
+  all: ['users'] as const,
+  approvalLinks: (id: string) => ['users', 'approval-links', id] as const,
+}
 
 export const getUsers = () => apiGet<UserAccount[]>('/api/users')
+
+export const getUserApprovalLinks = (id: string) =>
+  apiGet<UserApprovalLink[]>(`/api/users/${id}/approval-links`)
 
 export const inviteUser = (input: { displayName: string; email: string; role: Role }) =>
   apiSend<UserLink>('POST', '/api/users', input)
 
 export const renewInvitation = (id: string) =>
   apiSend<UserLink>('POST', `/api/users/${id}/invitation`, {})
+
+export const cancelInvitation = (id: string) =>
+  apiSend<UserAccount>('POST', `/api/users/${id}/cancel-invitation`, {})
 
 export const createPasswordLink = (id: string) =>
   apiSend<UserLink>('POST', `/api/users/${id}/password-link`, {})

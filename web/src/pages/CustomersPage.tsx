@@ -2,9 +2,12 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { ApiError } from '../api/client'
 import { createCustomer, getCustomers, quoteKeys, updateCustomer } from '../api/quotes'
+import { shownData } from '../api/shownData'
 import type { Customer, CustomerInput } from '../api/types'
 import { useMe } from '../auth/AuthProvider'
 import { AppShell } from '../components/AppShell'
+import { LoadFailed } from '../components/LoadFailed'
+import { StaleNotice } from '../components/StaleNotice'
 import { canWriteQuotes } from '../sections'
 import { strings } from '../strings.tr'
 
@@ -160,6 +163,7 @@ export function CustomersPage() {
     await queryClient.invalidateQueries({ queryKey: quoteKeys.customers })
   }
 
+  const data = shownData(query)
   let list
   if (query.isPending) {
     list = (
@@ -167,17 +171,15 @@ export function CustomersPage() {
         {t.loading}
       </p>
     )
-  } else if (query.isError) {
+  } else if (!data) {
     list = (
-      <div role="alert" className="alert alert-error">
-        {t.loadFailed}
-      </div>
+      <LoadFailed title={t.errorTitle} error={query.error} onRetry={() => void query.refetch()} />
     )
   } else {
     list = (
       <div className="table-box">
         <table className="quote-table">
-          <caption>{t.caption(query.data.length)}</caption>
+          <caption>{t.caption(data.length)}</caption>
           <thead>
             <tr>
               <th scope="col">{t.colTitle}</th>
@@ -191,7 +193,7 @@ export function CustomersPage() {
             </tr>
           </thead>
           <tbody>
-            {query.data.map((c) => (
+            {data.map((c) => (
               <tr key={c.id}>
                 <td className="strong">{c.title}</td>
                 <td>{contact(c)}</td>
@@ -215,7 +217,7 @@ export function CustomersPage() {
             ))}
           </tbody>
         </table>
-        {query.data.length === 0 && <p className="panel-text">{t.empty}</p>}
+        {data.length === 0 && <p className="panel-text">{t.empty}</p>}
       </div>
     )
   }
@@ -229,6 +231,7 @@ export function CustomersPage() {
       <p role="status" className="visually-hidden">
         {saved ?? ''}
       </p>
+      <StaleNotice query={query} what="list" />
       <div className="pipeline">
         <div className="pipeline-list">{list}</div>
         {canWrite && (

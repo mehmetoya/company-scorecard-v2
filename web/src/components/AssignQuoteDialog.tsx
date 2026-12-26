@@ -1,7 +1,7 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState, type FormEvent } from 'react'
 import { ApiError } from '../api/client'
-import { assignQuote, getAssignees, quoteKeys } from '../api/quotes'
+import { assignQuote, getAssignees, quoteKeys, rereadQuoteIfStale } from '../api/quotes'
 import type { QuoteDetail } from '../api/types'
 import { strings } from '../strings.tr'
 import { useModalDialog } from './useModalDialog'
@@ -32,22 +32,29 @@ export function AssignQuoteDialog({
   const [fieldError, setFieldError] = useState<string | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const queryClient = useQueryClient()
   const others = (assignees.data ?? []).filter((a) => a.id !== quote.responsibleUserId)
+
+  const nobody = assignees.data !== undefined && others.length === 0
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
+    if (busy) return
     setFailure(null)
     setFieldError(userId ? null : t.required)
-    if (!userId) return
+    if (!userId) return select.current?.focus()
     setBusy(true)
     try {
       const assigned = await assignQuote(quote.id, quote.version, userId)
       leave()
       onAssigned(assigned)
     } catch (error) {
+      rereadQuoteIfStale(queryClient, error)
       const refused = error instanceof ApiError ? error.fields.userId?.[0] : undefined
-      if (refused) setFieldError(refused)
-      else
+      if (refused) {
+        setFieldError(refused)
+        select.current?.focus()
+      } else
         setFailure(
           error instanceof ApiError && error.status === 409
             ? (error.detail ?? strings.quotes.changed)
@@ -62,7 +69,7 @@ export function AssignQuoteDialog({
       {...dialogProps}
       className="dialog"
       aria-labelledby="assign-title"
-      aria-describedby="assign-body"
+      aria-describedby={quote.approvalLink ? 'assign-body assign-link' : 'assign-body'}
     >
       <form noValidate onSubmit={(e) => void submit(e)} className="dialog-form">
         <h2 id="assign-title" className="dialog-title">
@@ -71,6 +78,11 @@ export function AssignQuoteDialog({
         <p id="assign-body" className="muted small">
           {t.body(quote.number, quote.title, quote.responsibleName)}
         </p>
+        {quote.approvalLink && (
+          <p id="assign-link" className="small">
+            {t.linkNote(quote.approvalLink.createdByName)}
+          </p>
+        )}
         {failure && (
           <div role="alert" className="alert alert-error">
             {failure}
@@ -84,7 +96,7 @@ export function AssignQuoteDialog({
               className="button-secondary button-tall"
               onClick={() => void assignees.refetch()}
             >
-              {strings.quotes.retry}
+              {strings.loadFailed.retry}
             </button>
           </div>
         )}
@@ -96,7 +108,13 @@ export function AssignQuoteDialog({
             value={userId}
             onChange={(e) => setUserId(e.target.value)}
             aria-invalid={fieldError ? true : undefined}
-            aria-describedby={fieldError ? 'assignee-error assignee-hint' : 'assignee-hint'}
+            aria-describedby={
+              fieldError
+                ? 'assignee-error assignee-hint'
+                : nobody
+                  ? 'assignee-nobody assignee-hint'
+                  : 'assignee-hint'
+            }
           >
             <option value="">{assignees.isPending ? t.loading : t.placeholder}</option>
             {others.map((a) => (
@@ -110,12 +128,21 @@ export function AssignQuoteDialog({
               {fieldError}
             </span>
           )}
+          <span id="assignee-nobody" role="status" className="field-hint strong">
+            {nobody && t.nobody}
+          </span>
           <span id="assignee-hint" className="field-hint">
             {t.hint}
           </span>
         </div>
         <div className="actions">
-          <button type="submit" className="button-primary" disabled={busy}>
+          <button
+            type="submit"
+            className="button-primary"
+            // Nothing to save, for as long as the dialog is open.
+            disabled={nobody}
+            aria-disabled={busy ? true : undefined}
+          >
             {t.submit}
           </button>
           <button type="button" className="button-secondary button-tall" onClick={dismiss}>

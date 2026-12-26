@@ -1,3 +1,4 @@
+using FluentValidation;
 using Mediator;
 using Scorecard.Application.Common;
 using Scorecard.Domain.Jobs;
@@ -12,6 +13,11 @@ public sealed record JobList(JobSummary Summary, IReadOnlyList<JobListItem> Item
 /// <summary>S-1: every job of the organization; Sales and Finance read them all (R-8).</summary>
 [AllowRoles(Role.Owner, Role.Sales, Role.Finance)]
 public sealed record ListJobsQuery(JobStatus? Status, string? Search) : IQuery<Result<JobList>>;
+
+public sealed class ListJobsQueryValidator : AbstractValidator<ListJobsQuery>
+{
+    public ListJobsQueryValidator() => TypedText.OneLine(this, q => q.Search, "q", "Arama");
+}
 
 public sealed class ListJobsQueryHandler(IJobStore store) : IQueryHandler<ListJobsQuery, Result<JobList>>
 {

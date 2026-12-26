@@ -44,6 +44,24 @@ internal sealed class ExpenseStore(ScorecardDbContext db, ExpenseSchedule schedu
     public Task<IReadOnlyList<(Expense Expense, string CategoryName)>> InMonthAsync(Period month, CancellationToken cancellationToken) =>
         schedule.InRangeAsync(month, month, cancellationToken);
 
+    public async Task<(Period First, Period Last)?> SpanAsync(CancellationToken cancellationToken)
+    {
+        var dates = await db.Expenses.GroupBy(_ => 1)
+            .Select(g => new { First = g.Min(e => e.Date), Last = g.Max(e => e.Date) })
+            .FirstOrDefaultAsync(cancellationToken)
+            .ConfigureAwait(false);
+        if (dates is null)
+        {
+            return null;
+        }
+
+        var end = await db.Expenses.Where(e => e.LastMonth != null).OrderByDescending(e => e.LastMonth).Select(e => e.LastMonth)
+            .FirstOrDefaultAsync(cancellationToken)
+            .ConfigureAwait(false);
+        var last = new Period(dates.Last.Year, dates.Last.Month);
+        return (new Period(dates.First.Year, dates.First.Month), end is { } series && series > last ? series : last);
+    }
+
     public Task<Expense?> FindAsync(Guid id, CancellationToken cancellationToken) =>
         db.Expenses.FirstOrDefaultAsync(e => e.Id == id, cancellationToken);
 
