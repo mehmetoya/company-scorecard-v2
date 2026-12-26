@@ -1,6 +1,6 @@
 # Spec 0012 — Excel'den içe aktarım ve müşteri etiketleri
 
-- Status: In progress
+- Status: Shipped
 - Mode: lite
 - Plan: `specs/plans/0012-plan.md`
 - Self-critique: done
@@ -48,27 +48,27 @@ yüklemek zarar vermez.
   kaydı dosyadan güncelleme.
 
 ## Acceptance criteria
-- [ ] AC-1 — Üç şablon iner; indirilen şablon doldurulup yüklenince önizleme kayıt sayısını ve satırları gösterir, veritabanı değişmez;
+- [x] AC-1 — Üç şablon iner; indirilen şablon doldurulup yüklenince önizleme kayıt sayısını ve satırları gösterir, veritabanı değişmez;
   onaydan sonra kayıtlar listelerde ve karnede doğru tutarla görünür (S-1, S-4, S-5).
-- [ ] AC-2 — Hatalı dosyada her sorun doğru satır, sütun ve değerle listelenir; önizleme de onay da hiçbir kayıt bırakmaz (S-3).
-- [ ] AC-3 — Aynı dosya ikinci kez, yeniden kaydedilmiş hâliyle ve iki istekte aynı anda onaylanınca mükerrer kayıt oluşmaz; satır
+- [x] AC-2 — Hatalı dosyada her sorun doğru satır, sütun ve değerle listelenir; önizleme de onay da hiçbir kayıt bırakmaz (S-3).
+- [x] AC-3 — Aynı dosya ikinci kez, yeniden kaydedilmiş hâliyle ve iki istekte aynı anda onaylanınca mükerrer kayıt oluşmaz; satır
   eklenmiş hâlinde yalnız yeni satır kaydedilir (S-6).
-- [ ] AC-4 — R-6'daki her biçim doğru değere çevrilir, belirsiz ve geçersiz olanlar hatadır; formül hücresi R-5'teki gibi davranır.
-- [ ] AC-5 — 5.000 satır kabul, 5.001 ret; 5 MB'tan büyük, `.xlsx` olmayan, bozuk ve açılınca aşırı büyüyen dosya anlaşılır mesajla
+- [x] AC-4 — R-6'daki her biçim doğru değere çevrilir, belirsiz ve geçersiz olanlar hatadır; formül hücresi R-5'teki gibi davranır.
+- [x] AC-5 — 5.000 satır kabul, 5.001 ret; 5 MB'tan büyük, `.xlsx` olmayan, bozuk ve açılınca aşırı büyüyen dosya anlaşılır mesajla
   reddedilir, sunucu hatası olmaz (S-2).
-- [ ] AC-6 — Yetkisiz rol şablon, önizleme ve onayda reddedilir, ekranı görmez; Satış başkası adına teklif aktaramaz.
-- [ ] AC-7 — Başka kurumun müşterisi, kategorisi ve kullanıcısı dosyada "yok" sayılır; aynı dosyayı iki kurum da aktarabilir ve
+- [x] AC-6 — Yetkisiz rol şablon, önizleme ve onayda reddedilir, ekranı görmez; Satış başkası adına teklif aktaramaz.
+- [x] AC-7 — Başka kurumun müşterisi, kategorisi ve kullanıcısı dosyada "yok" sayılır; aynı dosyayı iki kurum da aktarabilir ve
   birbirinin kaydını görmez.
-- [ ] AC-8 — Gönderim tarihli satır GÖNDERİLDİ olur, yaşı o günden sayılır; numaralar sırayla ve mükerrersizdir; aynı anda elle açılan
+- [x] AC-8 — Gönderim tarihli satır GÖNDERİLDİ olur, yaşı o günden sayılır; numaralar sırayla ve mükerrersizdir; aynı anda elle açılan
   teklif de ayrı numara alır; R-11 olayları EventLog'dadır.
-- [ ] AC-9 — Etiketler kartta eklenir, değişir ve kaldırılır; sınır ve aynı etiket kuralı uygulanır; liste etikete göre süzülür (S-7).
+- [x] AC-9 — Etiketler kartta eklenir, değişir ve kaldırılır; sınır ve aynı etiket kuralı uygulanır; liste etikete göre süzülür (S-7).
 
 ## Definition of Done
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
-- [ ] Docs / ADRs updated if behavior or architecture changed
-- [ ] Spec moved to `specs/done/` (it becomes immutable there)
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
+- [x] Docs / ADRs updated if behavior or architecture changed
+- [x] Spec moved to `specs/done/` (it becomes immutable there)
 
 ## Scorecard (fill at ship — honest numbers make the process improvable)
 | Metric | Value |
