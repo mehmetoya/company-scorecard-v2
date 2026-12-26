@@ -402,9 +402,14 @@ export function QuotePipelinePage() {
             </div>
           </div>
           {canWrite && (
-            <Link to="/teklifler/yeni" className="button-primary">
-              {t.newQuote}
-            </Link>
+            <div className="actions">
+              <Link to="/teklifler/ice-aktar" className="button-secondary button-tall">
+                {strings.imports.link}
+              </Link>
+              <Link to="/teklifler/yeni" className="button-primary">
+                {t.newQuote}
+              </Link>
+            </div>
           )}
         </div>
         <div className="pipeline">

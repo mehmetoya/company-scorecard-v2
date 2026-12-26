@@ -252,6 +252,7 @@ export function sampleCustomers(): Customer[] {
       email: 'ece@vega.test',
       phone: null,
       openQuoteCount: 1,
+      tags: [],
     },
     {
       id: 'c-2',
@@ -260,6 +261,7 @@ export function sampleCustomers(): Customer[] {
       email: null,
       phone: null,
       openQuoteCount: 1,
+      tags: [],
     },
     {
       id: 'c-3',
@@ -268,6 +270,7 @@ export function sampleCustomers(): Customer[] {
       email: null,
       phone: null,
       openQuoteCount: 1,
+      tags: [],
     },
   ]
 }
@@ -1227,6 +1230,7 @@ export const handlers = [
       ...body,
       id: `c-${backend.customers.length + 1}`,
       openQuoteCount: 0,
+      tags: body.tags ?? [],
     }
     backend.customers.push(customer)
     return HttpResponse.json(customer)

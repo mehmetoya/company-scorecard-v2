@@ -55,6 +55,18 @@ public static class QuoteAccess
     public static void RevisionTerms<T>(AbstractValidator<T> validator, Func<T, string?> amount, Func<T, DateOnly?> validUntil, Func<T, string?> scopeNote, ICurrentOrganization organization, TimeProvider clock)
     {
         ArgumentNullException.ThrowIfNull(validator);
+        Amount(validator, amount);
+        validator.RuleFor(c => validUntil(c)).Cascade(CascadeMode.Stop)
+            .NotNull().WithMessage("Geçerlilik tarihi girin.")
+            .MustAsync(async (d, ct) => d >= (await organization.NowAsync(clock, ct).ConfigureAwait(false))?.Today)
+            .WithMessage("Geçerlilik tarihi bugünden önce olamaz.")
+            .OverridePropertyName("validUntil");
+        ScopeNote(validator, scopeNote);
+    }
+
+    public static void Amount<T>(AbstractValidator<T> validator, Func<T, string?> amount)
+    {
+        ArgumentNullException.ThrowIfNull(validator);
         validator.RuleFor(c => amount(c)).Cascade(CascadeMode.Stop)
             .Must(a => !string.IsNullOrWhiteSpace(a)).WithMessage("Tutar girin.")
             .Must(a => ParseAmount(a) is not null).WithMessage("Tutar sayı olmalı.")
@@ -62,11 +74,11 @@ public static class QuoteAccess
             .Must(a => ParseAmount(a) is { } v && v == decimal.Truncate(v)).WithMessage("Tutar kuruşsuz, tam lira olmalı.")
             .Must(a => ParseAmount(a) < 1_000_000_000_000m).WithMessage("Tutar çok büyük.")
             .OverridePropertyName("amount");
-        validator.RuleFor(c => validUntil(c)).Cascade(CascadeMode.Stop)
-            .NotNull().WithMessage("Geçerlilik tarihi girin.")
-            .MustAsync(async (d, ct) => d >= (await organization.NowAsync(clock, ct).ConfigureAwait(false))?.Today)
-            .WithMessage("Geçerlilik tarihi bugünden önce olamaz.")
-            .OverridePropertyName("validUntil");
+    }
+
+    public static void ScopeNote<T>(AbstractValidator<T> validator, Func<T, string?> scopeNote)
+    {
+        ArgumentNullException.ThrowIfNull(validator);
         validator.RuleFor(c => scopeNote(c)).MaximumLength(Quote.ScopeNoteMaxLength).WithMessage("Kapsam notu en çok 2000 karakter olabilir.").OverridePropertyName("scopeNote");
         TypedText.Lines(validator, scopeNote, "scopeNote", "Kapsam notu");
     }

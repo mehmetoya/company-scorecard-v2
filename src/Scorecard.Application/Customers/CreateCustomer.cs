@@ -8,11 +8,11 @@ namespace Scorecard.Application.Customers;
 
 /// <summary>R-6: Owner and Sales add customers, from the customer screen or the quote form.</summary>
 [AllowRoles(Role.Owner, Role.Sales)]
-public sealed record CreateCustomerCommand(string? Title, string? ContactName, string? Email, string? Phone) : ICommand<Result<CustomerView>>;
+public sealed record CreateCustomerCommand(string? Title, string? ContactName, string? Email, string? Phone, IReadOnlyList<string?>? Tags = null) : ICommand<Result<CustomerView>>;
 
 public sealed class CreateCustomerCommandValidator : AbstractValidator<CreateCustomerCommand>
 {
-    public CreateCustomerCommandValidator() => CustomerRules.Card(this, c => c.Title, c => c.ContactName, c => c.Email, c => c.Phone);
+    public CreateCustomerCommandValidator() => CustomerRules.Card(this, c => c.Title, c => c.ContactName, c => c.Email, c => c.Phone, c => c.Tags);
 }
 
 public sealed class CreateCustomerCommandHandler(ICustomerStore customers, ITenantContext caller, TimeProvider clock)
@@ -27,13 +27,13 @@ public sealed class CreateCustomerCommandHandler(ICustomerStore customers, ITena
         }
 
         var now = clock.GetUtcNow();
-        var customer = new Customer(Guid.CreateVersion7(now), caller.TenantId, title, command.ContactName, command.Email, command.Phone, now);
+        var customer = new Customer(Guid.CreateVersion7(now), caller.TenantId, title, command.ContactName, command.Email, command.Phone, now, CustomerTags.Normalize(command.Tags).Tags);
         customers.Add(customer);
         if (!await customers.SaveAsync(cancellationToken).ConfigureAwait(false))
         {
             return Result<CustomerView>.Fail(CustomerRules.TitleTaken);
         }
 
-        return Result<CustomerView>.Ok(new CustomerView(customer.Id, customer.Title, customer.ContactName, customer.Email, customer.Phone, 0));
+        return Result<CustomerView>.Ok(new CustomerView(customer.Id, customer.Title, customer.ContactName, customer.Email, customer.Phone, 0, customer.Tags));
     }
 }

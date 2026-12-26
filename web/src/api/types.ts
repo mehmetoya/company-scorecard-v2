@@ -64,6 +64,8 @@ export interface Customer {
   email: string | null
   phone: string | null
   openQuoteCount: number
+  /** Spec 0012, R-10: in the order they were given. */
+  tags: string[]
 }
 
 export interface CustomerInput {
@@ -71,6 +73,38 @@ export interface CustomerInput {
   contactName: string | null
   email: string | null
   phone: string | null
+  /** Left out: the tags stay as they are. */
+  tags?: string[]
+}
+
+/** Spec 0012: one problem in an imported file, placed as Excel names it. */
+export interface ImportError {
+  row: number
+  column: string
+  header: string
+  value: string
+  message: string
+}
+
+/** A row of the preview, its cells in the template's column order; dates and amounts in the API's form. */
+export interface ImportRow {
+  row: number
+  cells: (string | null)[]
+  skipped: boolean
+}
+
+export interface ImportReport {
+  saved: boolean
+  rowCount: number
+  newCount: number
+  skippedCount: number
+  skippedRows: number[]
+  newTotal: Money | null
+  ignoredColumns: string[]
+  errorCount: number
+  /** The first of them; `errorCount` counts them all. */
+  errors: ImportError[]
+  rows: ImportRow[]
 }
 
 export interface QuoteRow {

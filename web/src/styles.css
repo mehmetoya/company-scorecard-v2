@@ -1338,7 +1338,7 @@ body {
 .projection-table tbody th {
   vertical-align: middle;
 }
-.expense-table .wrap {
+.quote-table .wrap {
   overflow-wrap: anywhere;
 }
 .expense-table .actions {
@@ -1634,4 +1634,39 @@ body {
 /* 16 px keeps a phone's browser from zooming into the field. */
 .public .field input {
   font-size: 16px;
+}
+
+/* Import from Excel and customer tags (spec 0012, design artifact version 1798246791-c6f2, S-1…S-7). */
+.import-step {
+  max-width: 860px;
+}
+.import-text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.field input[type='file'] {
+  height: auto;
+  min-height: 44px;
+  padding: 9px 12px;
+  border-style: dashed;
+  background: #f8fafc;
+  font-size: 14px;
+}
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.tag {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }

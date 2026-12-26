@@ -44,6 +44,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         // the way unless a test sets its own (LoginRateLimitTests).
         builder.UseSetting("Auth:LoginPermitLimit", "100000");
         builder.UseSetting("Api:UserPermitLimit", "100000"); // likewise the limit per user (UserRateLimitTests)
+        builder.UseSetting("Api:ImportPermitLimit", "100000"); // and the limit of uploads (ImportAccessTests)
         builder.UseSetting("Auth:CleanupInterval", "00:00:00"); // no cleanup in the background of tests that move the clock
         foreach (var (key, value) in Settings)
         {

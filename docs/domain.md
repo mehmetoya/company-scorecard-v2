@@ -175,6 +175,23 @@ aktivite, pazarlama yok) ve muhasebe programı değildir (fatura, KDV, resmi def
   devir pencereleri de bunu söyler.
 - Oluşturma, iptal, her görüntüleme ve onay EventLog'a yazılır; görüntüleme ve onayda IP adresi de bulunur (BR-10).
 
+### Excel içe aktarım ve etiket kuralları (spec 0012)
+
+- **Akış:** şablon → yükleme → önizleme → onay → kayıt. Önizleme hiçbir şey yazmaz; onay dosyayı baştan doğrular. Dosyada bir
+  hata bile varsa hiçbir kayıt oluşmaz; hatalar satır, sütun ve değerle listelenir (bir yüklemede ilk 200 ve toplam). Bir satırın
+  bütün hatalı hücreleri birlikte söylenir; hücre başına bir sorun yazılır.
+- **Mükerrer:** daha önce aktarılan satır atlanır; dosya yeniden kaydedilse, sırası değişse ya da satır eklense de. Atlanan satır bugünün kurallarıyla
+  yeniden denenmez. Dosyadaki iki aynı teklif ya da gider iki kayıttır. Aktarılan kayıt silinirse ya da satır değişirse satır yeniden aktarılır.
+- **Müşteri:** kayıtlı unvan atlanır, kartı değişmez; kayıtlı olmayan unvan dosyada iki kez geçerse hatadır.
+- **Açık teklif:** müşteri kayıtlı olmalıdır, kendiliğinden açılmaz. Gönderim tarihi boşsa TASLAK (geçerliliği bugünden önce olamaz), doluysa o gün
+  GÖNDERİLDİ olur: gelecekte olamaz, geçerlilik ondan önce olamaz ama bugünden önce olabilir. Numara ve açılış aktarım anınındır.
+  Sorumlu boşsa yükleyendir; Satış yalnız kendi adına aktarır.
+- **Gider:** kategori kayıtlı olmalıdır; tekrar boşsa yoktur.
+- **Biçim:** tarih `31.12.2026`, `31/12/2026`, `2026-12-31`; tutar `1.234,56`, `1234,56`, `₺` ve `TL` ile. `1.5`, `1,234.56`, `31.12.26` gibi iki
+  türlü okunabilen değer hatadır.
+- **Etiket:** müşteri kartında en çok 10 etiket, her biri en çok 30 karakter, virgülsüz; Türkçe büyük/küçük harf farkı aynı etikettir, ilk yazılış kalır.
+- Aktarılan teklif ve gider kendi olaylarını, her aktarım ayrıca `import.completed` olayını (tür, eklenen ve atlanan sayısı) yazar.
+
 ### Kullanıcı kuralları (spec 0010)
 
 - **Tek kurum:** bir e-posta bütün sistemde tek kullanıcıdır (büyük/küçük harf farkı aynı e-postadır).

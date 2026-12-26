@@ -14,13 +14,14 @@ operasyon maliyeti hiçbir şey kazandırmaz (ADR 0001). Kiracı modeli: ADR 000
 |---|---|---|
 | `Scorecard.Domain` | Zincir kuralları: revizyon salt-ekleme, teklif/iş/satır durum makineleri, dağıtım ve yuvarlama (BR-12/13), hedef sürümleme ve roll-up, `Money`, `Period` | Entity'ler, value object'ler, domain kuralları |
 | `Scorecard.Application` | CQRS komut ve sorguları, feature klasörleri halinde; pipeline: doğrulama → RBAC → tenant bağlamı → telemetri → (sorgularda) önbellek | Use case'ler, port arayüzleri (`ITenantContext`, `ICacheInvalidator`, `TimeProvider` kullanımı) |
-| `Scorecard.Infrastructure` | EF Core/PostgreSQL, Redis, e-posta, Excel okuma (ClosedXML), OpenTelemetry | Şema, migration'lar, önbellek anahtar fabrikası (`CacheKeys`) |
+| `Scorecard.Infrastructure` | EF Core/PostgreSQL, Redis, e-posta, Excel okuma (kendi akış okuyucusu) ve şablon yazma (ClosedXML), OpenTelemetry | Şema, migration'lar, önbellek anahtar fabrikası (`CacheKeys`) |
 | `Scorecard.Api` | İç API: JWT kimlik doğrulama, uçlar, ProblemDetails, rate limit, composition root | HTTP sözleşmesi |
 | `Scorecard.PublicQuotes` | Bağlantı anahtarıyla girişsiz teklif görüntüleme ve onay (spec 0009); aynı process'te `/public/*`, kendi rate limit politikası, JWT şeması yok | Public uç sözleşmesi |
 | `web/` | React SPA (6 ekran) iç API'yi çağırır; ayrı kökteki müşteri sayfası (`/onay`) yalnız `/public/*` uçlarını | Arayüz durumu |
 
 Application feature klasörleri: `Customers`, `Quotes`, `PublicQuotes` (girişsiz görüntüleme ve onay), `Jobs` (RevenueLine dahil), `Expenses`,
-`Targets`, `Scorecard` (yalnız okuma), `Import`, `Identity`/`Tenancy`, `EventLog`, `Digest` (haftalık e-posta).
+`Targets`, `Scorecard` (yalnız okuma), `Identity`/`Tenancy`, `EventLog`, `Digest` (haftalık e-posta). Excel içe aktarımı ayrı feature değildir:
+her tür kendi klasöründedir (`ImportCustomers`, `ImportQuotes`, `ImportExpenses`), ortak akış `Common/Import`'tadır (spec 0012).
 
 Komutlar: `OpenQuote`, `AddRevision`, `CloseQuote`, `RecordCollection`, `UpdateTarget`, …
 Sorgular: `GetScorecard`, `GetPipeline`, `GetRevenuePlan`, …
@@ -31,6 +32,7 @@ yazan ekranlar — `/teklifler/yeni`, `/teklifler/:id/duzenle`, `/teklifler/:id/
 Sahip ve Satış; iş yazan ekranlar — `/isler/yeni`, `/isler/:id/plan` — yalnız Sahip; `/isler/tahsilat` bölümün
 üç rolüne açıktır, Satış yalnız okur),
 `/giderler`, `/giderler/yeni` ve `/giderler/:id/duzenle` (Sahip, Finans),
+`/musteriler/ice-aktar` ve `/teklifler/ice-aktar` (Sahip, Satış), `/giderler/ice-aktar` (Sahip, Finans),
 `/hedefler` ve `/ayarlar` (Sahip; Ayarlar bugün kullanıcı yönetimidir); `/giris`, `/davet` ve
 `/parola-sifirla` anonim (bağlantı anahtarı adresin `#` parçasında, spec 0010). Rolün göremediği bölüm "erişiminiz yok" sayfası
 gösterir, görebildiği ama henüz yapılmamış bölüm karneye yönlendirir. Açık sayfada bir okuma 403
@@ -77,6 +79,14 @@ oturum, iç API çağrısı ve iç ekran kodu yoktur; anahtar adresin `#` parça
   satırı benzersiz indeksle eklenir, çakışan ekleme artırmaya döner. Paralel açılışlar ayrı numara
   alır. Teklif sayaçtan sonra ayrı kaydedilir: kayıt başarısız olursa o numara boş kalır, bir daha
   verilmez.
+- **Excel içe aktarımı (spec 0012):** önizleme ve kayıt aynı okumadır (`ImportRun`): hücreleri oku → satırın anahtarını bul →
+  kayıtlı olanı atla → bugüne ve kurumun kayıtlarına bağlı kuralları kalan satırlarda dene. Hücresi hatalı satır da bu kurallardan geçer
+  (hatalı hücrenin değeri olmadan), böylece bütün sorunlar birlikte listelenir. Bir hata varsa hiçbir şey yazılmaz.
+  Kayıt tek transaction'dır, önce kurum satırını kilitler (kullanıcı yönetimiyle aynı ilk kilit) ve her şeyi kilidin içinde baştan
+  yapar: ikinci onay bekler, sonra satırları atlar. Kilit sırası kurum → `quote_sequences`'tır; numaralar tek artışla alınır ve
+  kayıt geri alınırsa onlar da geri döner. Teklif ve gider satırı `import_key` taşır (değerlerin ve dosyadaki kaçıncı aynı satır
+  olduğunun SHA-256 özeti, kiracıda benzersiz); müşteride anahtar unvandır. Elle araya giren aynı müşteri unvanı 409
+  `import_changed` verir. Dosya saklanmaz.
 - **İş sayacı:** `job_sequences` kiracı başına tek satırdır (yıl yok), aynı koşullu artışla. `JobNumbers` kendi
   kısa ömürlü DbContext'ini kullanır: ortak DbContext'te kaydetseydi kapanan teklifi işi olmadan yazardı.
 - **Eşzamanlılık (iş):** `Job` de `xmin` sürümü taşır; eski sürüm ya da yarış 409 `job_changed` alır. Bir
@@ -122,6 +132,7 @@ Mimari testler (ArchUnitNET) bunları `scripts/check` içinde doğrular:
    birlikte), token hash'i, token zinciri (aynı token'dan) ya da e-posta hash'i ile yapılır.
    Teklif devri için (spec 0004) `UserDirectory.AssignableAsync` çağıranın kiracısındaki etkin Sahip ve
    Satış kullanıcılarını, kiracı koşulu açıkça yazılarak okur; kimlik, ad ve rol döner, e-posta dönmez.
+   İçe aktarım (spec 0012) dosyadaki sorumlu e-postalarını aynı kişiler içinde arar (`AssignableByEmailAsync`, kiracı koşullu); yalnız kimlik döner.
    Spec 0010 iki biçim ekler: kurumun kullanıcı listesi ve yönetimi (kiracı koşulu her sorguda açıkça
    yazılır) ve tek kullanımlık bağlantının anahtar hash'i (anonim; kiracı bulunan kullanıcıdan gelir).
    Günlük temizlik (`IdentityCleanup`, spec 0011) satırları yalnız sürelerine göre siler, içeriğini okumaz.

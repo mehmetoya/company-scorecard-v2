@@ -267,6 +267,11 @@ namespace Scorecard.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("phone");
 
+                    b.PrimitiveCollection<string[]>("Tags")
+                        .IsRequired()
+                        .HasColumnType("character varying(30)[]")
+                        .HasColumnName("tags");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
@@ -322,6 +327,11 @@ namespace Scorecard.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(500)")
                         .HasColumnName("description");
 
+                    b.Property<string>("ImportKey")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("import_key");
+
                     b.Property<DateOnly?>("LastMonth")
                         .HasColumnType("date")
                         .HasColumnName("last_month");
@@ -354,6 +364,11 @@ namespace Scorecard.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("TenantId", "Date")
                         .HasDatabaseName("ix_expenses_tenant_id_date");
+
+                    b.HasIndex("TenantId", "ImportKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_expenses_tenant_id_import_key")
+                        .HasFilter("import_key IS NOT NULL");
 
                     b.ToTable("expenses", null, t =>
                         {
@@ -652,6 +667,11 @@ namespace Scorecard.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("first_sent_at");
 
+                    b.Property<string>("ImportKey")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("import_key");
+
                     b.Property<string>("LossReason")
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)")
@@ -717,6 +737,11 @@ namespace Scorecard.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("CustomerId")
                         .HasDatabaseName("ix_quotes_customer_id");
+
+                    b.HasIndex("TenantId", "ImportKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_quotes_tenant_id_import_key")
+                        .HasFilter("import_key IS NOT NULL");
 
                     b.HasIndex("TenantId", "Number")
                         .IsUnique()

@@ -3,7 +3,7 @@ using Scorecard.Domain.Customers;
 namespace Scorecard.Application.Customers;
 
 /// <summary>A customer as the list shows it; the open-quote count covers the quotes the caller may see.</summary>
-public sealed record CustomerView(Guid Id, string Title, string? ContactName, string? Email, string? Phone, int OpenQuoteCount);
+public sealed record CustomerView(Guid Id, string Title, string? ContactName, string? Email, string? Phone, int OpenQuoteCount, IReadOnlyList<string> Tags);
 
 /// <summary>Customers of the caller's organization only (the tenant filter scopes every query).</summary>
 public interface ICustomerStore

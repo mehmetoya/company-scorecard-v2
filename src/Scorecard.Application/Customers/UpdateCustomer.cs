@@ -8,11 +8,11 @@ namespace Scorecard.Application.Customers;
 
 /// <summary>R-6: Owner and Sales edit a customer; the title stays unique in the organization.</summary>
 [AllowRoles(Role.Owner, Role.Sales)]
-public sealed record UpdateCustomerCommand(Guid Id, string? Title, string? ContactName, string? Email, string? Phone) : ICommand<Result<CustomerView>>;
+public sealed record UpdateCustomerCommand(Guid Id, string? Title, string? ContactName, string? Email, string? Phone, IReadOnlyList<string?>? Tags = null) : ICommand<Result<CustomerView>>;
 
 public sealed class UpdateCustomerCommandValidator : AbstractValidator<UpdateCustomerCommand>
 {
-    public UpdateCustomerCommandValidator() => CustomerRules.Card(this, c => c.Title, c => c.ContactName, c => c.Email, c => c.Phone);
+    public UpdateCustomerCommandValidator() => CustomerRules.Card(this, c => c.Title, c => c.ContactName, c => c.Email, c => c.Phone, c => c.Tags);
 }
 
 public sealed class UpdateCustomerCommandHandler(ICustomerStore customers, ITenantContext caller)
@@ -32,7 +32,7 @@ public sealed class UpdateCustomerCommandHandler(ICustomerStore customers, ITena
             return Result<CustomerView>.Fail(CustomerRules.TitleTaken);
         }
 
-        customer.Update(title, command.ContactName, command.Email, command.Phone);
+        customer.Update(title, command.ContactName, command.Email, command.Phone, command.Tags is null ? null : CustomerTags.Normalize(command.Tags).Tags);
         if (!await customers.SaveAsync(cancellationToken).ConfigureAwait(false))
         {
             return Result<CustomerView>.Fail(CustomerRules.TitleTaken);

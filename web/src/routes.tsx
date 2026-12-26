@@ -7,6 +7,7 @@ import { CustomersPage } from './pages/CustomersPage'
 import { ExpenseFormPage } from './pages/ExpenseFormPage'
 import { ExpensesPage } from './pages/ExpensesPage'
 import { ForbiddenPage } from './pages/ForbiddenPage'
+import { ImportPage } from './pages/ImportPage'
 import { JobFormPage } from './pages/JobFormPage'
 import { JobsPage } from './pages/JobsPage'
 import { LoginPage } from './pages/LoginPage'
@@ -182,6 +183,31 @@ export const routes: RouteObject[] = [
         element: (
           <Allowed section={targets}>
             <TargetsPage />
+          </Allowed>
+        ),
+      },
+      // Spec 0012: whoever writes a kind of record also imports it.
+      {
+        path: '/musteriler/ice-aktar',
+        element: (
+          <Allowed section={customers} write>
+            <ImportPage key="customers" kind="customers" />
+          </Allowed>
+        ),
+      },
+      {
+        path: '/teklifler/ice-aktar',
+        element: (
+          <Allowed section={quotes} write>
+            <ImportPage key="quotes" kind="quotes" />
+          </Allowed>
+        ),
+      },
+      {
+        path: '/giderler/ice-aktar',
+        element: (
+          <Allowed section={expenses}>
+            <ImportPage key="expenses" kind="expenses" />
           </Allowed>
         ),
       },

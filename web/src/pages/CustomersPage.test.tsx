@@ -86,3 +86,54 @@ test('AC-7: a viewer may not open customers', async () => {
     await screen.findByRole('heading', { name: 'Bu sayfaya erişiminiz yok' }),
   ).toBeInTheDocument()
 })
+
+test('S-7 (spec 0012): tags are shown, and the list is filtered by one of them', async () => {
+  signedInAs('Finance')
+  const tags = [['sanayi', 'bayi'], [], ['Sanayi']]
+  backend.customers = backend.customers.map((c, i) => ({ ...c, tags: tags[i] ?? [] }))
+  const { user } = renderApp('/musteriler')
+
+  expect(await screen.findByRole('list', { name: 'Vega Lojistik etiketleri' })).toHaveTextContent(
+    'sanayibayi',
+  )
+  await user.selectOptions(screen.getByLabelText('Etiket'), 'sanayi')
+
+  const table = screen.getByRole('table', { name: '2 müşteri — etiket: sanayi' })
+  expect(within(table).queryByText('Doruk Gıda')).not.toBeInTheDocument()
+  await user.selectOptions(screen.getByLabelText('Etiket'), 'Bütün etiketler')
+  expect(screen.getByRole('table', { name: '3 müşteri' })).toBeInTheDocument()
+  // Finance reads only.
+  expect(screen.queryByRole('link', { name: 'Excel’den aktar' })).not.toBeInTheDocument()
+})
+
+test('S-7 (spec 0012): tags are added, checked and removed on the card', async () => {
+  signedInAs('Owner')
+  const { user } = renderApp('/musteriler')
+
+  expect(await screen.findByRole('table', { name: '3 müşteri' })).toBeInTheDocument()
+  expect(screen.queryByLabelText('Etiket')).not.toBeInTheDocument() // nothing to filter by yet
+  await user.click(screen.getByRole('button', { name: 'Vega Lojistik düzenle' }))
+  let form = within(screen.getByRole('form', { name: 'Müşteriyi düzenle' }))
+  await user.type(form.getByLabelText('Etiketler'), 'a'.repeat(31))
+  await user.click(form.getByRole('button', { name: 'Müşteriyi kaydet' }))
+  expect(form.getByLabelText('Etiketler')).toHaveAccessibleDescription(
+    'Virgülle ayırın. En çok 10 etiket, her biri en çok 30 karakter. Bir etiket en çok 30 karakter olabilir.',
+  )
+  await user.clear(form.getByLabelText('Etiketler'))
+  await user.type(form.getByLabelText('Etiketler'), 'sanayi, bayi, SANAYİ')
+  await user.click(form.getByRole('button', { name: 'Müşteriyi kaydet' }))
+  expect(await screen.findByRole('list', { name: 'Vega Lojistik etiketleri' })).toBeInTheDocument()
+  expect(backend.calls.at(-1)).toContain('"tags":["sanayi","bayi"]')
+
+  await user.click(screen.getByRole('button', { name: 'Vega Lojistik düzenle' }))
+  form = within(screen.getByRole('form', { name: 'Müşteriyi düzenle' }))
+  expect(form.getByLabelText('Etiketler')).toHaveValue('sanayi, bayi')
+  await user.clear(form.getByLabelText('Etiketler'))
+  await user.click(form.getByRole('button', { name: 'Müşteriyi kaydet' }))
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('list', { name: 'Vega Lojistik etiketleri' }),
+    ).not.toBeInTheDocument(),
+  )
+  expect(backend.calls.at(-1)).toContain('"tags":[]')
+})
