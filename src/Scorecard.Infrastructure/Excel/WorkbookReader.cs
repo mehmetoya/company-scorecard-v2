@@ -83,7 +83,8 @@ internal static partial class WorkbookReader
     {
         var text = new StringBuilder();
         var aid = false;
-        while (!xml.IsEmpty && xml.Next() && !xml.IsEnd(element))
+        var empty = xml.IsEmpty; // of this element: inside the loop the reader stands on others, such as <b/>
+        while (!empty && xml.Next() && !xml.IsEnd(element))
         {
             if (xml.IsStart("rPh") || xml.IsEnd("rPh"))
             {
@@ -328,7 +329,8 @@ internal static partial class WorkbookReader
             var style = Integer(xml.Attribute("s")) ?? 0;
             string? formula = null;
             string? value = null;
-            while (!xml.IsEmpty && xml.Next() && !xml.IsEnd("c"))
+            var empty = xml.IsEmpty;
+            while (!empty && xml.Next() && !xml.IsEnd("c"))
             {
                 if (xml.IsStart("f"))
                 {

@@ -181,6 +181,64 @@ public sealed class ImportFileTests(ApiFactory api) : IClassFixture<ApiFactory>
         Assert.Equal("Iki parAa", rich.Rows[0].Cells[0]);
     }
 
+    [Fact]
+    public async Task PartlyFormattedText_IsReadWhole()
+    {
+        var owner = await api.SignedInClientAsync(Seed.BoreasOwner);
+        using var workbook = new XLWorkbook();
+        var data = workbook.AddWorksheet("Müşteriler");
+        for (var i = 0; i < ImportCalls.CustomerHeaders.Length; i++)
+        {
+            data.Cell(1, i + 1).SetValue(ImportCalls.CustomerHeaders[i]);
+        }
+
+        data.Cell(2, 1).GetRichText().AddText("Yarısı ");
+        data.Cell(2, 1).GetRichText().AddText("Kalın").SetBold();
+        data.Cell(3, 1).GetRichText().AddText("Tamamı Kalın").SetBold();
+        data.Cell(4, 1).SetValue("Düz Unvan");
+        data.Cell(4, 2).GetRichText().AddText("Ece ").SetBold();
+        data.Cell(4, 2).GetRichText().AddText("Kaya").SetItalic();
+        const string Bold = "<rPr><b/><sz val=\"11\"/></rPr>";
+        var inline = Workbook(Cells(ImportCalls.CustomerHeaders)
+            + $"<row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><r><t xml:space=\"preserve\">Bir </t></r><r>{Bold}<t>İki</t></r></is></c><c r=\"B2\" t=\"inlineStr\"><is/></c><c r=\"C2\"/><c r=\"D2\" t=\"inlineStr\"><is><t>0312</t></is></c></row>");
+
+        var shared = await owner.PreviewAsync("customers", ImportCalls.Bytes(workbook));
+        var inCell = await owner.PreviewAsync("customers", inline);
+
+        Assert.Empty(shared.Errors);
+        Assert.Equal(["Yarısı Kalın", "Tamamı Kalın", "Düz Unvan"], shared.Rows.Select(r => r.Cells[0]));
+        Assert.Equal("Ece Kaya", shared.Rows[2].Cells[1]);
+        Assert.Equal(["Bir İki", null, null, "0312"], inCell.Rows.Single().Cells.Take(4));
+    }
+
+    [Theory]
+    [InlineData("_x0000_")]
+    [InlineData("_xD800_")]
+    [InlineData("_xDC00_")]
+    public async Task CharacterTheDatabaseCannotKeep_IsAnErrorOfItsCell(string escaped)
+    {
+        const string Message = "Hücrede geçersiz bir karakter var; metni silip yeniden yazın.";
+        var owner = await api.SignedInClientAsync(Seed.BoreasOwner);
+        (string Kind, string[] Headers, string[] Row, int[] Texts)[] kinds =
+        [
+            ("customers", ImportCalls.CustomerHeaders, ["Unvan", "Ece", "ece@a.example", "0312", "bayi"], [0, 1, 2, 3, 4]),
+            ("quotes", ImportCalls.QuoteHeaders, ["Vega Lojistik", "Başlık", "100", "15.01.2027", "", "asli@boreas.test", "Not"], [0, 1, 5, 6]),
+            ("expenses", ImportCalls.ExpenseHeaders, ["01.12.2026", "Kira", "5", "Ofis", "Aylık", "06.2027"], [1, 3, 4]),
+        ];
+
+        foreach (var (kind, headers, row, texts) in kinds)
+        {
+            foreach (var place in texts)
+            {
+                var cells = string.Concat(row.Select((v, i) => $"<c r=\"{(char)('A' + i)}2\" t=\"inlineStr\"><is><t>{v}{(i == place ? escaped : string.Empty)}</t></is></c>"));
+
+                var report = await owner.PreviewAsync(kind, Workbook(Cells(headers) + "<row r=\"2\">" + cells + "</row>"));
+
+                Assert.Equal((kind, headers[place], Message), (kind, report.Errors.Single().Header, report.Errors.Single().Message));
+            }
+        }
+    }
+
     private static async Task<string> RefusalAsync(HttpClient client, string kind, byte[] file)
     {
         var response = await client.PostFileAsync(kind + "/preview", file);

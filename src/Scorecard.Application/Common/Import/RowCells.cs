@@ -33,6 +33,13 @@ public sealed class RowCells(SheetRow row, SheetTemplate template, Sheet sheet, 
                 return null;
             default:
                 var text = cell.Text.Trim();
+                if (!InputText.IsStorable(text))
+                {
+                    // Some of these texts go straight into a query (a customer's title, a category).
+                    Fail(header, "Hücrede geçersiz bir karakter var; metni silip yeniden yazın.");
+                    return null;
+                }
+
                 return text.Length == 0 ? null : text;
         }
     }

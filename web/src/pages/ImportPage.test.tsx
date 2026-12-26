@@ -154,6 +154,7 @@ test('S-2: what the server says about the file stands at the field', async () =>
   )
   expect(await input()).toHaveAccessibleDescription(/Dosyada aktarılacak satır yok\.$/)
   expect(await input()).toHaveAttribute('aria-invalid', 'true')
+  expect(await input()).toHaveFocus()
 })
 
 test('S-3: errors name the row, the column and the value; nothing can be saved', async () => {
@@ -244,6 +245,27 @@ test('S-4: cancelling starts over without saving', async () => {
   expect(sent).toHaveLength(1)
 })
 
+test('S-4: the file cannot be changed while it is read, so the preview names what was sent', async () => {
+  signedInAs('Owner')
+  let release = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  server.use(
+    http.post('*/api/import/*', async () => {
+      await held
+      return HttpResponse.json(report())
+    }),
+  )
+  const { user } = renderApp('/teklifler/ice-aktar')
+  await user.upload(await input(), file('a.xlsx'))
+  await user.click(press('Önizle'))
+
+  expect(await input()).toBeDisabled()
+  release()
+  expect(await screen.findByRole('heading', { name: 'Önizleme' })).toHaveAccessibleDescription(
+    /^a\.xlsx: /,
+  )
+})
+
 test('S-6: a file whose rows are all known has nothing to save', async () => {
   signedInAs('Owner')
   answering(report({ newCount: 0, skippedCount: 3, newTotal: null }))
@@ -265,7 +287,7 @@ test.each([
   [HttpResponse.error(), 'mükerrer kayıt oluşmaz'],
 ])('a save that did not go through says what to do next (%#)', async (answer, message) => {
   signedInAs('Owner')
-  answering(report(), answer)
+  const sent = answering(report(), answer)
   const { user } = renderApp('/teklifler/ice-aktar')
   await user.upload(await input(), file())
   await user.click(press('Önizle'))
@@ -274,6 +296,12 @@ test.each([
   expect(await screen.findByRole('alert')).toHaveTextContent(message)
   expect(await input()).toBeInTheDocument()
   expect(screen.queryByRole('heading', { name: 'Önizleme' })).not.toBeInTheDocument()
+
+  // The field came back empty: nothing it does not show can be sent.
+  expect((await input()).files).toHaveLength(0)
+  await user.click(press('Önizle'))
+  expect(await input()).toHaveAccessibleDescription(/Dosya seçin\.$/)
+  expect(sent).toHaveLength(2)
 })
 
 test('customers and expenses are shown in their own columns', async () => {

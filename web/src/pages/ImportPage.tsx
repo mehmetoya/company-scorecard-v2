@@ -274,6 +274,8 @@ export function ImportPage({ kind }: { kind: ImportKind }) {
     } catch (error) {
       explain(error, t.saveUnknown)
     } finally {
+      // The upload form comes back with an empty field: the file it does not show is not chosen.
+      setChosen(null)
       setBusy(null)
     }
   }
@@ -419,6 +421,8 @@ export function ImportPage({ kind }: { kind: ImportKind }) {
               id={`${id}-file`}
               type="file"
               accept=".xlsx"
+              // Another file chosen now would lend its name to the preview of this one.
+              disabled={busy === 'preview'}
               aria-invalid={fileError ? true : undefined}
               aria-describedby={described}
               onChange={(e) => {

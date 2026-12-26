@@ -12,6 +12,27 @@ public static class InputText
     public static bool IsPrintable(string text) => !text.Any(c => char.IsControl(c) || c == '\uFFFE');
 
     /// <summary>
+    /// Whether the database can keep the text at all: no U+0000 and no half of a surrogate pair. JSON
+    /// cannot carry the second, an uploaded file can.
+    /// </summary>
+    public static bool IsStorable(string text)
+    {
+        for (var i = 0; i < text.Length; i++)
+        {
+            if (char.IsSurrogatePair(text, i))
+            {
+                i++;
+            }
+            else if (text[i] == '\0' || char.IsSurrogate(text[i]))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
     /// Characters that turn the direction of the text around them, so that it reads as something else than
     /// was typed: Unicode's Bidi_Control set.
     /// </summary>
