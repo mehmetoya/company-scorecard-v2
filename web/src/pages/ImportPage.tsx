@@ -39,6 +39,8 @@ function kindsFor(role: Role): ImportKind[] {
 interface Column {
   label: string
   num?: boolean
+  /** A date or our own words, which break between words only; what a user wrote may break anywhere. */
+  plain?: boolean
   show: (cells: ImportRow['cells']) => string
   sub?: (cells: ImportRow['cells']) => string | null
 }
@@ -68,9 +70,10 @@ const columns: Record<ImportKind, Column[]> = {
       },
     },
     { label: strings.quotes.colAmount, num: true, show: money(2) },
-    { label: t.validity, show: date(3) },
+    { label: t.validity, plain: true, show: date(3) },
     {
       label: strings.quotes.colStatus,
+      plain: true,
       show: (cells) => {
         const sentOn = at(cells, 4)
         return sentOn ? t.sent(formatDate(sentOn)) : t.draft
@@ -78,11 +81,12 @@ const columns: Record<ImportKind, Column[]> = {
     },
   ],
   expenses: [
-    { label: strings.expenses.colDate, show: date(0) },
+    { label: strings.expenses.colDate, plain: true, show: date(0) },
     { label: strings.expenses.colCategory, show: text(1) },
     { label: strings.expenses.colDescription, show: text(3) },
     {
       label: strings.expenses.colRecurrence,
+      plain: true,
       show: (cells) => {
         const last = at(cells, 5)
         return last ? t.monthlyUntil(formatPeriod(last)) : text(4)(cells)
@@ -152,7 +156,7 @@ function PreviewTable({ kind, report }: { kind: ImportKind; report: ImportReport
               {columns[kind].map((c) => {
                 const sub = c.sub?.(row.cells)
                 return (
-                  <td key={c.label} className={c.num ? 'num' : 'wrap'}>
+                  <td key={c.label} className={c.num ? 'num' : c.plain ? undefined : 'wrap'}>
                     {c.show(row.cells)}
                     {sub && <div className="row-sub muted">{sub}</div>}
                   </td>
@@ -189,11 +193,15 @@ export function ImportPage({ kind }: { kind: ImportKind }) {
   const [busy, setBusy] = useState<'template' | 'preview' | 'save' | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
   const result = useRef<HTMLHeadingElement>(null)
+  const hadReport = useRef(false)
   const id = useId()
 
-  // The answer replaces what the user acted on: the focus and the screen reader go to its heading.
+  // The answer replaces what the user acted on: the focus and the screen reader go to its heading. When
+  // the answer goes away, with its buttons, they go to the file field, where the next one starts.
   useEffect(() => {
     if (report) result.current?.focus()
+    else if (hadReport.current) fileInput.current?.focus()
+    hadReport.current = report !== null
   }, [report])
   useEffect(() => {
     if (fileError) fileInput.current?.focus()

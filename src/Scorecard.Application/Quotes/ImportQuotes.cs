@@ -32,7 +32,7 @@ public sealed class ImportQuotesCommandHandler(
         await run.RunAsync(new QuoteImport(quotes, numbers, caller, organization, clock), command.File, command.Save, cancellationToken).ConfigureAwait(false);
 }
 
-/// <summary>A row as it was written: names and e-mails are looked up later, for new rows only.</summary>
+/// <summary>A row as it was written, without the values of its wrong cells: names and e-mails are looked up later.</summary>
 internal sealed record ImportedQuote(string? Customer, string? Title, string? Amount, DateOnly? ValidUntil, DateOnly? SentOn, string? Responsible, string? ScopeNote)
 {
     public Money Price => new(QuoteAccess.ParseAmount(Amount)!.Value);
@@ -99,15 +99,19 @@ internal sealed class QuoteImport(IQuoteImports quotes, IQuoteNumbers numbers, I
 
     private OrganizationNow Now => now ?? throw new InvalidOperationException("PrepareAsync runs first.");
 
-    public ImportedQuote? Read(RowCells cells)
+    public ImportedQuote Read(RowCells cells)
     {
         var row = new ImportedQuote(
             cells.Text(CustomerColumn), cells.Text(Title), cells.Amount(Amount), cells.Date(ValidUntil), cells.Date(SentOn), cells.Text(Responsible), cells.Text(ScopeNote));
         cells.Fail(Rules.Validate(row), ColumnOf);
-        return cells.HasErrors ? null : row;
+        return row with
+        {
+            Customer = cells.IsWrong(CustomerColumn) ? null : row.Customer,
+            Responsible = cells.IsWrong(Responsible) ? null : row.Responsible,
+        };
     }
 
-    public string Identity(ImportedQuote row) => ImportKeys.Join(
+    public string? Identity(ImportedQuote row) => ImportKeys.Join(
         Customer.KeyOf(row.Customer!),
         row.Title,
         row.Price.ToString(),
@@ -121,13 +125,13 @@ internal sealed class QuoteImport(IQuoteImports quotes, IQuoteNumbers numbers, I
     public async Task PrepareAsync(IReadOnlyCollection<ImportedQuote> rows, CancellationToken cancellationToken)
     {
         now = await organization.NowAsync(clock, cancellationToken).ConfigureAwait(false) ?? throw new InvalidOperationException("The caller has no organization.");
-        customers = await quotes.CustomersAsync([.. rows.Select(r => Customer.KeyOf(r.Customer!)).Distinct(StringComparer.Ordinal)], cancellationToken).ConfigureAwait(false);
+        customers = await quotes.CustomersAsync([.. rows.Select(r => r.Customer).OfType<string>().Select(Customer.KeyOf).Distinct(StringComparer.Ordinal)], cancellationToken).ConfigureAwait(false);
         assignees = await quotes.AssigneesAsync([.. rows.Select(r => r.Responsible).OfType<string>().Select(quotes.NormalizeEmail).Distinct(StringComparer.Ordinal)], cancellationToken).ConfigureAwait(false);
     }
 
     public void Check(ImportedQuote row, RowCells cells)
     {
-        if (!customers.ContainsKey(Customer.KeyOf(row.Customer!)))
+        if (row.Customer is not null && !customers.ContainsKey(Customer.KeyOf(row.Customer)))
         {
             cells.Fail(CustomerColumn, "Bu unvanda müşteri yok. Önce müşteriyi ekleyin ya da unvanı düzeltin.");
         }
@@ -140,7 +144,11 @@ internal sealed class QuoteImport(IQuoteImports quotes, IQuoteNumbers numbers, I
                 : "Bu e-postayla etkin bir Sahip ya da Satış kullanıcısı yok.");
         }
 
-        cells.Fail(Quote.CheckImportedDates(row.ValidUntil!.Value, row.SentOn, Now.Today), ColumnOf);
+        // An unread sending date may have been any day; an unread validity breaks no rule of its own.
+        if (!cells.IsWrong(SentOn))
+        {
+            cells.Fail(Quote.CheckImportedDates(row.ValidUntil ?? DateOnly.MaxValue, row.SentOn, Now.Today), ColumnOf);
+        }
     }
 
     public void FailRepeated(RowCells cells, int firstRow) => throw new InvalidOperationException("Two quotes that say the same are two quotes.");

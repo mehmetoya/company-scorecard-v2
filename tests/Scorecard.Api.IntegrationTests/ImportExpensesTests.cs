@@ -76,6 +76,54 @@ public sealed class ImportExpensesTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task RowWithSeveralProblems_ListsAllOfThem_AndNoneItDoesNotHave()
+    {
+        var finance = await api.SignedInClientAsync(Seed.BoreasFinance);
+
+        var report = await finance.PreviewAsync("expenses", ImportCalls.Expenses(
+            ["01.12.26", "Uzay", "1.5", null, "Haftalık", "Haziran"],
+            ["01.12.2026", "Uzay", "0", null, "Aylık", "11.2026"],
+            // Without its date nobody can say that the last month is too early.
+            ["01.12.26", "Kira", "100", null, "Aylık", "11.2026"],
+            ["01.12.2026", "Kira", "100", new string('a', 501), null, "06.2027"]));
+
+        Assert.Equal(
+            [
+                (2, "A"), (2, "B"), (2, "C"), (2, "E"), (2, "F"),
+                (3, "B"), (3, "C"), (3, "F"),
+                (4, "A"),
+                (5, "D"), (5, "F"),
+            ],
+            report.Errors.Select(e => (e.Row, e.Column)));
+    }
+
+    [Fact]
+    public async Task RowThatDiffersInOneValue_IsNew()
+    {
+        // What the import key holds (plan 0012, R-3): a value left out of it would lose the changed row in silence.
+        var finance = await api.SignedInClientAsync(Seed.BoreasFinance);
+        object?[] row = ["01.12.2026", "Kira", "100", "Ofis", "Aylık", "06.2027"];
+        object?[] endless = ["01.12.2026", "Kira", "100", "Depo", "Aylık", null];
+        object?[][] changed =
+        [
+            ["02.12.2026", "Kira", "100", "Ofis", "Aylık", "06.2027"],
+            ["01.12.2026", "Pazarlama", "100", "Ofis", "Aylık", "06.2027"],
+            ["01.12.2026", "Kira", "100,01", "Ofis", "Aylık", "06.2027"],
+            ["01.12.2026", "Kira", "100", "Ofis 2", "Aylık", "06.2027"],
+            ["01.12.2026", "Kira", "100", "Ofis", "Aylık", "07.2027"],
+            ["01.12.2026", "Kira", "100", "Depo", "Yok", null], // the endless one, but once
+        ];
+        Assert.True((await finance.ImportAsync("expenses", ImportCalls.Expenses(row, endless))).Saved);
+
+        Assert.Equal((0, 2, 0), (await finance.PreviewAsync("expenses", ImportCalls.Expenses(row, endless))).Counts);
+        foreach (var other in changed)
+        {
+            // Each in a file of its own: beside the saved row it would count as its repeat, which is new anyway.
+            Assert.Equal((string.Join('|', other), (1, 0, 0)), (string.Join('|', other), (await finance.PreviewAsync("expenses", ImportCalls.Expenses(other))).Counts));
+        }
+    }
+
+    [Fact]
     public async Task SameRowsResaved_WithOneMore_AddsOnlyTheNewOne()
     {
         var finance = await api.SignedInClientAsync(Seed.BoreasFinance);

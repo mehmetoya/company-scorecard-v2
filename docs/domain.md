@@ -178,7 +178,8 @@ aktivite, pazarlama yok) ve muhasebe programı değildir (fatura, KDV, resmi def
 ### Excel içe aktarım ve etiket kuralları (spec 0012)
 
 - **Akış:** şablon → yükleme → önizleme → onay → kayıt. Önizleme hiçbir şey yazmaz; onay dosyayı baştan doğrular. Dosyada bir
-  hata bile varsa hiçbir kayıt oluşmaz; hatalar satır, sütun ve değerle listelenir (bir yüklemede ilk 200 ve toplam).
+  hata bile varsa hiçbir kayıt oluşmaz; hatalar satır, sütun ve değerle listelenir (bir yüklemede ilk 200 ve toplam). Bir satırın
+  bütün hatalı hücreleri birlikte söylenir; hücre başına bir sorun yazılır.
 - **Mükerrer:** daha önce aktarılan satır atlanır; dosya yeniden kaydedilse, sırası değişse ya da satır eklense de. Atlanan satır bugünün kurallarıyla
   yeniden denenmez. Dosyadaki iki aynı teklif ya da gider iki kayıttır. Aktarılan kayıt silinirse ya da satır değişirse satır yeniden aktarılır.
 - **Müşteri:** kayıtlı unvan atlanır, kartı değişmez; kayıtlı olmayan unvan dosyada iki kez geçerse hatadır.

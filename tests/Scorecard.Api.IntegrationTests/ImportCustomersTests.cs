@@ -79,7 +79,15 @@ public sealed class ImportCustomersTests(ApiFactory api) : IClassFixture<ApiFact
         // Both rows of a customer that is registered are skipped: neither would be saved.
         var known = await owner.PreviewAsync("customers", ImportCalls.Customers(["Vega Lojistik"], ["VEGA LOJİSTİK"]));
 
+        // A row with another problem still counts, on either side of the pair; a registered title is no problem.
+        var broken = await owner.PreviewAsync("customers", ImportCalls.Customers(
+            ["Kaya Yapı", null, "yanlış"], ["Kaya Yapı"], ["Kaya Yapı", null, "yanlış"], ["Vega Lojistik", null, "yanlış"], ["Vega Lojistik"], [null, null, "yanlış"], [null, null, "yanlış"]));
+
         Assert.Equal([new ImportErrorDto(4, "A", "Unvan", " IŞIK YAPI ", "Bu unvan 2. satırda da var.")], fresh.Errors);
+        Assert.Equal(
+            [(2, "C"), (3, "A"), (4, "A"), (4, "C"), (5, "C"), (7, "A"), (7, "C"), (8, "A"), (8, "C")],
+            broken.Errors.Select(e => (e.Row, e.Column)));
+        Assert.Equal("Bu unvan 2. satırda da var.", broken.Errors[2].Message);
         Assert.Equal((0, 2, 0), known.Counts);
     }
 

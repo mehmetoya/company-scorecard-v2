@@ -220,6 +220,17 @@ test('S-4, S-5: the preview asks, and exactly the previewed bytes are saved', as
   expect(rows[1]).toHaveTextContent(
     '2Vega OtomasyonHat kontrol₺480.00015.01.2027Gönderildi · 02.12.2026Yeni',
   )
+  // Only what a user wrote may break inside a word; a date never does.
+  const cells = within(rows[1] as HTMLElement).getAllByRole('cell')
+  expect(cells.map((c) => c.classList.contains('wrap'))).toEqual([
+    false,
+    true,
+    true,
+    false,
+    false,
+    false,
+    false,
+  ])
   expect(rows[2]).toHaveTextContent('Sorumlu: asli@boreas.test')
   expect(rows[2]).toHaveTextContent('Taslak')
   expect(rows[3]).toHaveTextContent('Daha önce aktarıldı, atlanacak')
@@ -242,6 +253,8 @@ test('S-4: cancelling starts over without saving', async () => {
   await user.click(await screen.findByRole('button', { name: 'Vazgeç' }))
 
   expect((await input()).files).toHaveLength(0)
+  // The button that was pressed is gone: the focus goes to what comes next, not to the page.
+  expect(await input()).toHaveFocus()
   expect(sent).toHaveLength(1)
 })
 
@@ -296,6 +309,8 @@ test.each([
   expect(await screen.findByRole('alert')).toHaveTextContent(message)
   expect(await input()).toBeInTheDocument()
   expect(screen.queryByRole('heading', { name: 'Önizleme' })).not.toBeInTheDocument()
+
+  expect(await input()).toHaveFocus()
 
   // The field came back empty: nothing it does not show can be sent.
   expect((await input()).files).toHaveLength(0)

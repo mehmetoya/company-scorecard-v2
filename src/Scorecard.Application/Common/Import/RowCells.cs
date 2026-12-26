@@ -19,6 +19,9 @@ public sealed class RowCells(SheetRow row, SheetTemplate template, Sheet sheet, 
 
     public bool HasErrors => wrong.Count > 0;
 
+    /// <summary>Whether a problem was found in the cell; a rule that needs its value has nothing to say then.</summary>
+    public bool IsWrong(string header) => wrong.Contains(IndexOf(header));
+
     /// <summary>The cell's text, trimmed; null when blank. A formula is taken as the text it is (R-5).</summary>
     public string? Text(string header)
     {

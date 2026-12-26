@@ -80,6 +80,7 @@ public sealed class ImportQuotesTests : IAsyncLifetime
 
         ImportErrorDto[] expected =
         [
+            new(3, "A", "Müşteri", "Vega Otomasyon", "Bu unvanda müşteri yok. Önce müşteriyi ekleyin ya da unvanı düzeltin."),
             new(3, "C", "Tutar", "12.500,75", "Tutar kuruşsuz, tam lira olmalı."),
             new(3, "D", "Geçerlilik tarihi", "31.02.2027", "Tarihi gün.ay.yıl biçiminde yazın: 31.12.2026."),
             new(4, "A", "Müşteri", "Vega Otomasyon", "Bu unvanda müşteri yok. Önce müşteriyi ekleyin ya da unvanı düzeltin."),
@@ -98,6 +99,49 @@ public sealed class ImportQuotesTests : IAsyncLifetime
         Assert.Equal(before, (await owner.PipelineAsync()).Items.Count);
         // Nothing was numbered either.
         Assert.Equal("TKF-2026-005", (await owner.DraftAsync(api)).Number);
+    }
+
+    [Fact]
+    public async Task RowWithSeveralProblems_ListsAllOfThem_AndNoneItDoesNotHave()
+    {
+        var owner = await api.SignedInClientAsync(Seed.BoreasOwner);
+
+        var report = await owner.PreviewAsync("quotes", ImportCalls.Quotes(
+            ["Yok Ltd", null, "1.5", "31.02.2027", "21.12.2026", "yok@boreas.test"],
+            // A wrong sending date says nothing about the validity: the quote may have been sent.
+            ["Vega Lojistik", "Gönderimi bozuk", "100", "19.12.2026", "2.12"],
+            [new string('u', 201), "Uzun unvan", "100", "19.12.2026"],
+            ["Vega Lojistik", "Tutarı bozuk", "1.5", "01.12.2026", "02.12.2026"]));
+
+        Assert.Equal(
+            [
+                (2, "A"), (2, "B"), (2, "C"), (2, "D"), (2, "E"), (2, "F"),
+                (3, "E"),
+                (4, "A"), (4, "D"),
+                (5, "C"), (5, "D"),
+            ],
+            report.Errors.Select(e => (e.Row, e.Column)));
+        Assert.Equal("Gönderim tarihi bugünden sonra olamaz.", report.Errors[4].Message);
+        Assert.Equal("Unvan en çok 200 karakter olabilir.", report.Errors[7].Message);
+    }
+
+    [Fact]
+    public async Task RowThatDiffersInOneValue_IsNew()
+    {
+        // What the import key holds (plan 0012, R-3): a value left out of it would lose the changed row in silence.
+        var owner = await api.SignedInClientAsync(Seed.BoreasOwner);
+        object?[] row = ["Vega Lojistik", "Bakım", "100", "15.01.2027", "02.12.2026", Seed.BoreasSales, "Not"];
+        object?[][] changed = [.. new object?[] { "Doruk Gıda", "Bakım 2", "101", "16.01.2027", "03.12.2026", Seed.BoreasSales2, "Not 2" }
+            .Select((value, column) => row.Select((old, i) => i == column ? value : old).ToArray())];
+        Assert.True((await owner.ImportAsync("quotes", ImportCalls.Quotes(row))).Saved);
+
+        Assert.Equal((0, 1, 0), (await owner.PreviewAsync("quotes", ImportCalls.Quotes(row))).Counts);
+        Assert.Equal(7, changed.Length);
+        foreach (var other in changed)
+        {
+            // Each in a file of its own: beside the saved row it would count as its repeat, which is new anyway.
+            Assert.Equal((string.Join('|', other), (1, 0, 0)), (string.Join('|', other), (await owner.PreviewAsync("quotes", ImportCalls.Quotes(other))).Counts));
+        }
     }
 
     [Fact]

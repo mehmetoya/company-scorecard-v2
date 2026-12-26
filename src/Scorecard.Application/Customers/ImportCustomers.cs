@@ -60,7 +60,7 @@ internal sealed class CustomerImport(ICustomerImports customers, ITenantContext 
 
     public bool RepeatsAreRecords => false;
 
-    public CreateCustomerCommand? Read(RowCells cells)
+    public CreateCustomerCommand Read(RowCells cells)
     {
         var tags = cells.Text(Tags);
         if (tags?.Length > TagCellMaxLength)
@@ -78,10 +78,10 @@ internal sealed class CustomerImport(ICustomerImports customers, ITenantContext 
             "tags" => Tags,
             _ => Title,
         });
-        return cells.HasErrors ? null : card;
+        return cells.IsWrong(Title) ? card with { Title = null } : card;
     }
 
-    public string Identity(CreateCustomerCommand row) => Customer.KeyOf(row.Title!);
+    public string? Identity(CreateCustomerCommand row) => row.Title is null ? null : Customer.KeyOf(row.Title);
 
     public Task<IReadOnlySet<string>> KnownAsync(IReadOnlyCollection<string> keys, CancellationToken cancellationToken) => customers.KnownKeysAsync(keys, cancellationToken);
 

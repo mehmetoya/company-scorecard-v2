@@ -80,7 +80,8 @@ oturum, iç API çağrısı ve iç ekran kodu yoktur; anahtar adresin `#` parça
   alır. Teklif sayaçtan sonra ayrı kaydedilir: kayıt başarısız olursa o numara boş kalır, bir daha
   verilmez.
 - **Excel içe aktarımı (spec 0012):** önizleme ve kayıt aynı okumadır (`ImportRun`): hücreleri oku → satırın anahtarını bul →
-  kayıtlı olanı atla → bugüne ve kurumun kayıtlarına bağlı kuralları yalnız yeni satırda dene. Bir hata varsa hiçbir şey yazılmaz.
+  kayıtlı olanı atla → bugüne ve kurumun kayıtlarına bağlı kuralları kalan satırlarda dene. Hücresi hatalı satır da bu kurallardan geçer
+  (hatalı hücrenin değeri olmadan), böylece bütün sorunlar birlikte listelenir. Bir hata varsa hiçbir şey yazılmaz.
   Kayıt tek transaction'dır, önce kurum satırını kilitler (kullanıcı yönetimiyle aynı ilk kilit) ve her şeyi kilidin içinde baştan
   yapar: ikinci onay bekler, sonra satırları atlar. Kilit sırası kurum → `quote_sequences`'tır; numaralar tek artışla alınır ve
   kayıt geri alınırsa onlar da geri döner. Teklif ve gider satırı `import_key` taşır (değerlerin ve dosyadaki kaçıncı aynı satır

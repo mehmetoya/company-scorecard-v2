@@ -29,8 +29,8 @@ public sealed class ImportExpensesCommandHandler(ImportRun run, IExpenseImports 
         await run.RunAsync(new ExpenseImport(expenses, caller, clock), command.File, command.Save, cancellationToken).ConfigureAwait(false);
 }
 
-/// <summary>A row as it was written: the category's name is looked up later, for new rows only.</summary>
-internal sealed record ExpenseRow(string Category, ExpenseInput Input);
+/// <summary>A row as it was written: the category's name is looked up later; null when its cell is wrong.</summary>
+internal sealed record ExpenseRow(string? Category, ExpenseInput Input);
 
 /// <summary>Spec 0012, R-9: expenses, one-time and monthly.</summary>
 internal sealed class ExpenseImport(IExpenseImports expenses, ITenantContext caller, TimeProvider clock) : IImportKind<ExpenseRow>
@@ -70,7 +70,7 @@ internal sealed class ExpenseImport(IExpenseImports expenses, ITenantContext cal
 
     public bool RepeatsAreRecords => true;
 
-    public ExpenseRow? Read(RowCells cells)
+    public ExpenseRow Read(RowCells cells)
     {
         var category = cells.Text(Category);
         if (category is null)
@@ -84,30 +84,31 @@ internal sealed class ExpenseImport(IExpenseImports expenses, ITenantContext cal
 
         var input = new ExpenseInput(cells.Date(Date), Unresolved, cells.Amount(Amount), cells.Text(Description), ReadRecurrence(cells), cells.Month(LastMonth)?.ToString());
         cells.Fail(Rules.Validate(new CreateExpenseCommand(input)), ColumnOf);
-        if (cells.HasErrors)
+
+        // The domain names one broken rule at a time: its cell steps aside and the others are looked at again.
+        while (Expense.Check(ExpenseRules.Terms(WithoutWrong(input, cells))) is { } error)
         {
-            return null;
+            cells.Fail(error, ColumnOf);
         }
 
-        cells.Fail(Expense.Check(ExpenseRules.Terms(input)), ColumnOf);
-        return cells.HasErrors ? null : new ExpenseRow(category!, input);
+        return new ExpenseRow(cells.IsWrong(Category) ? null : category, input);
     }
 
-    public string Identity(ExpenseRow row)
+    public string? Identity(ExpenseRow row)
     {
         var terms = ExpenseRules.Terms(row.Input);
         return ImportKeys.Join(
-            Iso(terms.Date), ExpenseCategory.KeyOf(row.Category), terms.Amount.ToString(), terms.Description, terms.Recurrence.ToString(), terms.LastMonth?.ToString());
+            Iso(terms.Date), ExpenseCategory.KeyOf(row.Category!), terms.Amount.ToString(), terms.Description, terms.Recurrence.ToString(), terms.LastMonth?.ToString());
     }
 
     public Task<IReadOnlySet<string>> KnownAsync(IReadOnlyCollection<string> keys, CancellationToken cancellationToken) => expenses.KnownKeysAsync(keys, cancellationToken);
 
     public async Task PrepareAsync(IReadOnlyCollection<ExpenseRow> rows, CancellationToken cancellationToken) =>
-        categories = await expenses.CategoriesAsync([.. rows.Select(r => ExpenseCategory.KeyOf(r.Category)).Distinct(StringComparer.Ordinal)], cancellationToken).ConfigureAwait(false);
+        categories = await expenses.CategoriesAsync([.. rows.Select(r => r.Category).OfType<string>().Select(ExpenseCategory.KeyOf).Distinct(StringComparer.Ordinal)], cancellationToken).ConfigureAwait(false);
 
     public void Check(ExpenseRow row, RowCells cells)
     {
-        if (!categories.ContainsKey(ExpenseCategory.KeyOf(row.Category)))
+        if (row.Category is not null && !categories.ContainsKey(ExpenseCategory.KeyOf(row.Category)))
         {
             cells.Fail(Category, "Bu adda kategori yok. Önce Giderler ekranında ekleyin ya da adı düzeltin.");
         }
@@ -130,7 +131,7 @@ internal sealed class ExpenseImport(IExpenseImports expenses, ITenantContext cal
         var events = new List<EventLogEntry>(rows.Count);
         foreach (var (row, key) in rows)
         {
-            var category = categories[ExpenseCategory.KeyOf(row.Category)];
+            var category = categories[ExpenseCategory.KeyOf(row.Category!)];
             var (expense, error) = Expense.Create(Guid.CreateVersion7(now), caller.TenantId, ExpenseRules.Terms(row.Input with { CategoryId = category.Id }), now, key);
             if (expense is null)
             {
@@ -144,6 +145,15 @@ internal sealed class ExpenseImport(IExpenseImports expenses, ITenantContext cal
         expenses.Add(added, events);
         return Task.CompletedTask;
     }
+
+    /// <summary>Each wrong cell with a value that breaks no rule; the first possible day comes before every last month.</summary>
+    private static ExpenseInput WithoutWrong(ExpenseInput input, RowCells cells) => input with
+    {
+        Date = cells.IsWrong(Date) ? new DateOnly(Expense.FirstYear, 1, 1) : input.Date,
+        Amount = cells.IsWrong(Amount) ? "1" : input.Amount,
+        Description = cells.IsWrong(Description) ? null : input.Description,
+        LastMonth = cells.IsWrong(LastMonth) || cells.IsWrong(Recurrence) ? null : input.LastMonth,
+    };
 
     private static ExpenseRecurrence? ReadRecurrence(RowCells cells)
     {

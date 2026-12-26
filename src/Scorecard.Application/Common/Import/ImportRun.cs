@@ -3,7 +3,7 @@ using Scorecard.Domain.Common;
 
 namespace Scorecard.Application.Common.Import;
 
-/// <summary>What one kind of record brings to an import; <typeparamref name="TRow"/> is a row that was read without an error.</summary>
+/// <summary>What one kind of record brings to an import; <typeparamref name="TRow"/> is a row as it was read.</summary>
 public interface IImportKind<TRow>
     where TRow : class
 {
@@ -17,19 +17,28 @@ public interface IImportKind<TRow>
     /// </summary>
     bool RepeatsAreRecords { get; }
 
-    /// <summary>The row's values, or null after reporting what is wrong. Only rules that hold on any day (plan 0012, R-15).</summary>
-    TRow? Read(RowCells cells);
+    /// <summary>
+    /// The row's values, after reporting what is wrong with them; the value of a wrong cell is left out, so
+    /// nothing looks it up. Only rules that hold on any day (plan 0012, R-15).
+    /// </summary>
+    TRow Read(RowCells cells);
 
-    /// <summary>What the row says, for finding it again (<see cref="ImportKeys.Join"/>); a customer's title key.</summary>
-    string Identity(TRow row);
+    /// <summary>
+    /// What the row says, for finding it again (<see cref="ImportKeys.Join"/>); a customer's title key. Where
+    /// repeats are not records a row with an error is asked too: null when it does not say.
+    /// </summary>
+    string? Identity(TRow row);
 
     /// <summary>Which of the keys a record of the organization already carries.</summary>
     Task<IReadOnlySet<string>> KnownAsync(IReadOnlyCollection<string> keys, CancellationToken cancellationToken);
 
-    /// <summary>Reads what <see cref="Check"/> needs, once for all new rows.</summary>
+    /// <summary>Reads what <see cref="Check"/> needs, once for all rows it is asked about.</summary>
     Task PrepareAsync(IReadOnlyCollection<TRow> rows, CancellationToken cancellationToken);
 
-    /// <summary>The rules that depend on today and on the organization's other records; only new rows are asked.</summary>
+    /// <summary>
+    /// The rules that depend on today and on the organization's other records. A row that was imported before
+    /// is not asked; a row with an error is, for its other cells (AC-2: every problem at once).
+    /// </summary>
     void Check(TRow row, RowCells cells);
 
     /// <summary>The row's problem when an earlier row of the file has the same identity and repeats are not records.</summary>
@@ -90,27 +99,30 @@ public sealed class ImportRun(IWorkbookFiles files, IImportUnit unit, TimeProvid
         where TRow : class
     {
         var errors = new List<RowError>();
-        var good = new List<Candidate<TRow>>();
+        var all = new List<Candidate<TRow>>();
         var first = new Dictionary<string, (int Row, int Count)>(StringComparer.Ordinal);
         foreach (var row in sheet.Rows)
         {
             var cells = new RowCells(row, kind.Template, sheet, errors);
-            if (kind.Read(cells) is not { } value || cells.HasErrors)
+            var value = kind.Read(cells);
+            var whole = !cells.HasErrors;
+            if ((whole || !kind.RepeatsAreRecords ? kind.Identity(value) : null) is not { } identity)
             {
+                all.Add(new Candidate<TRow>(value, cells, whole, null, null));
                 continue;
             }
 
-            var identity = kind.Identity(value);
             var seen = first.TryGetValue(identity, out var before) ? before : (Row: row.Number, Count: 0);
             first[identity] = (seen.Row, seen.Count + 1);
             var key = kind.RepeatsAreRecords ? ImportKeys.Hash(kind.Name, identity, seen.Count + 1) : identity;
-            good.Add(new Candidate<TRow>(value, cells, key, !kind.RepeatsAreRecords && seen.Count > 0 ? seen.Row : null));
+            all.Add(new Candidate<TRow>(value, cells, whole, key, !kind.RepeatsAreRecords && seen.Count > 0 ? seen.Row : null));
         }
 
-        var known = await kind.KnownAsync([.. good.Select(c => c.Key).Distinct(StringComparer.Ordinal)], cancellationToken).ConfigureAwait(false);
-        var fresh = good.Where(c => !known.Contains(c.Key)).ToList();
-        await kind.PrepareAsync([.. fresh.Select(c => c.Row)], cancellationToken).ConfigureAwait(false);
-        foreach (var candidate in fresh)
+        var known = await kind.KnownAsync([.. all.Select(c => c.Key).OfType<string>().Distinct(StringComparer.Ordinal)], cancellationToken).ConfigureAwait(false);
+        bool IsKnown(Candidate<TRow> candidate) => candidate.Key is { } key && known.Contains(key);
+        var asked = all.Where(c => !IsKnown(c)).ToList();
+        await kind.PrepareAsync([.. asked.Select(c => c.Row)], cancellationToken).ConfigureAwait(false);
+        foreach (var candidate in asked)
         {
             if (candidate.RepeatOf is { } firstRow)
             {
@@ -122,8 +134,9 @@ public sealed class ImportRun(IWorkbookFiles files, IImportUnit unit, TimeProvid
             }
         }
 
+        var fresh = asked.Where(c => c.Whole).ToList();
         var amounts = fresh.Select(c => kind.AmountOf(c.Row)).OfType<Money>().ToList();
-        var skipped = good.Where(c => known.Contains(c.Key)).Select(c => c.Cells.Row).ToList();
+        var skipped = all.Where(c => c.Whole && IsKnown(c)).Select(c => c.Cells.Row).ToList();
         var report = new ImportReport(
             false,
             sheet.Rows.Count,
@@ -134,9 +147,11 @@ public sealed class ImportRun(IWorkbookFiles files, IImportUnit unit, TimeProvid
             sheet.IgnoredColumns,
             errors.Count,
             [.. errors.OrderBy(e => e.Row).ThenBy(e => e.Column.Length).ThenBy(e => e.Column, StringComparer.Ordinal).Take(ImportLimits.ShownErrors)],
-            errors.Count > 0 ? [] : [.. good.Take(ImportLimits.ShownRows).Select(c => new ImportRowView(c.Cells.Row, kind.Show(c.Row), known.Contains(c.Key)))]);
-        return (report, [.. fresh.Select(c => (c.Row, c.Key))]);
+            errors.Count > 0 ? [] : [.. all.Take(ImportLimits.ShownRows).Select(c => new ImportRowView(c.Cells.Row, kind.Show(c.Row), IsKnown(c)))]);
+        return (report, [.. fresh.Select(c => (c.Row, c.Key!))]);
     }
 
-    private sealed record Candidate<TRow>(TRow Row, RowCells Cells, string Key, int? RepeatOf);
+    /// <param name="Whole">Its cells were read without an error; only such a row counts as new or skipped.</param>
+    /// <param name="Key">Null when an error keeps the row from being told from others.</param>
+    private sealed record Candidate<TRow>(TRow Row, RowCells Cells, bool Whole, string? Key, int? RepeatOf);
 }
