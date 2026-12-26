@@ -14,7 +14,9 @@
 - CORS yalnız SPA origin'ine izin verir.
 - Hatalar ProblemDetails; production'da hata detayı, stack trace, SQL dönmez (`docs/conventions.md`). Okunamayan istek (bozuk JSON, biçimsiz kimlik) her ortamda 400 `bad_request` alır, ayrıntı taşımaz.
 - Başka kiracının kaynağı her uçta **404** döner (403 değil) — BOLA/IDOR.
-- Excel içe aktarımı: yalnız `.xlsx`, ≤5 MB, ≤5.000 satır; içerik doğrulanır; formül hücreleri metin olarak saklanır (formül enjeksiyonu).
+- Excel içe aktarımı (spec 0012): yalnız `.xlsx`, ≤5 MB, ≤5.000 satır; içerik doğrulanır; formül hesaplanmaz, metin sütununda metin olarak saklanır, tutar ve tarihte hatadır (formül enjeksiyonu).
+  Dosya güvenilmez girdidir: kütüphaneyle değil akış halinde, özyinelemesiz okunur (DTD yasak, iç içe en çok 64 düzey). Gerçekten açılan bayt en çok 25 MB, parça 1.000, tek metin 32.767 karakter, başlık 100 hücredir; aşan dosya 400 alır.
+  Makrolu, parolalı ve `.xls` dosya reddedilir. Dosya diske ya da veritabanına yazılmaz; adı ve hücre değerleri loglanmaz, olay yalnız tür ve sayı taşır. Kiracı her zaman oturumdan gelir; Satış, kendisininki dışındaki her e-posta için aynı yanıtı alır.
 - Log'a ve izlere parola, token, tam e-posta yazılmaz; public bağlantının anahtarı URL'nin sunucuya gönderilen bir parçasında hiç bulunmaz (aşağıda, spec 0009).
 
 ## AuthN / AuthZ
@@ -79,6 +81,7 @@
 | Login | IP başına 10 istek/dk + hesap kilidi |
 | Bağlantı açma ve parola belirleme (`/api/auth/link`, `/api/auth/password`) | Login ile aynı sayaç: IP başına toplam 10 istek/dk |
 | İç API | kullanıcı başına 300 istek/dk (`Api:UserPermitLimit`, `Api:UserWindow`); bütün uçlar ve oturumlar birlikte |
+| Excel önizleme ve kayıt | kullanıcı başına 20 istek/dk (`Api:ImportPermitLimit`), iç API sınırına ek |
 
   Oturum istemeyen uçlar (yenileme ve çıkış dahil) ve `/api/me` kullanıcı sayacına girmez: yoğun bir sayfa oturumu bitirmez.
   IP başına sınırlarda IPv6 istemci /64 ağıyla sayılır; kayıtlara (EventLog, onay) tam adres yazılır.
