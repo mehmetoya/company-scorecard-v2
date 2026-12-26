@@ -185,10 +185,11 @@ aktivite, pazarlama yok) ve muhasebe programı değildir (fatura, KDV, resmi def
 - **Müşteri:** kayıtlı unvan atlanır, kartı değişmez; kayıtlı olmayan unvan dosyada iki kez geçerse hatadır.
 - **Açık teklif:** müşteri kayıtlı olmalıdır, kendiliğinden açılmaz. Gönderim tarihi boşsa TASLAK (geçerliliği bugünden önce olamaz), doluysa o gün
   GÖNDERİLDİ olur: gelecekte olamaz, geçerlilik ondan önce olamaz ama bugünden önce olabilir. Numara ve açılış aktarım anınındır.
-  Sorumlu boşsa yükleyendir; Satış yalnız kendi adına aktarır.
+  Sorumlu boşsa yükleyendir; Satış yalnız kendi adına aktarır. Satırın kimliğine sorumlu da girer: sorumlusu boş aynı
+  dosyayı iki ayrı kişi aktarırsa herkes kendi teklifini açar, önizleme satırları yeni sayar; aynı kişi yeniden aktarırsa atlanır (B-49).
 - **Gider:** kategori kayıtlı olmalıdır; tekrar boşsa yoktur.
 - **Biçim:** tarih `31.12.2026`, `31/12/2026`, `2026-12-31`; tutar `1.234,56`, `1234,56`, `₺` ve `TL` ile. `1.5`, `1,234.56`, `31.12.26` gibi iki
-  türlü okunabilen değer hatadır.
+  türlü okunabilen değer hatadır. Hücrenin biçimi başka bir para birimi gösteriyorsa (`$1.000`) tutar hatadır, kur çevrilmez (B-50).
 - **Etiket:** müşteri kartında en çok 10 etiket, her biri en çok 30 karakter, virgülsüz; Türkçe büyük/küçük harf farkı aynı etikettir, ilk yazılış kalır.
 - Aktarılan teklif ve gider kendi olaylarını, her aktarım ayrıca `import.completed` olayını (tür, eklenen ve atlanan sayısı) yazar.
 

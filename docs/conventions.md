@@ -130,7 +130,7 @@ Kesin patch sürümleri walking skeleton'da pinlenir. UI bileşen kütüphanesi 
   bulunduktan sonra ve kaydın kimliğiyle artar, öncesini IP sınırı korur — from spec 0009 plan (R-8).
 - Excel'de `=`, `+`, `-`, `@` ile başlayan hücre formül enjeksiyonudur — içe aktarımda metin olarak saklanır, dışa verilirken etkisizleştirilir — from bootstrap.
 - `.xlsx` parçasının içerik türü `Override` yerine `Default Extension` ile verilebilir; ClosedXML çalışma kitabını böyle yazar. Yalnız `Override`'a bakan okuyucu kendi şablonunu reddeder — from spec 0012.
-- Excel yazılanı çevirir: `12.05` tarihe, `0532…` sayıya döner; dosyayı 1904 tarih sistemi 4 yıl kaydırır. Hücrenin türü ve sayı biçimi okunur, iki anlamlı değer tahmin edilmez — from spec 0012.
+- Excel yazılanı çevirir: `12.05` tarihe, `0532…` sayıya döner; dosyayı 1904 tarih sistemi 4 yıl kaydırır. Hücrenin türü ve sayı biçimi okunur, iki anlamlı değer tahmin edilmez — from spec 0012. `$1.000` da dosyada yalnız `1000`'dir; para birimi sayı biçimindedir (`CurrencyFormats`, B-50).
 - `XmlReader.IsEmptyElement` okuyucunun o an durduğu düğümündür; bir elemanın içini gezen döngünün koşulunda değil, döngüden önce bir kez okunur. Koşulda okununca `<b/>` gibi boş bir alt eleman döngüyü bitirdi, biçimli metin sessizce kesildi — from spec 0012 REVIEW.
 
 ## Enforced by tooling

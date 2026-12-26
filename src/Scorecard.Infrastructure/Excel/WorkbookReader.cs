@@ -26,9 +26,9 @@ internal static partial class WorkbookReader
         var relations = package.Relations(workbook);
         var sheetPart = FindSheet(package, workbook, relations, template.SheetName);
         var texts = SharedTexts(package, PartOf(relations, "/sharedStrings"));
-        var dates = DateStyles(package, PartOf(relations, "/styles"));
+        var styles = CellStyles(package, PartOf(relations, "/styles"));
         using var xml = package.OpenPart(sheetPart) ?? throw WorkbookPackage.Broken();
-        return ReadRows(new CellReader(xml, texts, dates), template);
+        return ReadRows(new CellReader(xml, texts, styles), template);
     }
 
     private static string? PartOf(IReadOnlyList<WorkbookPackage.PartRelation> relations, string type) =>
@@ -63,15 +63,16 @@ internal static partial class WorkbookReader
         return relations.FirstOrDefault(r => r.Id == chosen && r.Type.EndsWith("/worksheet", StringComparison.Ordinal))?.Target ?? throw WorkbookPackage.Broken();
     }
 
-    private static List<string> SharedTexts(WorkbookPackage package, string? part)
+    /// <summary>As the cells that name them: thousands of cells may share one long text, so each is looked at once (B-51).</summary>
+    private static List<SheetCell> SharedTexts(WorkbookPackage package, string? part)
     {
-        var texts = new List<string>();
+        var texts = new List<SheetCell>();
         using var xml = part is null ? null : package.OpenPart(part);
         while (xml?.Next() == true)
         {
             if (xml.IsStart("si"))
             {
-                texts.Add(RichText(xml, "si"));
+                texts.Add(AsText(RichText(xml, "si")));
             }
         }
 
@@ -108,18 +109,19 @@ internal static partial class WorkbookReader
         return Unescaped(text.ToString());
     }
 
-    /// <summary>For each cell style, whether it shows its number as a date.</summary>
-    private static List<bool> DateStyles(WorkbookPackage package, string? part)
+    /// <summary>What each cell style makes of its number.</summary>
+    private static List<NumberStyle> CellStyles(WorkbookPackage package, string? part)
     {
-        var custom = new Dictionary<int, bool>();
-        var styles = new List<bool>();
+        var custom = new Dictionary<int, NumberStyle>();
+        var styles = new List<NumberStyle>();
         var inCells = false;
         using var xml = part is null ? null : package.OpenPart(part);
         while (xml?.Next() == true)
         {
             if (xml.IsStart("numFmt") && Integer(xml.Attribute("numFmtId")) is { } id)
             {
-                custom[id] = DateFormats.IsDate(xml.Attribute("formatCode") ?? string.Empty);
+                var code = xml.Attribute("formatCode") ?? string.Empty;
+                custom[id] = new NumberStyle(DateFormats.IsDate(code), CurrencyFormats.Other(code));
             }
             else if (xml.IsStart("cellXfs"))
             {
@@ -132,7 +134,7 @@ internal static partial class WorkbookReader
             else if (inCells && xml.IsStart("xf"))
             {
                 var format = Integer(xml.Attribute("numFmtId")) ?? 0;
-                styles.Add(custom.TryGetValue(format, out var date) ? date : DateFormats.IsBuiltInDate(format));
+                styles.Add(custom.TryGetValue(format, out var style) ? style : new NumberStyle(DateFormats.IsBuiltInDate(format), null));
             }
         }
 
@@ -270,8 +272,13 @@ internal static partial class WorkbookReader
     [GeneratedRegex("_x([0-9A-Fa-f]{4})_", RegexOptions.CultureInvariant)]
     private static partial Regex EscapePattern();
 
+    private static SheetCell AsText(string text) => string.IsNullOrWhiteSpace(text) ? SheetCell.Blank : new SheetCell(CellKind.Text, text);
+
+    /// <param name="Currency">The currency the number is shown in, when that is not the lira.</param>
+    private readonly record struct NumberStyle(bool IsDate, string? Currency);
+
     /// <summary>Walks the sheet's rows and cells in the order the file has them.</summary>
-    private sealed class CellReader(WorkbookPackage.PartReader xml, List<string> texts, List<bool> dates)
+    private sealed class CellReader(WorkbookPackage.PartReader xml, List<SheetCell> texts, List<NumberStyle> styles)
     {
         private int row;
         private int column;
@@ -368,7 +375,7 @@ internal static partial class WorkbookReader
             switch (type)
             {
                 case "s":
-                    return Integer(value) is { } index && index < texts.Count ? AsText(texts[index]) : throw WorkbookPackage.Broken();
+                    return Integer(value) is { } index && index < texts.Count ? texts[index] : throw WorkbookPackage.Broken();
                 case "text":
                     return AsText(value);
                 case "str":
@@ -395,17 +402,16 @@ internal static partial class WorkbookReader
                 return new SheetCell(CellKind.Unusable, value);
             }
 
-            if (style < dates.Count && dates[style])
+            var shown = style < styles.Count ? styles[style] : default;
+            if (shown.IsDate)
             {
                 // Before 1 a number shows a time of day only; after 2958465 Excel itself has no date.
                 return number is >= 1 and < 2_958_466 ? AsDate(DateTime.FromOADate(number)) : new SheetCell(CellKind.Unusable, value);
             }
 
             var exact = (decimal)number; // 15 significant digits: 0.30000000000000004 is 0.3 (plan 0012, R-8)
-            return new SheetCell(CellKind.Number, exact.ToString("0.############", Turkish), exact);
+            return new SheetCell(CellKind.Number, exact.ToString("0.############", Turkish), exact, Currency: shown.Currency);
         }
-
-        private static SheetCell AsText(string text) => string.IsNullOrWhiteSpace(text) ? SheetCell.Blank : new SheetCell(CellKind.Text, text);
 
         private static SheetCell AsDate(DateTime date) =>
             new(CellKind.Date, date.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture), Date: DateOnly.FromDateTime(date));

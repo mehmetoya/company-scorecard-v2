@@ -35,12 +35,6 @@ fix-2 lands here with `Deferred by: auto`). Nothing lands here without that deci
   — Recommendation: B-25 ile aynı: `aria-disabled` ve gönderimin başında `if (busy) return` — Deferred by: Mehmet Oya, 2026-12-26, kalıcı talimatla (kapsam dışı bulgu); B-25 yalnız pencereleri ve davet formunu kapsıyordu, formda yazılanlar kaybolmuyor
 - **B-48** — Giriş sayfasındaki "Parolanız kaydedildi" iletisini ekran okuyucu duyurmayabilir (bölge metniyle birlikte eklenir); ileti F5'ten sonra ve ikinci giriş denemesinde yeniden görünür — Source: backlog düzeltmelerinin 2. incelemesi, 2026-12-26 (web/src/pages/LoginPage.tsx `passwordSaved`) — Severity: Info
   — Recommendation: durum bölgesi baştan dursun, metin sonra yazılsın; ilk gönderimden sonra gizlensin — Deferred by: Mehmet Oya, 2026-12-26, kalıcı talimatla; inceleme de ertelemeyi önerdi, ileti ekranda görünüyor
-- **B-49** — Satış, aynı kurumda başkasının aktarılmış teklifini bir satır önizleyerek doğrulayabilir: satırın bütün değerlerini (müşteri, başlık, tutar, tarihler, sorumlu, not) doğru tahmin ederse "daha önce aktarıldı" yanıtını alır — Source: spec 0012, REVIEW round 1, L-2 (src/Scorecard.Application/Common/Import/ImportRun.cs) — Severity: Low
-  — Recommendation: Satış'ın atlama kontrolü yalnız kendi teklifleriyle eşleşsin; anahtar tasarımı ve yarış davranışı (benzersiz indeks) birlikte düşünülmeli — Deferred by: Mehmet Oya, 2026-12-26, kalıcı talimatla; bütün değerler bilinmeden sonuç vermez, kurum dışına çıkmaz
-- **B-50** — Sayı hücresinin para birimi biçimi okunmaz: Excel'de $1.000 görünen hücre ₺1.000 olarak aktarılır; metin olarak yazılmış $1.000 ise hatadır — Source: spec 0012, REVIEW round 1, L-3 (src/Scorecard.Infrastructure/Excel/WorkbookReader.cs) — Severity: Low
-  — Recommendation: tutar sütununda ₺/TL/TRY dışında para simgesi taşıyan sayı biçimi hücre hatası olsun — Deferred by: Mehmet Oya, 2026-12-26, kalıcı talimatla; spec istemiyor, önizleme tutarı ₺ ile gösterir
-- **B-51** — 5.000 satırı 32.767 karakterlik tek paylaşılan metni gösteren küçük bir dosya isteği 0,6–2,8 sn meşgul eder; büyüme doğrusaldır — Source: spec 0012, REVIEW round 1, I-1 (src/Scorecard.Application/Common/Import/RowCells.cs) — Severity: Info
-  — Recommendation: çok uzun hücre metni alan kurallarından önce, tek noktada reddedilsin — Deferred by: Mehmet Oya, 2026-12-26, kalıcı talimatla; yükleme oturum ister ve kullanıcı başına 20/dk ile sınırlıdır
 
 ## Kapananlar
 
@@ -67,3 +61,6 @@ fix-2 lands here with `Deferred by: auto`). Nothing lands here without that deci
 - B-41 — kapandı, 2026-12-26: 768–1100 px arasında projeksiyon tablosunun iç hücre boşluğu 8 px; 1024 px'te aylık 99.999.999 ₺ ile de bütün sütunlar kutuya sığar (Chromium ölçümü), daha geniş tutar kutuda kayar
 - B-29 — kapandı, 2026-12-26: ay süzgeci kurumun ilk ve son giderinin ayına kadar uzar; aralığı gider listesi yanıtı verir (`firstMonth`, `lastMonth`)
 - B-37 — kapandı, 2026-12-26: bağlantıyla parola kaydedilince giriş sayfası "Parolanız kaydedildi, giriş yapın." der
+- B-49 — kapandı, 2026-12-26: Satış'ın satırı kendi e-postasıyla aranır; başkasının satırı aktarılmış olsa da aynı "yalnız kendi teklifiniz" yanıtını alır, boş sorumlu her rolde yükleyenin kendisidir.
+- B-50 — kapandı, 2026-12-26: sayı biçimi başka bir para birimi gösteren tutar hücresi, para birimini söyleyen bir hatadır; tırnak içinde elle yazılmış, listede olmayan adlar (`"HUF"`) tanınmaz.
+- B-51 — kapandı, 2026-12-26: 4.000 karakteri aşan hücre alan kurallarından önce reddedilir, paylaşılan metin bir kez incelenir; aynı dosya 530 ms'den 80 ms'ye indi.

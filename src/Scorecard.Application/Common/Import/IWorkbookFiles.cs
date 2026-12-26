@@ -20,6 +20,9 @@ public static class ImportLimits
     public const int ShownRows = 100;
 
     public const int ShownValueLength = 100;
+
+    /// <summary>Twice the longest field. A longer text is refused before any rule reads it (B-51).</summary>
+    public const int CellTextLength = 4000;
 }
 
 public static class ImportErrors

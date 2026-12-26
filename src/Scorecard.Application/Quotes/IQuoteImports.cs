@@ -12,6 +12,9 @@ public interface IQuoteImports
     /// <summary>The e-mail as accounts compare it, not by Turkish folding (plan 0012, R-3).</summary>
     string NormalizeEmail(string email);
 
+    /// <summary>The caller's own e-mail, normalized.</summary>
+    Task<string> OwnEmailAsync(CancellationToken cancellationToken);
+
     /// <summary>Which of these import keys a quote already carries.</summary>
     Task<IReadOnlySet<string>> KnownKeysAsync(IReadOnlyCollection<string> keys, CancellationToken cancellationToken);
 

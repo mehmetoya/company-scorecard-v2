@@ -12,6 +12,8 @@ internal sealed class QuoteImports(ScorecardDbContext db, UserDirectory users, I
 {
     public string NormalizeEmail(string email) => normalizer.NormalizeEmail(email);
 
+    public Task<string> OwnEmailAsync(CancellationToken cancellationToken) => users.OwnNormalizedEmailAsync(cancellationToken);
+
     public async Task<IReadOnlySet<string>> KnownKeysAsync(IReadOnlyCollection<string> keys, CancellationToken cancellationToken) =>
         (await db.Quotes.Where(q => q.ImportKey != null && keys.Contains(q.ImportKey)).Select(q => q.ImportKey!).ToListAsync(cancellationToken).ConfigureAwait(false)).ToHashSet(StringComparer.Ordinal);
 

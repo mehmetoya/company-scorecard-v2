@@ -49,6 +49,13 @@ internal sealed class UserDirectory(ScorecardDbContext db, ITenantContext caller
             .ConfigureAwait(false);
     }
 
+    /// <summary>The caller's e-mail as accounts compare it, for the rows of an import (B-49).</summary>
+    public async Task<string> OwnNormalizedEmailAsync(CancellationToken cancellationToken)
+    {
+        var (userId, tenantId) = (caller.UserId, caller.TenantId);
+        return await db.Users.Where(u => u.Id == userId && u.TenantId == tenantId).Select(u => u.NormalizedEmail!).SingleAsync(cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>Only an active user takes over a quote, not a closed or invited one (spec 0010, R-12 of its plan).</summary>
     private IQueryable<AppUser> ActiveUsers(Guid tenantId) =>
         db.Users.Where(u => u.TenantId == tenantId && u.ClosedAt == null && u.PasswordHash != null);

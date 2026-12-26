@@ -205,6 +205,55 @@ public sealed class ImportQuotesTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Sales_DoesNotLearnWhatOthersImported()
+    {
+        // B-49: whoever knew every value of a colleague's row was told "imported before".
+        var owner = await api.SignedInClientAsync(Seed.BoreasOwner);
+        var sales = await api.SignedInClientAsync(Seed.BoreasSales);
+        object?[] ozans = ["Vega Lojistik", "Ozan'ın", "777000", "15.01.2027", null, Seed.BoreasSales2];
+        object?[] owners = ["Vega Lojistik", "Sahip'in", "888000", "15.01.2027"];
+        object?[] aslis = ["Vega Lojistik", "Aslı'nın", "999000", "15.01.2027", null, "ASLI@boreas.test"];
+        Assert.True((await owner.ImportAsync("quotes", ImportCalls.Quotes(ozans, owners, aslis))).Saved);
+
+        var known = await sales.PreviewAsync("quotes", ImportCalls.Quotes(ozans));
+        var guessed = await sales.PreviewAsync("quotes", ImportCalls.Quotes([.. ozans[..2], "778000", .. ozans[3..]]));
+
+        Assert.Equal((0, 0, 1), known.Counts);
+        Assert.Equal(guessed.Errors.Single() with { Value = "" }, known.Errors.Single() with { Value = "" });
+        // A blank responsible is the uploader: the Owner's row is not the row of Sales, which is new and saved.
+        var own = ImportCalls.Quotes(owners);
+        Assert.Equal((1, 0, 0), (await sales.ImportAsync("quotes", own)).Counts);
+        Assert.Equal((0, 1, 0), (await sales.PreviewAsync("quotes", own)).Counts);
+        // Their own quote they may know, whoever imported it and however the row names them.
+        Assert.Equal((0, 1, 0), (await sales.PreviewAsync("quotes", ImportCalls.Quotes(aslis))).Counts);
+        Assert.Equal((0, 1, 0), (await sales.PreviewAsync("quotes", ImportCalls.Quotes(aslis[..5]))).Counts);
+        // For the Owner too a blank responsible is the Owner: what Sales imported for themselves is another row.
+        var forSales = ImportCalls.Quotes(["Vega Lojistik", "Satış'ın kendisi", "1000", "15.01.2027"]);
+        Assert.True((await sales.ImportAsync("quotes", forSales)).Saved);
+        Assert.Equal((1, 0, 0), (await owner.PreviewAsync("quotes", forSales)).Counts);
+        // The Owner sees all quotes, and is told.
+        Assert.Equal((0, 3, 0), (await owner.PreviewAsync("quotes", ImportCalls.Quotes(ozans, owners, aslis))).Counts);
+    }
+
+    [Fact]
+    public async Task BlankResponsible_IsTheUploader_WhateverTheirRole()
+    {
+        var owner = await api.SignedInClientAsync(Seed.BoreasOwner);
+        await api.ActiveUserAsync(owner, "yukselen@boreas.test", "Sales");
+        var file = ImportCalls.Quotes(["Vega Lojistik", "Terfi", "100", "15.01.2027"]);
+        var named = ImportCalls.Quotes(["Vega Lojistik", "Terfi", "100", "15.01.2027", null, "Yukselen@boreas.test"]);
+        var before = await api.SignedInWithAsync("yukselen@boreas.test", UserCalls.NewPassword);
+        Assert.True((await before.ImportAsync("quotes", file)).Saved);
+
+        (await owner.PutRoleAsync((await owner.UserAsync("yukselen@boreas.test")).Id, "Owner")).EnsureSuccessStatusCode();
+        var after = await api.SignedInWithAsync("yukselen@boreas.test", UserCalls.NewPassword);
+
+        // The same person and the same row: neither the new role nor writing the address out makes a second quote.
+        Assert.Equal((0, 1, 0), (await after.PreviewAsync("quotes", file)).Counts);
+        Assert.Equal((0, 1, 0), (await after.PreviewAsync("quotes", named)).Counts);
+    }
+
+    [Fact]
     public async Task EventsAreLogged()
     {
         var owner = await api.SignedInClientAsync(Seed.BoreasOwner);
