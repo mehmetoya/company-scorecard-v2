@@ -51,6 +51,8 @@ Kuralın tek yeri burasıdır; nedeni ADR 0003'tedir. Kural bütün işler için
 - **İkinci iş.** Sonradan açılan iş tablodan boş bir yuva alır; önceki varsayılanda kalabilir.
 - **Sınır ve yer.** Aynı anda en çok iki iş açıktır. Her işin kendi spec'i, branch'i ve worktree'si vardır. Yeri:
   `../company-scorecard-v2-worktrees/<NNNN>-<ad>`.
+- **Hata düzeltmesi ve küçük değişiklik.** Spec'i olmayan iş de worktree'de yapılır ve iki iş sınırına sayılır. Komutlarda
+  `<NNNN>` yerine rapor numarası ya da kısa ad (küçük harfle), `feature/` yerine işin branch türü yazılır.
 - **Ana klasör `main`'de kalır.** Orada dosya düzenlenmez, commit atılmaz; `main` yalnız `git pull --ff-only` ile
   ilerler. Worktree açma ve kapatma komutları oradan koşar.
 - **Oturum başı.** `git worktree list`, sonra her worktree'nin içinde `./scripts/status` (yalnız bulunduğu ağacı okur).
