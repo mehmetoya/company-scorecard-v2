@@ -1901,6 +1901,54 @@ exits 0 "clean VERIFY (auto): gate triage --verify --auto records it"
 status;            has "→  SHIP (human)" "clean VERIFY (auto): status reads SHIP"
 appr human
 
+# --- token rules (spec 0014): the rules are written where the independent steps read them, and a
+# plan that holds the evidence table is read as before by status, gate and doctor ---
+echo "== token rules (spec 0014) =="
+EVHEAD='| Acceptance criterion | Evidence | Proven at | Status | Not affected because |'
+rule() {  # rule <file> <times> <text>: the text stands on at least <times> lines of the file
+  out=$(grep -c -F -- "$3" "$ROOT/$1" 2>&1); [ "${out:-0}" -ge "$2" ] 2>/dev/null; report $? "token rules: $1 says \"$3\" ($2x)"; }
+rule prompts/verify.md 1 "The first VERIFY proves every criterion."
+rule prompts/verify.md 1 "proves again only the criteria the fix affects"
+rule prompts/verify.md 1 "A criterion you are not sure about counts as affected"
+rule prompts/verify.md 1 "full green for HEAD is needed in every round"
+rule prompts/verify.md 1 "In a sensitive area each affected criterion is broken again"
+rule prompts/verify.md 1 "A UI row is carried only while its screenshot still exists"
+rule prompts/verify.md 1 "$EVHEAD"
+rule specs/plans/TEMPLATE.md 1 "## VERIFY evidence"
+rule specs/plans/TEMPLATE.md 1 "$EVHEAD"
+rule prompts/verify.md 1 "by its result and error lines first"
+rule prompts/verify.md 1 "Read the spec, the plan and the diff in full, always"
+rule prompts/review.md 2 "by its result and error lines first"
+rule prompts/review.md 2 "Read the spec, the plan and the diff in full, always"
+for f in specs/TEMPLATE.md specs/TEMPLATE-mini.md; do
+  rule "$f" 1 "| Tokens per round: plan check / REVIEW / VERIFY | |"
+  rule "$f" 1 "\"not measured\", never an estimate"
+done
+evid() {  # evid: a VERIFY evidence section in the plan, its words chosen to look like a triage table
+  printf '%s\n' "" "## VERIFY evidence" "### VERIFY round 1" "$EVHEAD" "|---|---|---|---|---|" \
+    "| M-9 Medium | real | real | FAIL | real |" "| AC-1 | \`app.txt\` | $BASE | PASS | the fix is elsewhere |" \
+    >> "$W/specs/plans/0001-plan.md"; }
+sfx; evid; commit "evidence table, no triage round"; status
+has "→  REVIEW (fresh session" "token rules: the evidence table is not a triage round"
+sfx; evid; round1 "| M-1 Medium | real | fix-1 |"; commit "triage"; put app.txt fixed; commit "fix: m-1 [plan 0001/fix-1]"; status
+has "→  REVIEW (fresh session" "token rules: beside the table a Medium fix is still re-reviewed"
+TOKROW='| Tokens per round: plan check / REVIEW / VERIFY |'
+sfx "" "## Scorecard" "| Metric | Value |" "|---|---|" "$TOKROW |"
+doctor; warns0=$(printf '%s\n' "$out" | grep '^WARN')
+evid; round1 "| L-2 Low | noise | rationale |"
+sed "s/^\($TOKROW\) |\$/\1 10 \/ 20 \/ — |/" "$W/specs/active/0001-demo.md" > "$TMP/tok"; cp "$TMP/tok" "$W/specs/active/0001-demo.md"
+grep -qF "$TOKROW 10 / 20 / — |" "$W/specs/active/0001-demo.md"; report $? "token rules: the fixture's scorecard is filled after approval"
+commit "triage and scorecard"; status
+has "→  VERIFY (QA)" "token rules: beside the table a clean review → VERIFY"
+hasnt "changed after" "… and a filled scorecard line is no change after approval"
+gate triage 0001 --verify
+exits 0 "token rules: gate records the VERIFY round";  has "VERIFY round 1, 0 finding(s)" "… as round 1: the table's heading is not counted"
+sed -n '/^## Triage/,$p' "$W/specs/plans/0001-plan.md" | grep -q "^### VERIFY round 1 — selftest, $TODAY\$"; report $? "… under ## Triage"
+status;            has "→  SHIP (human)" "token rules: status reads SHIP"
+gate ship 0001;    exits 0 "token rules: gate ship proceeds"
+doctor --strict;   exits 0 "token rules: doctor --strict passes on the shipped spec"
+[ "$(printf '%s\n' "$out" | grep '^WARN')" = "$warns0" ]; report $? "… with no warning the fixture did not have before the table"
+
 # --- scripts/adopt: from a copy of the core, marked as an unconfigured template (so it runs the
 # same in the template and in a bootstrapped project), with the template's own files beside it ---
 echo "== scripts/adopt =="

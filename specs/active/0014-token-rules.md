@@ -1,6 +1,6 @@
 # Spec 0014 — Bağımsız adımlarda token kuralları (mini)
 
-- Status: Approved
+- Status: In progress
 - Mode: lite
 - Plan: `specs/plans/0014-plan.md`
 - Self-critique: done
@@ -40,3 +40,13 @@ VERIFY'ın neyi yeniden kanıtlayacağı yazılı değildir ve harcanan token el
 - [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
 - [ ] Criterion ↔ evidence table complete for CB-* **and** PB-*
 - [ ] Spec moved to `specs/done/` (immutable there)
+
+## Scorecard (fill at ship — honest numbers make the process improvable)
+| Metric | Value |
+|---|---|
+| Spec revisions | |
+| Fix rounds | |
+| Review findings: real / noise / deferred | |
+| Regressions introduced | |
+| Bugs escaped to production | |
+| Tokens per round: plan check / REVIEW / VERIFY | plan check 138k |
