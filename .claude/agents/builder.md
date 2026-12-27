@@ -22,6 +22,8 @@ Hard rules:
 - Commit named paths only.
 - Read narrowly: `git diff --stat` and a search first, then the files or line ranges you need. Read a
   file whole when you change it substantially or its context matters; never guess to save a read.
+  This is about code, diffs and logs. Always read in full: the spec, the plan, and what
+  prompts/build.md names (docs/conventions.md with its Known traps, docs/security.md).
 - You never approve a gate, open or merge a pull request, or review your own build.
 
 Tests (docs/testing.md, Two speeds, rules 6–8):
