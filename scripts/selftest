@@ -1905,8 +1905,9 @@ appr human
 # plan that holds the evidence table is read as before by status, gate and doctor ---
 echo "== token rules (spec 0014) =="
 EVHEAD='| Acceptance criterion | Evidence | Proven at | Status | Not affected because |'
+RULES="token rules"   # the label of the section that calls rule
 rule() {  # rule <file> <times> <text>: the text stands on at least <times> lines of the file
-  out=$(grep -c -F -- "$3" "$ROOT/$1" 2>&1); [ "${out:-0}" -ge "$2" ] 2>/dev/null; report $? "token rules: $1 says \"$3\" ($2x)"; }
+  out=$(grep -c -F -- "$3" "$ROOT/$1" 2>&1); [ "${out:-0}" -ge "$2" ] 2>/dev/null; report $? "$RULES: $1 says \"$3\" ($2x)"; }
 rule prompts/verify.md 1 "The first VERIFY proves every criterion."
 rule prompts/verify.md 1 "proves again only the criteria the fix affects"
 rule prompts/verify.md 1 "A criterion you are not sure about counts as affected"
@@ -1948,6 +1949,55 @@ status;            has "→  SHIP (human)" "token rules: status reads SHIP"
 gate ship 0001;    exits 0 "token rules: gate ship proceeds"
 doctor --strict;   exits 0 "token rules: doctor --strict passes on the shipped spec"
 [ "$(printf '%s\n' "$out" | grep '^WARN')" = "$warns0" ]; report $? "… with no warning the fixture did not have before the table"
+
+# --- two jobs (spec 0015): the rule for two jobs in worktrees stands in docs/git.md ---
+echo "== two jobs (spec 0015) =="
+RULES="two jobs"
+G=docs/git.md
+rule $G 1 "## Two jobs at once (worktrees)"
+# CB-1: limit, place, main folder
+rule $G 1 "Aynı anda en çok iki iş açıktır."
+rule $G 1 "../company-scorecard-v2-worktrees/<NNNN>-<ad>"
+rule $G 1 "Ana klasör \`main\`'de kalır."
+rule $G 1 "Orada dosya düzenlenmez, commit atılmaz"
+rule $G 1 "git pull --ff-only"
+rule $G 1 "her worktree'nin içinde \`./scripts/status\`"
+# CB-2: one main session, own agents, no idle wait, one question per job
+rule $G 1 "İki işi tek ana oturum yönetir."
+rule $G 1 "Builder ve reviewer her iş için ayrı ajandır"
+rule $G 1 "Bir iş kapıda beklerken öbürü sürer."
+rule $G 1 "her soru \`Spec NNNN\` ile başlar"
+rule $G 1 "tek karar ister"
+# CB-3: the comparison, its three conditions, its result, its record
+rule $G 1 "İkinci işin BUILD'inden önce iki planın"
+rule $G 1 "ortak kod dosyası"
+rule $G 1 "ortak hassas alan"
+rule $G 1 "iki işte birden migration"
+rule $G 1 "ikinci iş BUILD'e geçmez"
+rule $G 1 "ikinci planın Risks bölümüne"
+rule $G 1 "\`A-<n>\` satırıdır"
+# CB-4: own slots, the commands that use them, one full check at a time
+rule $G 1 "| Ana klasör | \`scorecard\` (varsayılan) | 5432 | 5080 | 5173 |"
+rule $G 1 "| 1. iş | \`scorecard-<NNNN>\` | 5433 | 5081 | 5174 |"
+rule $G 1 "| 2. iş | \`scorecard-<NNNN>\` | 5434 | 5082 | 5175 |"
+rule $G 1 "git worktree add --no-track -b"
+rule $G 1 "umask 077"
+rule $G 1 "docker compose up -d --wait"
+rule $G 1 "dotnet run --project src/Scorecard.Api -- --urls \"http://localhost:\$API_PORT\""
+rule $G 1 "set -a; . ../.env; set +a; corepack pnpm dev"
+rule $G 1 "ayrı tarayıcı profili"
+rule $G 1 "aynı anda yalnız bir işte koşar"
+# CB-5: one at a time, merge instead of rebase, a new full green, REVIEW for a conflict solved by hand
+rule $G 1 "İşler \`main\`'e tek tek girer."
+rule $G 1 "git merge origin/main"
+rule $G 1 "rebase yapılmaz"
+rule $G 1 "yeni bir tam \`CHECK GREEN\`"
+rule $G 1 "Elle çözülen kod çakışması bağımsız REVIEW görür."
+# CB-6: look first, stop when dirty, name the database, never force
+rule $G 1 "status --porcelain"
+rule $G 1 "Çıktı varsa dur, proje sahibine sor"
+rule $G 1 "docker compose -p \"scorecard-\$NNNN\" down -v"
+rule $G 1 "\`--force\` kullanılmaz"
 
 # --- scripts/adopt: from a copy of the core, marked as an unconfigured template (so it runs the
 # same in the template and in a bootstrapped project), with the template's own files beside it ---
