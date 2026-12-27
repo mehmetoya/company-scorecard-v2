@@ -70,4 +70,4 @@ none — no user interface
 | Review findings: real / noise / deferred | |
 | Regressions introduced | |
 | Bugs escaped to production | |
-| Tokens per round: plan check / REVIEW / VERIFY | plan check 197k |
+| Tokens per round: plan check / REVIEW / VERIFY | plan check 197k + 97k |
