@@ -86,6 +86,9 @@ the stage).
   still never verifies its own work. Segment commands still stop (ANEW-0002).
 - **unset** — stop; bootstrap has not run.
 
+When `git worktree list` shows another worktree, look for the twin and resume in each of them, and
+before a second BUILD compare the two plans (`docs/git.md`, Two jobs at once).
+
 ## Enforcement outside the agent
 
 `./scripts/doctor` warns on a plan whose spec is not Approved / In progress / Shipped, and on a

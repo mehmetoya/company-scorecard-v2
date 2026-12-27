@@ -1998,6 +1998,17 @@ rule $G 1 "status --porcelain"
 rule $G 1 "Çıktı varsa dur, proje sahibine sor"
 rule $G 1 "docker compose -p \"scorecard-\$NNNN\" down -v"
 rule $G 1 "\`--force\` kullanılmaz"
+# CB-7: found from AGENTS.md, pointed to where work starts, written once, its reason in an ADR
+rule AGENTS.md 2 "Two jobs at once"
+rule workflows/segments.md 1 "Two jobs at once"
+rule workflows/segments.md 1 "look for the twin and resume in each of them"
+rule workflows/segments.md 1 "before a second BUILD compare the two plans"
+rule docs/roles/README.md 1 "one main session runs both"
+rule docs/roles/README.md 1 "Two jobs at once"
+out=$(ls "$ROOT"/docs/decisions/0003-*.md 2>&1); report $? "two jobs: ADR 0003 exists"
+rule $G 1 "ADR 0003"
+out=$(cd "$ROOT" && grep -rlF -e "company-scorecard-v2-worktrees" -e "POSTGRES_PORT" -e "en çok iki iş" AGENTS.md workflows docs/roles prompts)
+[ -z "$out" ]; report $? "two jobs: the rule's text stands only in $G"
 
 # --- scripts/adopt: from a copy of the core, marked as an unconfigured template (so it runs the
 # same in the template and in a bootstrapped project), with the template's own files beside it ---

@@ -9,7 +9,7 @@
 **Approvals: auto** — after the human approves the spec, plan approval and triage follow the independent reviewer's
 recommendation; ship, a Critical finding and a sensitive area stay human; `human` restores four human gates (ANEW-0013).
 **Start work** with `/new-feature` in lite (it chains the segments and asks at each human gate) or with
-`/analyze` in strict (one segment per role). Segment commands always stop (`workflows/segments.md`).
+`/analyze` in strict (one segment per role). Segment commands always stop (`workflows/segments.md`). Two jobs at once: `docs/git.md`.
 **Language: chat=tr · docs=tr** — set at bootstrap; protocol fields stay English (`docs/conventions.md`).
 
 ## Invariant rules (these survive bootstrap — never delete or weaken them)
@@ -32,7 +32,7 @@ recommendation; ship, a Critical finding and a sensitive area stay human; `human
 | Coding conventions | `docs/conventions.md` |
 | Testing rules | `docs/testing.md` |
 | Security rules | `docs/security.md` |
-| Git & branching rules | `docs/git.md` |
+| Git & branching rules · Two jobs at once (worktrees) | `docs/git.md` |
 | Decisions (ADRs) · roles (who may do what) | `docs/decisions/` · `docs/roles/` |
 | Specs & plans | `specs/active/` · `specs/plans/` · shipped → `specs/done/` · deferred findings → `specs/backlog.md` |
 | Processes & gates · prompts & recovery ramps | `workflows/` · `prompts/` |
