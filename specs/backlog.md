@@ -35,6 +35,8 @@ fix-2 lands here with `Deferred by: auto`). Nothing lands here without that deci
   — Recommendation: B-25 ile aynı: `aria-disabled` ve gönderimin başında `if (busy) return`; iki sayfa "Kimlik ve yetki" hassas alanındadır — Deferred by: Mehmet Oya, 2026-12-26, kalıcı talimatla (kapsam dışı bulgu); B-25 yalnız pencereleri ve davet formunu kapsıyordu, formda yazılanlar kaybolmuyor
 - **B-48** — Giriş sayfasındaki "Parolanız kaydedildi" iletisini ekran okuyucu duyurmayabilir (bölge metniyle birlikte eklenir); ileti F5'ten sonra ve ikinci giriş denemesinde yeniden görünür — Source: backlog düzeltmelerinin 2. incelemesi, 2026-12-26 (web/src/pages/LoginPage.tsx `passwordSaved`) — Severity: Info
   — Recommendation: durum bölgesi baştan dursun, metin sonra yazılsın; ilk gönderimden sonra gizlensin — Deferred by: Mehmet Oya, 2026-12-26, kalıcı talimatla; inceleme de ertelemeyi önerdi, ileti ekranda görünüyor
+- **B-54** — Önbellekli karnenin p95 < 800 ms hedefi (brief §10) ölçülmüyor, çünkü karne önbelleği yok; yük testi karneyi önbelleksiz, 2 saniye hedefiyle ölçer — Source: spec 0017, Constraints (docs/testing.md, k6) — Severity: Info
+  — Recommendation: karne önbelleğini getiren spec, 800 ms eşiğini `tests/Scorecard.Api.IntegrationTests/Load/LoadReport.cs` içine ekler — Deferred by: Mehmet Oya, 2026-12-27, spec 0017 onayıyla
 
 ## Kapananlar
 

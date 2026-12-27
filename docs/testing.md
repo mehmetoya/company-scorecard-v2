@@ -12,9 +12,12 @@
   (ArchUnitNET), `tests/Scorecard.Api.IntegrationTests` (`WebApplicationFactory` + Testcontainers
   PostgreSQL 18 ve Redis 8; trait `Category=Integration`). Test adları `Unit_Scenario_Expected`.
 - **Frontend:** Vitest + React Testing Library + MSW; testler bileşenin yanında `*.test.tsx`.
-- **Yük:** k6 (Docker image), `tests/load/`; ay sonu senaryosu + public uçta 429.
+- **Yük:** k6 (Docker image); ay sonu senaryosu + public uçta 429 (spec 0017). `tests/load/month-end.js` yalnız istek atar ve
+  sayar; veri, container'lar (kendi PostgreSQL'i, Release derlemesiyle API, k6) ve hüküm
+  `tests/Scorecard.Api.IntegrationTests/Load/` içindedir (trait `Category=Load`).
 - **Ekran görüntüleri (VERIFY):** Playwright, check dışında, repo dışında geçici dizinde.
-- **Hız bölmesi (selector):** fast = `Category!=Integration`; full = ek olarak `Category=Integration` ve k6.
+- **Hız bölmesi (selector):** fast = `Category!=Integration` ve `Category!=Load`; full = ek olarak `Category=Integration` ve
+  `Category=Load`. Bir test iki kategoriyi birden taşımaz.
 - **Determinizm:** backend'de `FakeTimeProvider`; kültür `tr-TR`, saat dilimi `Europe/Istanbul`
   sabit; her test sınıfına taze database. Frontend'de `prefers-reduced-motion`, sahte
   zamanlayıcılar, MSW stub'ları; uygulamanın test build'inde animasyonlar kapalı.
@@ -33,8 +36,9 @@
 - Önbellek geçersiz kılma: tahsilat, gider ve hedef yazan her komut ilgili dönemin anahtarını düşürür.
 - Public uç: token süresi, onay sonrası salt okunurluk, rate limit aşımında 429.
 - Ekran durumları (boş, yükleniyor, hata, başarılı, yetkisiz) bileşen testleriyle.
-- **k6 (full):** 429 davranışı sert eşik. p95 (karne önbellekli <800 ms, soğuk <2 s) lokalde
-  uyarı, CI'da sert eşik — makineye bağlı ölçüm.
+- **k6 (full):** 429 davranışı, beklenmeyen yanıt ve eksik ölçüm her yerde sert eşik. p95 (karne ve Teklif Hattı,
+  önbelleksiz <2 s) lokalde uyarı, CI'da (`CI` değişkeni) sert eşik — makineye bağlı ölçüm. Önbellekli karnenin
+  <800 ms hedefi beklemede: karne önbelleği gelince ölçülür (B-54).
 - **e2e: yok** (bütçe 0). Kritik yolculuklar API entegrasyon ve bileşen testleriyle kanıtlanır.
 - Kapsam yüzdesi hedefi yoktur.
 

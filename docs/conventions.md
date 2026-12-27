@@ -132,10 +132,13 @@ Kesin patch sürümleri walking skeleton'da pinlenir. UI bileşen kütüphanesi 
 - `.xlsx` parçasının içerik türü `Override` yerine `Default Extension` ile verilebilir; ClosedXML çalışma kitabını böyle yazar. Yalnız `Override`'a bakan okuyucu kendi şablonunu reddeder — from spec 0012.
 - Excel yazılanı çevirir: `12.05` tarihe, `0532…` sayıya döner; dosyayı 1904 tarih sistemi 4 yıl kaydırır. Hücrenin türü ve sayı biçimi okunur, iki anlamlı değer tahmin edilmez — from spec 0012. `$1.000` da dosyada yalnız `1000`'dir; para birimi sayı biçimindedir (`CurrencyFormats`, B-50).
 - `XmlReader.IsEmptyElement` okuyucunun o an durduğu düğümündür; bir elemanın içini gezen döngünün koşulunda değil, döngüden önce bir kez okunur. Koşulda okununca `<b/>` gibi boş bir alt eleman döngüyü bitirdi, biçimli metin sessizce kesildi — from spec 0012 REVIEW.
+- k6'da VU numaraları (`__VU`) bütün senaryoların ortak havuzundan gelir; numaradan kullanıcı seçen senaryo iki kez aynı kullanıcıyı
+  çalıştırabilir — kullanıcı başına ayrı senaryo açılır, numara senaryonun `env` değerinden okunur. k6 ayrıca `COLLECTORS` gibi yalın
+  ortam değişkenlerini kendi ayarı sanar — betiğin değişkenleri `LOAD_` ile başlar — from spec 0017.
 
 ## Enforced by tooling
 - Nullable reference types açık, `TreatWarningsAsErrors` açık, .NET analizörleri (`AnalysisLevel latest-recommended`), `dotnet build -warnaserror`, `dotnet format --verify-no-changes`; NuGet denetimi restore'da (bilinen açıklı paket build'i kırar).
 - `pnpm typecheck` (`tsc --noEmit`, strict + `noUncheckedIndexedAccess`), `pnpm lint` (ESLint, uyarı sıfır), `pnpm format:check` (Prettier).
 - Mimari testler (ArchUnitNET, `tests/Scorecard.Architecture.Tests`): `docs/architecture.md` "Forbidden dependencies" 1–6.
 - Bağımlılık taraması: `dotnet list package --vulnerable --include-transitive` ve `pnpm audit --prod` (`audit` step'i, full).
-- Hepsi `scripts/check` içinde koşar: fast profil build → format → test-unit → web-install → web-typecheck → web-lint → web-test; full profil bunlara `integration` (Testcontainers PostgreSQL) ve `audit` ekler. `load` (k6) karne verisi gelince açılır.
+- Hepsi `scripts/check` içinde koşar: fast profil build → format → test-unit → web-install → web-typecheck → web-lint → web-test; full profil bunlara `integration` (Testcontainers PostgreSQL), `load` (k6 ile ay sonu yükü, spec 0017) ve `audit` ekler.
