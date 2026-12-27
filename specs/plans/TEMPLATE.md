@@ -48,6 +48,15 @@
      Write the line in the same commit as the plan edit it records: scripts/status reads a plan
      change committed before or without its line as changed after approval. -->
 
+## VERIFY evidence
+<!-- One table per VERIFY round, every criterion in each, copied as given from QA's report by whoever
+     records the round, before ./scripts/gate triage NNNN --verify (prompts/verify.md). Pointers,
+     never saved output. Not a triage record: findings go to ## Triage.
+     ### VERIFY round <n> — <YYYY-MM-DD>
+     | Acceptance criterion | Evidence | Proven at | Status | Not affected because |
+     A row proven in this round: Proven at = its HEAD, last cell "—". A row carried over after a fix
+     round keeps its older sha and says why the fix does not affect it. -->
+
 ## Triage
 <!-- The triage record (workflows/feature-development.md, step 7) — here, because in lite there is
      no PR yet at triage time; the PR description links this section. One table per review or

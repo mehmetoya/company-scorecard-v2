@@ -3,10 +3,25 @@
 ```
 Role: QA (docs/roles/qa.md). Green tests are necessary, not sufficient — verify MEANING.
 
-Read specs/active/<NNNN>-<name>.md and the criterion↔test map in the plan. Produce a
-criterion ↔ evidence table:
+Read specs/active/<NNNN>-<name>.md and, in the plan, the criterion↔test map, ## Triage and the
+earlier rounds in ## VERIFY evidence. Read the spec, the plan and the diff in full, always. Read
+a long log or command output by its result and error lines first, and the rest when those do not
+settle the question; never judge a red or missing result without reading its output. Produce a
+criterion ↔ evidence table that holds every criterion, in every round:
 
-| Acceptance criterion | Evidence | Status |
+| Acceptance criterion | Evidence | Proven at | Status | Not affected because |
+
+Scope. The first VERIFY proves every criterion. A VERIFY after a fix round
+proves again only the criteria the fix affects:
+- You decide which, never the builder: read the whole diff from the commit the previous VERIFY
+  round proved its evidence at (Proven at of the rows it proved itself) to HEAD.
+- A criterion you are not sure about counts as affected, and so does one that was not PASS or
+  has no row in the plan. No earlier table in the plan → prove every criterion.
+- A row you prove now rests on HEAD: Proven at = HEAD, last cell "—". A row you carry over keeps
+  its evidence and its Proven at, and the last cell says why the fix does not affect it.
+- A UI row is carried only while its screenshot still exists; else capture it again.
+- In a sensitive area each affected criterion is broken again on purpose (below).
+- Whatever is carried, a full green for HEAD is needed in every round.
 
 Evidence is one of:
 - a named passing test — shown passing in this commit's full run, or run it and show the output;
@@ -39,12 +54,14 @@ read its diff — anything beyond the finding is a finding. Each deferred findin
 in specs/backlog.md; the triage record is the plan's ## Triage section.
 
 Each PASS row is the criterion ticked at ship (`- [x]`); doctor checks every new ship for it.
-List explicitly: criteria WITHOUT real evidence, and tests that assert implementation details
+List explicitly: the criteria you carried over, criteria WITHOUT real evidence, and tests that assert implementation details
 instead of behavior. No claims without proof; gaps are findings, not footnotes. Start each
 finding with its severity (C-<n> / H-<n> / M-<n> / L-<n> / I-<n>, or the word) and give it a
 verdict recommendation (real / noise / defer / investigate) with its rationale: under
 Approvals: auto (AGENTS.md) that recommendation is the triage decision.
-Handoff: the round is recorded by whoever triages, never by QA — a clean VERIFY too:
+Handoff: the round is recorded by whoever triages, never by QA — a clean VERIFY too. First the
+table goes as given into the plan's ## VERIFY evidence under ### VERIFY round <n>, and the
+round's token count into the spec's Scorecard, committed; then
 `./scripts/gate triage NNNN --verify` with no finding (under Approvals: auto and outside a
 sensitive area, `--auto`). SHIP reads that record; without it status stays at VERIFY.
 Write in the docs language (AGENTS.md, Language); field labels and Status values stay English.

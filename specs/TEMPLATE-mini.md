@@ -40,3 +40,17 @@ from observation (run it, screenshot it), not from assumption. -->
 - [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
 - [ ] Criterion ↔ evidence table complete for CB-* **and** PB-* (UI: before/after screenshots, agent-captured, judged at SHIP)
 - [ ] Spec moved to `specs/done/` (immutable there)
+
+## Scorecard (fill at ship — honest numbers make the process improvable)
+| Metric | Value |
+|---|---|
+| Spec revisions | |
+| Fix rounds | |
+| Review findings: real / noise / deferred | |
+| Regressions introduced | |
+| Bugs escaped to production | |
+| Tokens per round: plan check / REVIEW / VERIFY | |
+<!-- Tokens: written when each round is recorded, not at ship — the figure cannot be found later. The
+     total the tool reports for that independent session, round by round ("plan check 90k · REVIEW
+     120k + 40k · VERIFY 60k"); a one-pass review once, as REVIEW+VERIFY. No figure from the tool:
+     "not measured", never an estimate. -->

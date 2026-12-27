@@ -102,7 +102,7 @@ A screenshot proves a criterion only against the spec's "User experience": every
 ## Evidence policy
 1. **Evidence is referenced, not stored.** Each acceptance criterion's evidence is a pointer: the
    test's name and the command that reproduces it (`./scripts/check`). The criterion ↔ evidence
-   table in the spec/plan is the only evidence artifact that lives in the repo.
+   table in the plan's `## VERIFY evidence` is the only evidence artifact that lives in the repo.
 2. **Reproducible evidence is never filed.** No saved check output, console dumps, coverage reports
    or log copies in the repo — git history and CI runs already archive every execution.
 3. **Non-reproducible evidence** (a human-captured screenshot, a one-off measurement, an

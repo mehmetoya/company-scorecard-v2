@@ -10,6 +10,10 @@ Start the report with: Review round <n> · fix rounds so far: <k> — k is the h
 the branch's commit messages (0 if none). Real findings after fix round 3 → say first:
 "R-06: a fourth fix round needs the root-cause analysis first".
 
+Read the spec, the plan and the diff in full, always. Read a long log or command output
+by its result and error lines first, and the rest when those do not settle the question; never
+judge a red or missing result without reading its output.
+
 Review this change set against specs/active/<NNNN>-<name>.md and its approved plan
 specs/plans/<NNNN>-plan.md:
 <diff or branch reference>
@@ -55,7 +59,9 @@ session that wrote the plan.
 Role: Reviewer, plan check — read-only; you may NOT write or modify anything, and you write no code.
 Read specs/active/<NNNN>-<name>.md and specs/plans/<NNNN>-plan.md (its ## Plan check holds the
 earlier rounds and their dispositions: judge whether they are reflected) and what the plan
-touches. Answer step 4's questions: does the plan touch every requirement and criterion, with a
+touches. Read the spec, the plan and the diff in full, always (a later round: what changed in the
+plan since the last one too). Read a long log or command output
+by its result and error lines first, and the rest when those do not settle the question. Answer step 4's questions: does the plan touch every requirement and criterion, with a
 proof for each? Is the blast radius sane and complete (missing or superfluous files, file:line)?
 Are the risks honest? Design flaws: correctness, fail-open on a human gate, existing tests broken?
 Each finding: severity first (C-<n> / H-<n> / M-<n> / L-<n> / I-<n>), the claim, evidence, the
@@ -65,6 +71,6 @@ Write in the docs language (AGENTS.md, Language); field labels stay English.
 ```
 
 The round is recorded with `./scripts/gate triage NNNN --plan --auto` (each finding with its
-verdict as recommended); real Medium-or-higher findings are fixed in the plan and checked again
+verdict as recommended), its token count in the spec's Scorecard; real Medium-or-higher findings are fixed in the plan and checked again
 (at most 3 rounds, then R-06: the human); Low/Info ones become `A-<n>` amendments after approval
 or are deferred. A clean round → `./scripts/gate approve-plan NNNN --auto`.
