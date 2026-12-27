@@ -96,6 +96,7 @@ function ExpenseForm({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
+    if (busy) return
     const found = check(values)
     setErrors(found)
     setFailure(null)
@@ -255,7 +256,7 @@ function ExpenseForm({
           </div>
         )}
         <div className="actions">
-          <button type="submit" className="button-primary" disabled={busy}>
+          <button type="submit" className="button-primary" aria-disabled={busy ? true : undefined}>
             {busy ? t.saving : series ? t.saveSeries : t.save}
           </button>
           <Link

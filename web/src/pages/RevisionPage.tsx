@@ -48,6 +48,7 @@ function RevisionForm({ quote: opened }: { quote: QuoteDetail }) {
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
+    if (busy) return
     const found: Errors = {}
     const amount = parseWholeLira(values.amount)
     if (!amount.ok) found.amount = amountMessages[amount.reason]
@@ -138,7 +139,7 @@ function RevisionForm({ quote: opened }: { quote: QuoteDetail }) {
           {error('scopeNote')}
         </div>
         <div className="actions">
-          <button type="submit" className="button-primary" disabled={busy}>
+          <button type="submit" className="button-primary" aria-disabled={busy ? true : undefined}>
             {t.save}
           </button>
           <Link to={`/teklifler?teklif=${quote.id}`} className="button-secondary button-tall">

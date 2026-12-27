@@ -76,6 +76,7 @@ function JobForm({ quotes, quotesFailed }: { quotes: OpenableQuote[]; quotesFail
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
+    if (busy) return
     const found = { ...check(source, values), ...checkAllocation(allocation) }
     setErrors(found)
     setFailure(null)
@@ -253,7 +254,7 @@ function JobForm({ quotes, quotesFailed }: { quotes: OpenableQuote[]; quotesFail
       />
       <p className="chain-foot">{strings.allocation.rounding}</p>
       <div className="actions">
-        <button type="submit" className="button-primary" disabled={busy}>
+        <button type="submit" className="button-primary" aria-disabled={busy ? true : undefined}>
           {busy ? t.saving : t.save}
         </button>
         <Link to="/isler" className="button-secondary button-tall">
