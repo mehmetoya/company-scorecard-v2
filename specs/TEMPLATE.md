@@ -63,3 +63,8 @@ what is deliberately NOT being done. Decisions from clarifying questions are fol
 | Review findings: real / noise / deferred | |
 | Regressions introduced | |
 | Bugs escaped to production | |
+| Tokens per round: plan check / REVIEW / VERIFY | |
+<!-- Tokens: written when each round is recorded, not at ship — the figure cannot be found later. The
+     total the tool reports for that independent session, round by round ("plan check 90k · REVIEW
+     120k + 40k · VERIFY 60k"); a one-pass review once, as REVIEW+VERIFY. No figure from the tool:
+     "not measured", never an estimate. -->
