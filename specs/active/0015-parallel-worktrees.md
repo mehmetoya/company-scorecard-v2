@@ -56,4 +56,4 @@ ANEW belgelerine yazar; böylece her yeni oturum aynı düzenle çalışır.
 | Review findings: real / noise / deferred | |
 | Regressions introduced | |
 | Bugs escaped to production | |
-| Tokens per round: plan check / REVIEW / VERIFY | plan check 154k |
+| Tokens per round: plan check / REVIEW / VERIFY | plan check 154k + 88k |
