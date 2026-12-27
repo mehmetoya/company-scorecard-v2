@@ -98,7 +98,8 @@ set -a; . ../.env; set +a; corepack pnpm dev
 - İki uygulama aynı tarayıcıda açılmaz, ayrı tarayıcı profili kullanılır: oturum çerezi porta göre ayrılmaz.
 - Tam `./scripts/check` ve `./scripts/residue` aynı anda yalnız bir işte koşar; `--fast` serbesttir.
 
-**Kapatma** (iş `main`'e girince, ana klasörde; `NNNN` ve `AD` o işinki):
+**Kapatma** (iş `main`'e girince, ana klasörde; `NNNN` ve `AD` o işinki). Önce o worktree'nin API ve arayüz süreçleri durdurulur.
+Varsayılanla çalışan işin kendi veritabanı yoktur: komut ana veritabanına dokunmaz, yalnız worktree'yi kaldırır.
 
 ```sh
 NNNN=0016 AD=kisa-ad

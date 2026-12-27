@@ -1998,7 +1998,8 @@ rule $G 1 "git merge origin/main"
 rule $G 1 "rebase yapılmaz"
 rule $G 1 "yeni bir tam \`CHECK GREEN\`"
 rule $G 1 "Elle çözülen kod çakışması bağımsız REVIEW görür."
-# CB-6: look first, stop when dirty, name the database, never force
+# CB-6: stop the processes, look first, stop when dirty, name the database, never force
+rule $G 1 "Önce o worktree'nin API ve arayüz süreçleri durdurulur."
 rule $G 1 "status --porcelain"
 rule $G 1 "Çıktı varsa dur, proje sahibine sor"
 rule $G 1 "docker compose -p \"scorecard-\$NNNN\" down -v"
