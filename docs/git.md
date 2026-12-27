@@ -92,7 +92,7 @@ Tek iş varsa son satırın yerine: `( umask 077; set -C; cat .env > "$YOL/.env"
 
 ```sh
 set -a; . ./.env; set +a; docker compose up -d --wait
-dotnet run --project src/Scorecard.Api -- --urls "http://localhost:$API_PORT"
+dotnet run --project src/Scorecard.Api -- --urls "http://localhost:${API_PORT:-5080}"
 set -a; . ../.env; set +a; corepack pnpm dev
 ```
 
