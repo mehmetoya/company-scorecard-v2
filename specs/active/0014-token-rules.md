@@ -44,9 +44,9 @@ VERIFY'ın neyi yeniden kanıtlayacağı yazılı değildir ve harcanan token el
 ## Scorecard (fill at ship — honest numbers make the process improvable)
 | Metric | Value |
 |---|---|
-| Spec revisions | |
-| Fix rounds | |
-| Review findings: real / noise / deferred | |
-| Regressions introduced | |
-| Bugs escaped to production | |
-| Tokens per round: plan check / REVIEW / VERIFY | plan check 138k |
+| Spec revisions | 0 |
+| Fix rounds | 0 |
+| Review findings: real / noise / deferred | 0 / 0 / 0 (plan denetimi: 7 / 0 / 0, hepsi Low ya da Info) |
+| Regressions introduced | 0 |
+| Bugs escaped to production | henüz bilinmiyor |
+| Tokens per round: plan check / REVIEW / VERIFY | plan check 138k · REVIEW+VERIFY 131k |
