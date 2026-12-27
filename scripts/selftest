@@ -1955,7 +1955,10 @@ echo "== two jobs (spec 0015) =="
 RULES="two jobs"
 G=docs/git.md
 rule $G 1 "## Two jobs at once (worktrees)"
-# CB-1: limit, place, main folder
+# CB-1, PB-1: limit, place, main folder; a single job in a worktree too, on the defaults
+rule $G 1 "Tek iş de kendi worktree'sinde yapılır ve ek ayar istemez"
+rule $G 1 "( umask 077; set -C; cat .env > \"\$YOL/.env\" )"
+rule AGENTS.md 1 "Every job in its own worktree"
 rule $G 1 "Aynı anda en çok iki iş açıktır."
 rule $G 1 "../company-scorecard-v2-worktrees/<NNNN>-<ad>"
 rule $G 1 "Ana klasör \`main\`'de kalır."

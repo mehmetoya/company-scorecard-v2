@@ -16,7 +16,7 @@ kuralı değişmez.
 
 ## Consequences
 - Kazanç: bir iş kapıda beklerken öbürü ilerler; dosyalar, migration'lar ve veriler karışmaz; ana klasör her zaman temiz `main`'dir.
-- Kazanç: tek iş yürütürken hiçbir şey değişmez; varsayılan portlar ve veritabanı adı aynıdır.
+- Kazanç: tek iş yürütürken ek ayar gerekmez: iş kendi worktree'sinde, varsayılan portlar ve veritabanıyla çalışır.
 - Maliyet: ortak kod dosyası, ortak hassas alan ya da iki migration varsa ikinci iş bekler. İki arayüz işi çoğu zaman
   `web/src/strings.tr.ts` yüzünden çakışır.
 - Maliyet: ikinci giren iş `main`'i merge eder ve tam kontrolü yeniden koşar.

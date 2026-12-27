@@ -43,9 +43,12 @@
   default branch; elsewhere set `ANEW_TARGET_REF` or run `./scripts/ci --base <target>`.
 
 ## Two jobs at once (worktrees)
-Kuralın tek yeri burasıdır; nedeni ADR 0003'tedir. Tek iş yürürken ek ayar gerekmez: README'deki kurulum, portlar ve
-veritabanı aynıdır.
+Kuralın tek yeri burasıdır; nedeni ADR 0003'tedir. Kural bütün işler içindir.
 
+- **Tek iş.** Tek iş de kendi worktree'sinde yapılır ve ek ayar istemez: ana klasörün `.env` dosyası olduğu gibi
+  kopyalanır, README'deki kurulum, varsayılan portlar ve veritabanı geçerlidir. O sırada ana klasörde uygulama
+  çalıştırılmaz. İşin migration'ı bu veritabanına işler; istenmiyorsa tek iş de tablodan yuva alır.
+- **İkinci iş.** Sonradan açılan iş tablodan boş bir yuva alır; önceki varsayılanda kalabilir.
 - **Sınır ve yer.** Aynı anda en çok iki iş açıktır. Her işin kendi spec'i, branch'i ve worktree'si vardır. Yeri:
   `../company-scorecard-v2-worktrees/<NNNN>-<ad>`.
 - **Ana klasör `main`'de kalır.** Orada dosya düzenlenmez, commit atılmaz; `main` yalnız `git pull --ff-only` ile
@@ -80,7 +83,7 @@ git worktree add --no-track -b "feature/$NNNN-$AD" "$YOL" origin/main
 ( umask 077; set -C; { sed "/^ConnectionStrings__Scorecard=/s/Port=[0-9]*/Port=$PG/" && printf '\nCOMPOSE_PROJECT_NAME=scorecard-%s\nPOSTGRES_PORT=%s\nAPI_PORT=%s\nWEB_PORT=%s\n' "$NNNN" "$PG" "$API" "$WEB"; } < .env > "$YOL/.env" )
 ```
 
-İlk push: `git push -u origin <branch>`.
+Tek iş varsa son satırın yerine: `( umask 077; set -C; cat .env > "$YOL/.env" )`. İlk push: `git push -u origin <branch>`.
 
 **Çalıştırma** (worktree'de; ilk ikisi kökte, üçüncüsü ayrı terminalde `web/` içinde, önce bir kez
 `corepack pnpm install --frozen-lockfile`):
