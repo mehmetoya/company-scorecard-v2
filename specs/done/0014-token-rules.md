@@ -1,6 +1,6 @@
 # Spec 0014 — Bağımsız adımlarda token kuralları (mini)
 
-- Status: In progress
+- Status: Shipped
 - Mode: lite
 - Plan: `specs/plans/0014-plan.md`
 - Self-critique: done
@@ -13,20 +13,20 @@ Bağımsız denetim adımları (plan denetimi, REVIEW, VERIFY) aynı kaliteyle d
 VERIFY'ın neyi yeniden kanıtlayacağı yazılı değildir ve harcanan token elle ölçülür. Bu iş üç kuralı yazılı hale getirir.
 
 ## Changed behavior
-- [ ] CB-1 — Düzeltme turundan sonraki VERIFY yalnız düzeltmenin etkilediği kriterleri yeniden kanıtlar. Etkilenip etkilenmediği
+- [x] CB-1 — Düzeltme turundan sonraki VERIFY yalnız düzeltmenin etkilediği kriterleri yeniden kanıtlar. Etkilenip etkilenmediği
   kesin olmayan kriter etkilenmiş sayılır.
-- [ ] CB-2 — Her VERIFY turunun kriter ↔ kanıt tablosu plana yazılır. Her satır kanıtın hangi commit'te üretildiğini gösterir;
+- [x] CB-2 — Her VERIFY turunun kriter ↔ kanıt tablosu plana yazılır. Her satır kanıtın hangi commit'te üretildiğini gösterir;
   yeniden kanıtlanmayan satır, düzeltmenin onu neden etkilemediğini de söyler.
-- [ ] CB-3 — Bağımsız denetçi uzun günlükleri ve komut çıktılarını önce sonuç ve hata satırlarından okur, gerekirse gerisine bakar.
+- [x] CB-3 — Bağımsız denetçi uzun günlükleri ve komut çıktılarını önce sonuç ve hata satırlarından okur, gerekirse gerisine bakar.
   Spec, plan ve diff her zaman baştan sona okunur.
-- [ ] CB-4 — Her spec'in karnesinde (mini spec dahil) plan denetimi, REVIEW ve VERIFY için tur başına token sayısı yer alır.
+- [x] CB-4 — Her spec'in karnesinde (mini spec dahil) plan denetimi, REVIEW ve VERIFY için tur başına token sayısı yer alır.
   Ölçülemeyen değer "ölçülmedi" yazılır, tahmin edilmez.
 
 ## Preserved behavior
-- [ ] PB-1 — İlk VERIFY bütün kriterleri kanıtlar. SHIP için her kriterin kanıtı ve son commit için geçerli tam `CHECK GREEN` gerekir.
-- [ ] PB-2 — Hassas alanda her düzeltme turu yeniden REVIEW görür (yalnız belge değişen tur dışında) ve her kriter kod bilerek
+- [x] PB-1 — İlk VERIFY bütün kriterleri kanıtlar. SHIP için her kriterin kanıtı ve son commit için geçerli tam `CHECK GREEN` gerekir.
+- [x] PB-2 — Hassas alanda her düzeltme turu yeniden REVIEW görür (yalnız belge değişen tur dışında) ve her kriter kod bilerek
   bozularak kanıtlanır. CB-1 burada da geçerlidir: etkilenen kriter yeniden bozularak kanıtlanır.
-- [ ] PB-3 — `scripts/status`, `scripts/gate` ve `scripts/doctor` bugünkü kararları verir: plandaki kanıt tablosu bulgu sayılmaz,
+- [x] PB-3 — `scripts/status`, `scripts/gate` ve `scripts/doctor` bugünkü kararları verir: plandaki kanıt tablosu bulgu sayılmaz,
   yayınlanmış spec'ler ve eski planlar uyarı üretmez.
 
 ## Out of scope
@@ -36,10 +36,10 @@ VERIFY'ın neyi yeniden kanıtlayacağı yazılı değildir ve harcanan token el
 - Yayınlanmış spec'lerin karnelerini geriye dönük doldurmak.
 
 ## Definition of Done
-- [ ] `scripts/check` green
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
-- [ ] Criterion ↔ evidence table complete for CB-* **and** PB-*
-- [ ] Spec moved to `specs/done/` (immutable there)
+- [x] `scripts/check` green
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
+- [x] Criterion ↔ evidence table complete for CB-* **and** PB-*
+- [x] Spec moved to `specs/done/` (immutable there)
 
 ## Scorecard (fill at ship — honest numbers make the process improvable)
 | Metric | Value |
