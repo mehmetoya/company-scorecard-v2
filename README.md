@@ -35,6 +35,7 @@ flowchart LR
 |---|---|
 | **Karne** | Çeyrek hedefi ve gerçekleşme, açık teklif hattı, gelir−gider, geciken tahsilat, 12 aylık projeksiyon |
 | **Teklifler** | Silinmeyen revizyon zinciri, durum akışı, kazanma oranı ve kayıp nedenleri |
+| **Müşteriler** | Hafif müşteri kartı, etiketler ve etikete göre süzme |
 | **Müşteri onayı** | Girişsiz, süreli bağlantıdan teklif görüntüleme ve onay; onay işi kendiliğinden açar |
 | **İşler ve gelir planı** | Tek seferlik, eşit taksitli, aylık (bitişli ya da süresiz) ve elle düzenlenen dağıtım |
 | **Tahsilat** | Kısmi tahsilat, geri alma, geciken satırların izlenmesi |
@@ -55,12 +56,13 @@ cp .env.example .env
 
 `.env` içindeki değerleri doldurun. Bağlantı dizesindeki `Password`, `POSTGRES_PASSWORD` ile aynı olmalıdır.
 
-**2. Veritabanını ve API'yi başlatın.** API açılışta migration'ları ve demo verisini uygular.
+**2. Veritabanını ve API'yi başlatın.** İlk komut PostgreSQL 18'i açar, ikincisi `.env` değerlerini ortama aktarır,
+üçüncüsü API'yi <http://localhost:5080> adresinde çalıştırır. API açılışta migration'ları ve demo verisini uygular.
 
 ```sh
-docker compose up -d --wait              # PostgreSQL 18
-set -a; . ./.env; set +a                 # .env değerlerini ortama aktarır
-dotnet run --project src/Scorecard.Api   # http://localhost:5080
+docker compose up -d --wait
+set -a; . ./.env; set +a
+dotnet run --project src/Scorecard.Api
 ```
 
 **3. Arayüzü ikinci bir terminalde başlatın.**
@@ -68,7 +70,7 @@ dotnet run --project src/Scorecard.Api   # http://localhost:5080
 ```sh
 cd web
 corepack pnpm install
-corepack pnpm dev                        # http://localhost:5173
+corepack pnpm dev
 ```
 
 **4. <http://localhost:5173> adresinde giriş yapın.** Bütün demo kullanıcıların parolası, `.env` içindeki
@@ -106,10 +108,10 @@ Gerekçeler: [ADR 0001: modüler monolit](docs/decisions/0001-modular-monolith-c
 
 ## ✅ Doğrulama
 
-```sh
-./scripts/check --fast   # iç döngü: build, format, birim ve mimari testler, web typecheck/lint/test
-./scripts/check          # tam sözleşme: ek olarak entegrasyon testleri (Docker) ve bağımlılık taraması
-```
+| Komut | Kapsam |
+|---|---|
+| `./scripts/check --fast` | İç döngü: build, format, birim ve mimari testler, web typecheck/lint/test |
+| `./scripts/check` | Tam sözleşme: ek olarak entegrasyon testleri (Docker) ve bağımlılık taraması |
 
 CI, her push ve pull request'te tam sözleşmeyi koşar.
 
