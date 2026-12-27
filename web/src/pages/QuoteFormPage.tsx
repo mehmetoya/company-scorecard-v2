@@ -76,6 +76,7 @@ function QuoteForm({ quote: opened }: { quote?: QuoteDetail }) {
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
+    if (busy) return
     const found = check(values)
     setErrors(found)
     setFailure(null)
@@ -216,7 +217,7 @@ function QuoteForm({ quote: opened }: { quote?: QuoteDetail }) {
           {error('scopeNote')}
         </div>
         <div className="actions">
-          <button type="submit" className="button-primary" disabled={busy}>
+          <button type="submit" className="button-primary" aria-disabled={busy ? true : undefined}>
             {busy ? t.saving : quote ? t.saveEdit : t.saveDraft}
           </button>
           <Link

@@ -60,6 +60,7 @@ export function CustomerForm({
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     event.stopPropagation()
+    if (busy) return
     const found = check(values)
     setErrors(found)
     setFailure(null)
@@ -145,7 +146,7 @@ export function CustomerForm({
       {input('phone', t.phone, 'tel')}
       {input('tags', t.tags, 'text', t.tagsHint)}
       <div className="actions">
-        <button type="submit" className="button-primary" disabled={busy}>
+        <button type="submit" className="button-primary" aria-disabled={busy ? true : undefined}>
           {t.save}
         </button>
         {onCancel && (

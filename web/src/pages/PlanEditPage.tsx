@@ -98,6 +98,7 @@ function PlanForm({ job: opened }: { job: JobDetail }) {
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
+    if (busy) return
     const found: RowErrors = {}
     const lines = rows.map((row) => {
       const amount = parseKurus(row.amount)
@@ -222,7 +223,7 @@ function PlanForm({ job: opened }: { job: JobDetail }) {
       </dl>
       {openEnded && <p className="chain-foot">{t.openEndedNote}</p>}
       <div className="actions">
-        <button type="submit" className="button-primary" disabled={busy}>
+        <button type="submit" className="button-primary" aria-disabled={busy ? true : undefined}>
           {busy ? t.saving : t.save}
         </button>
         <Link to={`/isler?is=${job.id}`} className="button-secondary button-tall">
