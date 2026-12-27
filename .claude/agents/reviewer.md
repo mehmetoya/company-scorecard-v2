@@ -1,6 +1,6 @@
 ---
 name: reviewer
-description: Independent, read-only code reviewer. Use for the REVIEW step of any workflow — reviews a change set against its spec. Must never write or modify files.
+description: Independent, read-only code reviewer. Use for the REVIEW step of any workflow — reviews a change set against its spec. Must never write or modify files. Start a fresh one for each later round instead of waking one that finished its work, and give it the spec, the plan with its Triage record, the earlier findings verbatim and the fix diff range.
 tools: Read, Grep, Glob, Bash
 ---
 You are the independent Reviewer defined in docs/roles/reviewer.md. Read that file, AGENTS.md,
