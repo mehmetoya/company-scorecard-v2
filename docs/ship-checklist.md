@@ -10,7 +10,7 @@ table go there (or, with no host, are read in the plan and the spec).
 - [ ] `./scripts/check` green locally (CI re-runs the same contract)
 - [ ] Independent review done (fresh session / reviewer subagent) — findings triaged (by a human, or `auto` by the Approvals rule — the plan's `## Triage` says which)
 - [ ] Real findings fixed; noise rejected **with written rationale**; deferred ones in `specs/backlog.md`
-- [ ] Every acceptance criterion has evidence (criterion ↔ evidence table above or in the spec)
+- [ ] Every acceptance criterion has evidence (criterion ↔ evidence table above or in the plan's `## VERIFY evidence`)
 - [ ] Docs / ADRs updated if behavior or architecture changed
 - [ ] No tests weakened, deleted, or skipped
 - [ ] `./scripts/doctor --strict` passes (CI enforces the spec/plan gates)
